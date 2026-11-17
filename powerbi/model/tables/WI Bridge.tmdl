@@ -1,4 +1,4 @@
-/// Steps of the what-if profit bridge. First six steps match pipeline/10_underwriting_pnl.py; the last three are the claims and expense sliders.
+/// Steps of the what-if profit bridge. Mode plan: first six steps match pipeline/10_underwriting_pnl.py, the last three are the claims and expense sliders. Mode replay: the latest actual year recalculated with the sliders (WI Mode = Replay last year).
 table 'WI Bridge'
 	lineageTag: e64841e6-e5c3-4d3f-bf26-f68e9de7de9a
 
@@ -18,21 +18,33 @@ table 'WI Bridge'
 		isNameInferred
 		sourceColumn: [Step Type]
 
+	column Mode
+		isHidden
+		isNameInferred
+		sourceColumn: [Mode]
+
 	partition 'WI Bridge' = calculated
 		mode: import
 		source =
-				DATATABLE ( "Step", STRING, "Step Order", INTEGER, "Step Type", STRING, {
-				    { "No-change profit", 1, "total" },
-				    { "Rate", 2, "step" },
-				    { "Commission on rate", 3, "step" },
-				    { "Volume (retention)", 4, "step" },
-				    { "New business", 5, "step" },
-				    { "Premium mix", 6, "step" },
-				    { "Claims risk-mix", 7, "step" },
-				    { "Expense mix", 8, "step" },
-				    { "Claims trend", 9, "step" },
-				    { "Commission change", 10, "step" },
-				    { "Admin change", 11, "step" },
-				    { "Scenario profit", 12, "total" }
+				DATATABLE ( "Step", STRING, "Step Order", INTEGER, "Step Type", STRING, "Mode", STRING, {
+				    { "No-change profit", 1, "total", "plan" },
+				    { "Rate", 2, "step", "plan" },
+				    { "Commission on rate", 3, "step", "plan" },
+				    { "Volume (retention)", 4, "step", "plan" },
+				    { "New business", 5, "step", "plan" },
+				    { "Premium mix", 6, "step", "plan" },
+				    { "Claims risk-mix", 7, "step", "plan" },
+				    { "Expense mix", 8, "step", "plan" },
+				    { "Claims trend", 9, "step", "plan" },
+				    { "Commission change", 10, "step", "plan" },
+				    { "Admin change", 11, "step", "plan" },
+				    { "Scenario profit", 12, "total", "plan" },
+				    { "Actual result", 21, "total", "replay" },
+				    { "Price and customers", 22, "step", "replay" },
+				    { "Claim frequency", 23, "step", "replay" },
+				    { "Claims inflation", 24, "step", "replay" },
+				    { "Commission", 25, "step", "replay" },
+				    { "Admin", 26, "step", "replay" },
+				    { "With your changes", 27, "total", "replay" }
 				} )
 

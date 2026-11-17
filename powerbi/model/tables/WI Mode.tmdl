@@ -1,0 +1,18 @@
+/// What-If page view. Next year plan = the forecast scenario (default). Replay last year = the latest actual year recalculated with the sliders, for learning. Use as a single-select slicer.
+table 'WI Mode'
+	lineageTag: c28f81ef-7a81-4853-81bd-9bc38fec5e65
+
+	column Mode
+		isNameInferred
+		sourceColumn: [Mode]
+		sortByColumn: 'Mode Order'
+
+	column 'Mode Order'
+		isHidden
+		isNameInferred
+		sourceColumn: [Mode Order]
+
+	partition 'WI Mode' = calculated
+		mode: import
+		source = DATATABLE ( "Mode", STRING, "Mode Order", INTEGER, { { "Next year plan", 1 }, { "Replay last year", 2 } } )
+

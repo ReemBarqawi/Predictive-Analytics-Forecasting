@@ -29,6 +29,7 @@ table fact_forecast_seasonal
 		lineageTag: b454e7d7-0075-4b11-809f-21e92d2405d0
 		summarizeBy: none
 		sourceColumn: FORECAST_HORIZON
+		sortByColumn: HORIZON_ORDER
 
 		changedProperty = IsHidden
 
@@ -208,6 +209,17 @@ table fact_forecast_seasonal
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
+	/// Forecast window as the slicer shows it (3 months, 6 months, Full year); picks the same rows as FORECAST_HORIZON.
+	column HORIZON_LABEL = SWITCH ( fact_forecast_seasonal[FORECAST_HORIZON], "3M", "3 months", "6M", "6 months", "12M", "Full year", "Actual" )
+		dataType: string
+		sortByColumn: HORIZON_ORDER
+
+	/// Sort order of the forecast window: 3 months, 6 months, full year (actual months 0).
+	column HORIZON_ORDER
+		dataType: int64
+		isHidden
+		sourceColumn: HORIZON_ORDER
+
 	partition fact_forecast_seasonal = m
 		mode: import
 		source =
@@ -227,8 +239,11 @@ table fact_forecast_seasonal
 				    #"Changed Type" = Table.TransformColumnTypes(Table.Combine({Motor, Lines, MotorClasses}), Types, "en-US"),
 				    Window = dim_report_window{0},
 				    #"Report Years" = Table.SelectRows(#"Changed Type", each Date.Year([MONTH_DATE]) >= Window[FIRST_YEAR])
+				,
+				    // Forecast window order for the slicer: 3 months, 6 months, full year (actual months 0)
+				    Ordered = Table.AddColumn(#"Report Years", "HORIZON_ORDER", each if [FORECAST_HORIZON] = "3M" then 1 else if [FORECAST_HORIZON] = "6M" then 2 else if [FORECAST_HORIZON] = "12M" then 3 else 0, Int64.Type)
 				in
-				    #"Report Years"
+				    Ordered
 
 	annotation PBI_ResultType = Table
 

@@ -1,0 +1,20 @@
+/// One row per scenario slider. Used as a visual-level filter so WI Lever Min/Max show the range of that slider. Not related to any table.
+table 'WI Lever'
+	lineageTag: c6da4ae4-bfd9-43ad-b6e1-e626101ed71e
+
+	column Lever
+		lineageTag: 1aee932d-f436-4c88-9e19-34b52a706071
+		isNameInferred
+		sourceColumn: [Lever]
+		sortByColumn: Order
+
+	column Order
+		isHidden
+		lineageTag: db850302-19a2-46d1-bdda-66135bcd6186
+		isNameInferred
+		sourceColumn: [Order]
+
+	partition 'WI Lever' = calculated
+		mode: import
+		source = DATATABLE ( "Lever", STRING, "Order", INTEGER, { { "Price change", 1 }, { "Frequency trend", 2 }, { "Claims inflation", 3 }, { "Commission change", 4 }, { "Admin change", 5 } } )
+

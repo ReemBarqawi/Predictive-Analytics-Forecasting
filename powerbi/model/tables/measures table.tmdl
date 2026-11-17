@@ -679,21 +679,21 @@ table 'measures table'
 
 	measure 'FC Total Claims' =
 			VAR h = [FC Horizon]
-			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 		formatString: #,0
 		displayFolder: 03 Forecast
 		lineageTag: 05d9d533-f472-4c98-bdb2-7ce2fbc87041
 
 	measure 'FC Total Premium' =
 			VAR h = [FC Horizon]
-			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 		formatString: #,0
 		displayFolder: 03 Forecast
 		lineageTag: 13f49437-cfc4-4329-ad53-1cbdc537ea34
 
 	measure 'FC Claim Count' =
 			VAR h = [FC Horizon]
-			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIM_COUNT] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIM_COUNT] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 		formatString: #,0
 		displayFolder: 03 Forecast
 		lineageTag: e2bec498-c7c7-44b1-ba04-8327ca56fb34
@@ -720,8 +720,8 @@ table 'measures table'
 	/// Top of the model's P10-P90 range (P90). Comes from the model only: the What-if slider moves the line, not this band.
 	measure 'Chart CI Upper' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
-			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			RETURN SWITCH ( View,
 			    "Claims", BaseClaims,
 			    "Premium", BasePremium )
@@ -732,8 +732,8 @@ table 'measures table'
 	/// Bottom of the model's P10-P90 range (P10). Comes from the model only: the What-if slider moves the line, not this band.
 	measure 'Chart CI Lower' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
-			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			RETURN SWITCH ( View,
 			    "Claims", BaseClaims,
 			    "Premium", BasePremium )
@@ -741,13 +741,13 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: 1daf956e-89ee-4c01-9d5a-7fa1dda9f2b8
 
-	measure 'Chart Actual Premium' = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+	measure 'Chart Actual Premium' = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 		displayFolder: 03 Forecast
 		lineageTag: 745ea88a-7abd-4ad5-9589-550283d4b65e
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
-	measure 'Chart Forecast Premium' = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+	measure 'Chart Forecast Premium' = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 		displayFolder: 03 Forecast
 		lineageTag: 816afac7-6535-4454-b995-938976aea1b8
 
@@ -759,7 +759,7 @@ table 'measures table'
 			VAR x = [Plan Price Change Value]
 			VAR v = [Plan Volume Factor]
 			VAR P = [Chart Forecast Premium]
-			VAR R = COALESCE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ), 0 )
+			VAR R = COALESCE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ), 0 )
 			RETURN IF ( NOT ISBLANK ( P ), ( R + ( P - R ) * ( 1 + g ) ) * v * ( 1 + x ) )
 		formatString: #,0
 		displayFolder: 03 Forecast
@@ -767,8 +767,8 @@ table 'measures table'
 
 	measure 'Chart Actual' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR c = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
-			VAR p = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR c = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR p = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			RETURN SWITCH ( View,
 			    "Claims", c,
 			    "Premium", p,
@@ -784,9 +784,9 @@ table 'measures table'
 			VAR g = [Plan New Business Growth Value]
 			VAR x = [Plan Price Change Value]
 			VAR v = [Plan Volume Factor]
-			VAR P = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
-			VAR C = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
-			VAR R = COALESCE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ), 0 )
+			VAR P = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR C = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR R = COALESCE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ), 0 )
 			VAR N = P - R
 			VAR Customers = ( R + N * ( 1 + g ) ) * v
 			VAR PremPlan = Customers * ( 1 + x )
@@ -800,7 +800,7 @@ table 'measures table'
 
 	measure 'Chart Target' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR IsForecast = CALCULATE ( COUNTROWS ( fact_forecast_seasonal ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ) > 0
+			VAR IsForecast = CALCULATE ( COUNTROWS ( fact_forecast_seasonal ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ) > 0
 			RETURN IF ( IsForecast && View = "Loss Ratio", [Target Combined Ratio Value] - [Expense Ratio] )
 		displayFolder: 03 Forecast
 		lineageTag: f38f1b60-c465-4981-a6ba-c7e365d3ede7
@@ -1260,12 +1260,12 @@ table 'measures table'
 	measure 'Claims Cost Last Year' =
 			VAR h = [FC Horizon]
 			VAR cy = [Current Year]
-			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h )
+			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 			RETURN SUMX ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ),
 			    VAR s = fact_forecast_seasonal[SEGMENT_ID]
-			    VAR ys = MAXX ( FILTER ( CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", fact_forecast_seasonal[SEGMENT_ID] = s, REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) <= cy ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) )
+			    VAR ys = MAXX ( FILTER ( CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", fact_forecast_seasonal[SEGMENT_ID] = s, REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) <= cy ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) )
 			    VAR Ly = SELECTCOLUMNS ( FcMonths, "d", EDATE ( fact_forecast_seasonal[MONTH_DATE], -12 * ( cy + 1 - ys ) ) )
-			    RETURN IF ( ys >= cy - 1, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), fact_forecast_seasonal[SEGMENT_ID] = s, TREATAS ( Ly, fact_forecast_seasonal[MONTH_DATE] ) ) ) )
+			    RETURN IF ( ys >= cy - 1, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), fact_forecast_seasonal[SEGMENT_ID] = s, TREATAS ( Ly, fact_forecast_seasonal[MONTH_DATE] ) ) ) )
 		formatString: #,0
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 6fa1c973-fb2e-4512-b27a-7357431c9d58
@@ -1274,12 +1274,12 @@ table 'measures table'
 	measure 'Premium Last Year' =
 			VAR h = [FC Horizon]
 			VAR cy = [Current Year]
-			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h )
+			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 			RETURN SUMX ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ),
 			    VAR s = fact_forecast_seasonal[SEGMENT_ID]
-			    VAR ys = MAXX ( FILTER ( CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", fact_forecast_seasonal[SEGMENT_ID] = s, REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) <= cy ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) )
+			    VAR ys = MAXX ( FILTER ( CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", fact_forecast_seasonal[SEGMENT_ID] = s, REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) <= cy ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) )
 			    VAR Ly = SELECTCOLUMNS ( FcMonths, "d", EDATE ( fact_forecast_seasonal[MONTH_DATE], -12 * ( cy + 1 - ys ) ) )
-			    RETURN IF ( ys >= cy - 1, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), fact_forecast_seasonal[SEGMENT_ID] = s, TREATAS ( Ly, fact_forecast_seasonal[MONTH_DATE] ) ) ) )
+			    RETURN IF ( ys >= cy - 1, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), fact_forecast_seasonal[SEGMENT_ID] = s, TREATAS ( Ly, fact_forecast_seasonal[MONTH_DATE] ) ) ) )
 		formatString: #,0
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 8f5ea60a-5ce8-4813-b4cc-fa4e87342d43
@@ -1288,12 +1288,12 @@ table 'measures table'
 	measure 'Claim Count Last Year' =
 			VAR h = [FC Horizon]
 			VAR cy = [Current Year]
-			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h )
+			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 			RETURN SUMX ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ),
 			    VAR s = fact_forecast_seasonal[SEGMENT_ID]
-			    VAR ys = MAXX ( FILTER ( CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", fact_forecast_seasonal[SEGMENT_ID] = s, REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) <= cy ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) )
+			    VAR ys = MAXX ( FILTER ( CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", fact_forecast_seasonal[SEGMENT_ID] = s, REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) <= cy ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) )
 			    VAR Ly = SELECTCOLUMNS ( FcMonths, "d", EDATE ( fact_forecast_seasonal[MONTH_DATE], -12 * ( cy + 1 - ys ) ) )
-			    RETURN IF ( ys >= cy - 1, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIM_COUNT] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), fact_forecast_seasonal[SEGMENT_ID] = s, TREATAS ( Ly, fact_forecast_seasonal[MONTH_DATE] ) ) ) )
+			    RETURN IF ( ys >= cy - 1, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIM_COUNT] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), fact_forecast_seasonal[SEGMENT_ID] = s, TREATAS ( Ly, fact_forecast_seasonal[MONTH_DATE] ) ) ) )
 		formatString: #,0
 		displayFolder: 03 Forecast\Cards
 		lineageTag: e739b59f-ad2a-4402-b648-42a9b299311b
@@ -1381,7 +1381,7 @@ table 'measures table'
 			VAR LineText = IF ( nLines = 1,
 			    MAXX ( LineSegs, fact_forecast_seasonal[SEGMENT_ID] ) & ": " & CALCULATE ( MAX ( fact_forecast_seasonal[MODEL_TYPE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", KEEPFILTERS ( LineSegs ) ),
 			    nLines & " other-lines classes: premium path x credibility loss ratio, each backtested on its own past" )
-			VAR MotorShare = DIVIDE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) ), CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", REMOVEFILTERS ( dim_business_class ) ) )
+			VAR MotorShare = DIVIDE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) ), CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", REMOVEFILTERS ( dim_business_class ) ) )
 			VAR MotorText = IF ( MotorShare < 0.999999, "Part of motor (" & FORMAT ( MotorShare, "0%" ) & "): its classes' share of the motor forecast, by their last 12 months · ", "" ) & p & " of " & ( p + r ) & " checks pass" & IF ( r > 0, " · " & r & " to review", "" ) & " · " & m
 			VAR MotorClasses = CALCULATETABLE ( DISTINCT ( fact_earned_premium[CLASS_DESC] ), REMOVEFILTERS () )
 			VAR PartMotor = NOT MotorOn && NOT ISEMPTY ( INTERSECT ( MotorClasses, VALUES ( dim_business_class[CLASS_DESC] ) ) )
@@ -1526,7 +1526,7 @@ table 'measures table'
 		lineageTag: 436f2ff2-13d5-4208-9288-53014570570e
 
 	/// What-if profit bridge from today's whole book to the scenario (renewals + next year's new business). The renewal steps start from today's book (each segment's 0% renewal row divided by its measured renewal rate) and end at the renewals' profit at the price; 'New business' adds the new business's profit at that price; the slider steps apply to the whole scenario. The start is motor's actual result today ([Today Result]) and, for the other lines, the optimizer's no-change book (the pricing book's expected claims), so the steps add up to [WI Scn Profit] for every line.
-	measure 'WI Bridge Value' =
+	measure 'WI Plan Bridge Value' =
 			VAR step = SELECTEDVALUE ( 'WI Bridge'[Step] )
 			VAR c = [Rec Case]
 			VAR p = [WI Price Change Value]
@@ -1799,11 +1799,10 @@ table 'measures table'
 		displayFolder: 04 What-If
 		lineageTag: 185d9d81-8ecd-477b-8096-9553a5e00981
 
-	/// For the built-in Power BI waterfall: only the steps between no-change and scenario profit, starting from zero. The waterfall's Total bar is the change in profit (WI Scn Profit - Cur Profit). Steps under 1 currency unit are blank so they drop off the axis. Axis: WI Bridge[Step], sorted by Step Order.
+	/// For the built-in Power BI waterfall: only the steps between the start and end totals of the selected WI Mode, starting from zero. Steps under 1 currency unit are blank so they drop off the axis. Axis: WI Bridge[Step], sorted by Step Order.
 	measure 'WI Waterfall Change' =
-			VAR step = SELECTEDVALUE ( 'WI Bridge'[Step] )
 			VAR v =
-			    IF ( NOT ( step IN { "No-change profit", "Scenario profit" } ), [WI Bridge Value] )
+			    IF ( SELECTEDVALUE ( 'WI Bridge'[Step Type] ) <> "total", [WI Bridge Value] )
 			RETURN
 			    IF ( ABS ( v ) >= 1, v )
 		formatString: #,##0
@@ -2190,10 +2189,12 @@ table 'measures table'
 		displayFolder: 11 Price Recommendation\Current
 		lineageTag: a6eb7716-62f2-4741-ae42-b124e3497667
 
-	/// WI Impact HTML Body with the first column titled Today (today's book, matching the Profitability page) and the profit rule worded as the optimizer applies it (vs no price change).
+	/// What-if impact panel. WI Mode = Replay last year: WI Replay HTML. Otherwise WI Impact HTML Body with the first column titled Today and the profit rule worded as the optimizer applies it (vs no price change).
 	measure 'WI Impact HTML' =
-			-- The first column is today's book (Cur measures), the same figures as the Profitability page
-			SUBSTITUTE ( SUBSTITUTE ( [WI Impact HTML Body], "<th>No change</th>", "<th>Today</th>" ), "Profit at least today's level", "Profit at least the no-price-change level" )
+			-- Replay last year: the latest actual year with the sliders (WI Replay HTML)
+			-- Next year plan: the first column is today's book (Cur measures), the same figures as the Profitability page
+			IF ( [WI Is Replay], [WI Replay HTML],
+			    SUBSTITUTE ( SUBSTITUTE ( [WI Impact HTML Body], "<th>No change</th>", "<th>Today</th>" ), "Profit at least today's level", "Profit at least the no-price-change level" ) )
 		displayFolder: 04 What-If
 		lineageTag: 97a50c41-4aff-4bf1-a758-80d47502db61
 
@@ -2271,7 +2272,7 @@ table 'measures table'
 			VAR leverEP = CALCULATE ( SUM ( fact_lever_allocation[baseline_earned_premium] ), REMOVEFILTERS () )
 			VAR profEP = CALCULATE ( SUM ( fact_segment_performance[EARNED_PREMIUM] ), REMOVEFILTERS (), dim_policy_year[POLICY_YEAR] = cy )
 			-- Forecast page: 12M forecast must reach December of the forecast year; actual months of it must match
-			VAR fcEnd = CALCULATE ( MAX ( fact_forecast_seasonal[MONTH_DATE] ), REMOVEFILTERS (), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M" )
+			VAR fcEnd = CALCULATE ( MAX ( fact_forecast_seasonal[MONTH_DATE] ), REMOVEFILTERS (), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 			VAR fcActual = CALCULATE ( COUNTROWS ( fact_forecast_seasonal ), REMOVEFILTERS (), fact_forecast_seasonal[PERIOD_TYPE] = "actual", DATESBETWEEN ( fact_forecast_seasonal[MONTH_DATE], DATE ( fy, 1, 1 ), DATE ( fy, 12, 31 ) ) )
 			-- Management alerts: latest 12 complete months by accident date
 			VAR alEnd = CALCULATE ( MAX ( fact_alert_basis[WINDOW_END] ), REMOVEFILTERS () )
@@ -2644,7 +2645,7 @@ table 'measures table'
 	measure 'Chart Label' =
 			VAR CurrentDate = SELECTEDVALUE ( fact_forecast_seasonal[MONTH_DATE] )
 			VAR LastActual = CALCULATE ( MAX ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal ) )
-			VAR ForecastMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal ) )
+			VAR ForecastMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal ) )
 			VAR FirstForecast = MINX ( ForecastMonths, fact_forecast_seasonal[MONTH_DATE] )
 			VAR LastForecast = MAXX ( ForecastMonths, fact_forecast_seasonal[MONTH_DATE] )
 			VAR MidForecast = EDATE ( FirstForecast, ROUNDUP ( COUNTROWS ( ForecastMonths ) / 2, 0 ) - 1 )
@@ -2681,7 +2682,7 @@ table 'measures table'
 	/// Forecast chart tooltip: Actual, Estimate or Forecast. Estimate = claims and loss ratio of a year still running; its premium is Actual.
 	measure 'Tip State' =
 			VAR Basis = CALCULATE ( MAX ( fact_forecast_known[CLAIMS_BASIS] ), TREATAS ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_known[MONTH_DATE] ) )
-			VAR IsForecast = CALCULATE ( COUNTROWS ( fact_forecast_seasonal ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ) > 0
+			VAR IsForecast = CALCULATE ( COUNTROWS ( fact_forecast_seasonal ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ) > 0
 			// fact_forecast_known describes motor's months; an estimate is only shown for motor alone
 			VAR MotorOnly = [Forecast In Scope] && NOT [Forecast Lines In Scope]
 			RETURN SWITCH ( TRUE (),
@@ -2700,7 +2701,7 @@ table 'measures table'
 	measure 'Tip Recorded' =
 			VAR State = [Tip State]
 			VAR Claims = CALCULATE ( SUM ( fact_forecast_known[RECORDED_CLAIMS] ), TREATAS ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_known[MONTH_DATE] ) )
-			VAR Premium = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR Premium = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			RETURN SWITCH ( TRUE (),
 			    State = "Forecast", 0,
 			    State = "Actual", [Tip Value],
@@ -2731,7 +2732,7 @@ table 'measures table'
 	/// Chart title. Premium and Claims views give the forecast year's total; with plan inputs it gives the plan's total and the model's own total, so it agrees with the cards.
 	measure 'Chart Title' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal ) )
+			VAR FcMonths = CALCULATETABLE ( VALUES ( fact_forecast_seasonal[MONTH_DATE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal ) )
 			VAR LastForecast = MAXX ( FcMonths, fact_forecast_seasonal[MONTH_DATE] )
 			VAR FcYear = YEAR ( LastForecast )
 			VAR g = [Plan New Business Growth Value]
@@ -2739,7 +2740,7 @@ table 'measures table'
 			VAR planOn = g <> 0 || x <> 0
 			VAR Pct = "+0%;-0%;0%"
 			VAR PlanTotal = SUMX ( FcMonths, CALCULATE ( [Chart Forecast] ) )
-			VAR ModelTotal = CALCULATE ( IF ( View = "Premium", [FC Total Premium], [FC Total Claims] ), fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) )
+			VAR ModelTotal = CALCULATE ( IF ( View = "Premium", [FC Total Premium], [FC Total Claims] ), fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) )
 			VAR M = "#,0.0"
 			VAR MoneyText = IF ( NOT planOn,
 			    " " & FcYear & ": SAR " & FORMAT ( ModelTotal / 1000000, M ) & "M (model forecast)",
@@ -2765,10 +2766,10 @@ table 'measures table'
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
 			VAR CardValue = [FC Loss Ratio]
-			VAR MotorPrem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
-			VAR MotorClaims = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorPrem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorClaims = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
-			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( LineSegs ) )
+			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR LinesLow = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P10] * fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR LinesHigh = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P90] * fact_forecast_seasonal[FORECAST_PREMIUM] )
@@ -2784,10 +2785,10 @@ table 'measures table'
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
 			VAR CardValue = [FC Total Premium]
-			VAR MotorCard = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorCard = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
-			VAR LinesLow = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( LineSegs ) )
-			VAR LinesHigh = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( LineSegs ) )
+			VAR LinesLow = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
+			VAR LinesHigh = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR MotorOk = ISBLANK ( MotorCard ) || NOT ISEMPTY ( Miss )
 			VAR Low = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[PREMIUM], 0.1 ) + LinesLow
 			VAR High = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[PREMIUM], 0.9 ) + LinesHigh
@@ -2801,10 +2802,10 @@ table 'measures table'
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
 			VAR CardValue = [FC Total Claims]
-			VAR MotorCard = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorCard = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
-			VAR LinesLow = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( LineSegs ) )
-			VAR LinesHigh = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( LineSegs ) )
+			VAR LinesLow = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
+			VAR LinesHigh = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR MotorOk = ISBLANK ( MotorCard ) || NOT ISEMPTY ( Miss )
 			VAR Low = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS], 0.1 ) + LinesLow
 			VAR High = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS], 0.9 ) + LinesHigh
@@ -2842,10 +2843,10 @@ table 'measures table'
 			VAR ExpRatio = CALCULATE ( [Expense Ratio], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) )
 			VAR CardPrem = [FC Total Premium]
 			VAR MotorOn = NOT ISEMPTY ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) )
-			VAR Prem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
-			VAR Claims = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR Prem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR Claims = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
-			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, KEEPFILTERS ( LineSegs ) )
+			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR LinesLow = LinesPrem * ( 1 - ExpRatio ) - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P90] )
 			VAR LinesHigh = LinesPrem * ( 1 - ExpRatio ) - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P10] )
@@ -2893,8 +2894,8 @@ table 'measures table'
 	measure 'Growth Description' =
 			VAR cy = [Current Year]
 			VAR Segs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] )
-			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON] ), FILTER ( ALL ( fact_forecast_seasonal[MONTH_DATE] ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) = cy ), KEEPFILTERS ( Segs ) )
-			VAR Fc = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ), KEEPFILTERS ( Segs ) )
+			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), FILTER ( ALL ( fact_forecast_seasonal[MONTH_DATE] ), YEAR ( fact_forecast_seasonal[MONTH_DATE] ) = cy ), KEEPFILTERS ( Segs ) )
+			VAR Fc = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ), KEEPFILTERS ( Segs ) )
 			VAR ForecastPremium = SUMX ( Fc, fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR Ren = SUMX ( Fc, fact_forecast_seasonal[FORECAST_RENEWALS] )
 			RETURN
@@ -2987,6 +2988,307 @@ table 'measures table'
 			RETURN s = "PORTFOLIO" || s IN CALCULATETABLE ( DISTINCT ( fact_earned_premium[CLASS_DESC] ), REMOVEFILTERS () )
 		isHidden
 		displayFolder: 01 Forecast\Scope
+		lineageTag: 21608784-e829-4727-801c-48923852c3ed
+
+	/// Lowest value of the slider picked in 'WI Lever' (set as a visual-level filter). Blank if no single lever is selected.
+	measure 'WI Lever Min' =
+			-- REMOVEFILTERS: the slider itself filters its WI table, so ignore it to get the full range
+			SWITCH (
+			    SELECTEDVALUE ( 'WI Lever'[Lever] ),
+			    "Price change",      CALCULATE ( MIN ( 'WI Price Change'[Price change] ), REMOVEFILTERS ( 'WI Price Change' ) ),
+			    "Frequency trend",   CALCULATE ( MIN ( 'WI Claims Frequency Trend'[Frequency trend] ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ) ),
+			    "Claims inflation",  CALCULATE ( MIN ( 'WI Claims Inflation'[Claims inflation] ), REMOVEFILTERS ( 'WI Claims Inflation' ) ),
+			    "Commission change", CALCULATE ( MIN ( 'WI Commission Change'[Commission change] ), REMOVEFILTERS ( 'WI Commission Change' ) ),
+			    "Admin change",      CALCULATE ( MIN ( 'WI Admin Change'[Admin change] ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			)
+		formatString: +0%;-0%;0%
+		displayFolder: 04 What-If\Inputs
+		lineageTag: d6de76cf-fa05-4c2e-aec7-a84098319381
+
+	/// Highest value of the slider picked in 'WI Lever' (set as a visual-level filter). Blank if no single lever is selected.
+	measure 'WI Lever Max' =
+			-- REMOVEFILTERS: the slider itself filters its WI table, so ignore it to get the full range
+			SWITCH (
+			    SELECTEDVALUE ( 'WI Lever'[Lever] ),
+			    "Price change",      CALCULATE ( MAX ( 'WI Price Change'[Price change] ), REMOVEFILTERS ( 'WI Price Change' ) ),
+			    "Frequency trend",   CALCULATE ( MAX ( 'WI Claims Frequency Trend'[Frequency trend] ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ) ),
+			    "Claims inflation",  CALCULATE ( MAX ( 'WI Claims Inflation'[Claims inflation] ), REMOVEFILTERS ( 'WI Claims Inflation' ) ),
+			    "Commission change", CALCULATE ( MAX ( 'WI Commission Change'[Commission change] ), REMOVEFILTERS ( 'WI Commission Change' ) ),
+			    "Admin change",      CALCULATE ( MAX ( 'WI Admin Change'[Admin change] ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			)
+		formatString: +0%;-0%;0%
+		displayFolder: 04 What-If\Inputs
+		lineageTag: f3915a63-4a1d-405b-9cf0-cdea4f9ab755
+
+	/// TRUE when the What-If page is set to Replay last year. Default (no selection) is Next year plan.
+	measure 'WI Is Replay' = SELECTEDVALUE ( 'WI Mode'[Mode], "Next year plan" ) = "Replay last year"
+		displayFolder: 04 What-If\Replay
+		lineageTag: 6b9fdbc0-03bf-4818-a20d-8edfd015b6ca
+
+	/// Per class: customers kept at the slider price relative to no change. Evaluated inside the per-class sums below.
+	measure 'WI Rp Customers Factor' =
+			-- share of customers kept at the slider price vs no price change, from the engine's retention curve for the price sensitivity case
+			-- (same curve as WI Scn Retention); a class with no curve keeps everyone (1), so only its price moves
+			COALESCE ( [WI Scn Retention], 1 )
+		formatString: 0.0%
+		isHidden
+		displayFolder: 04 What-If\Replay
+		lineageTag: 74b1df52-62c8-415a-9991-84a24201f4a7
+
+	/// Actual commission of each class's latest actual year (Today Year), the same basis as Today Expenses.
+	measure 'WI Rp Actual Commission' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Commission], dim_policy_year[POLICY_YEAR] = y ) ) )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: 0a754501-08a2-4e6b-967a-3862dc070f76
+
+	/// Actual admin expense of each class's latest actual year (Today Year).
+	measure 'WI Rp Actual Admin' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Admin Expense], dim_policy_year[POLICY_YEAR] = y ) ) )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: 922b336c-c6b2-4d99-8751-c506d1a1db7e
+
+	/// Actual policies written in each class's latest actual year (Today Year).
+	measure 'WI Rp Actual Policies' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( SUM ( fact_segment_performance[POLICY_COUNT] ), dim_policy_year[POLICY_YEAR] = y ) ) )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: 8cf04397-13a5-4416-9c1a-c2261dd953e6
+
+	/// Replay: the latest actual year's premium had the price slider been applied. Customers who would have left take their premium with them.
+	measure 'WI Rp Premium' =
+			-- actual premium x (1 + price change) x customers kept, class by class
+			VAR p = [WI Price Change Value]
+			RETURN SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Premium] * ( 1 + p ) * [WI Rp Customers Factor] )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: c7534d38-a26f-4916-aa2e-6e774fd3e23a
+
+	measure 'WI Rp Claims Kept Book' =
+			-- actual claims of the customers who would have stayed (before the claims sliders)
+			SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Claims] * [WI Rp Customers Factor] )
+		formatString: #,0
+		isHidden
+		displayFolder: 04 What-If\Replay
+		lineageTag: f575db9c-84c3-442b-9357-375c6cf18b7c
+
+	measure 'WI Rp Commission Before Change' =
+			-- commission is a share of premium, so it follows the price and the customers kept (before the commission slider)
+			VAR p = [WI Price Change Value]
+			RETURN SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [WI Rp Actual Commission] * ( 1 + p ) * [WI Rp Customers Factor] )
+		formatString: #,0
+		isHidden
+		displayFolder: 04 What-If\Replay
+		lineageTag: 21340441-c98c-41ad-927c-3489c2566f3d
+
+	/// Replay: actual claims of the customers kept x (1 + frequency trend) x (1 + claims inflation).
+	measure 'WI Rp Claims' = [WI Rp Claims Kept Book] * [WI Claims Factor]
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: 20e56e3c-ceb0-45f3-b5ec-0086f3d70664
+
+	measure 'WI Rp Commission' = [WI Rp Commission Before Change] * ( 1 + [WI Commission Change Value] )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: 8c7ae7d7-706f-4973-ae1f-a87513b640af
+
+	measure 'WI Rp Admin' =
+			-- admin is a running cost: it does not fall when some customers leave within the year
+			[WI Rp Actual Admin] * ( 1 + [WI Admin Change Value] )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: ccbc7d22-b728-41a8-b2f5-5c2f1c923b7d
+
+	measure 'WI Rp Expenses' = [WI Rp Commission] + [WI Rp Admin]
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: 11646b8c-28e2-41af-912a-b96f40c8fe83
+
+	/// Replay: underwriting profit of the latest actual year with the slider changes. Equals Today Result when every slider is 0.
+	measure 'WI Rp Profit' = [WI Rp Premium] - [WI Rp Claims] - [WI Rp Expenses]
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: aa8707e8-9ccf-43db-ad95-d374290dbba4
+
+	measure 'WI Rp Loss Ratio' = DIVIDE ( [WI Rp Claims], [WI Rp Premium] )
+		formatString: 0.0%
+		displayFolder: 04 What-If\Replay
+		lineageTag: 01db8481-b953-47ea-90b4-c43a70921d3b
+
+	measure 'WI Rp Combined Ratio' = DIVIDE ( [WI Rp Claims] + [WI Rp Expenses], [WI Rp Premium] )
+		formatString: 0.0%
+		displayFolder: 04 What-If\Replay
+		lineageTag: 32269d4a-eeaf-4996-a755-dcb3fc73ec55
+
+	measure 'WI Rp Policies Kept' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [WI Rp Actual Policies] * [WI Rp Customers Factor] )
+		formatString: #,0
+		displayFolder: 04 What-If\Replay
+		lineageTag: f37fb325-4b4b-4d93-bcbb-0b0d9ce59af2
+
+	/// Replay: share of the actual year's policies that would have stayed at the slider price (estimated from the price sensitivity case).
+	measure 'WI Rp Customers Kept' = DIVIDE ( [WI Rp Policies Kept], [WI Rp Actual Policies] )
+		formatString: 0.0%
+		displayFolder: 04 What-If\Replay
+		lineageTag: 3d35e74e-34c9-4311-8066-558f7bd76694
+
+	/// Year(s) being replayed, from each class's Today Year; a range when the selected classes' latest actual years differ.
+	measure 'WI Rp Year Label' =
+			-- each class replays its own latest actual year; show one year when they agree, else the range
+			VAR yrs = FILTER ( ADDCOLUMNS ( VALUES ( dim_business_class[CLASS_DESC] ), "@y", [Today Year] ), NOT ISBLANK ( [@y] ) )
+			VAR y0 = MINX ( yrs, [@y] )
+			VAR y1 = MAXX ( yrs, [@y] )
+			RETURN IF ( ISBLANK ( y1 ), BLANK (), IF ( y0 = y1, FORMAT ( y1, "0" ), FORMAT ( y0, "0" ) & UNICHAR ( 8211 ) & FORMAT ( y1, "0" ) ) )
+		displayFolder: 04 What-If\Replay
+		lineageTag: f7bc0e64-ebc6-4a17-9ce2-99d55bf80b09
+
+	/// Replay profit bridge for the WI Bridge rows with Mode = replay.
+	measure 'WI Rp Bridge Value' =
+			-- replay bridge: actual result -> each slider's effect -> result with your changes; the steps add up exactly
+			VAR step = SELECTEDVALUE ( 'WI Bridge'[Step] )
+			VAR p  = [WI Price Change Value]
+			VAR f  = [WI Frequency Trend Value]
+			VAR i  = [WI Claims Inflation Value]
+			VAR kc = [WI Commission Change Value]
+			VAR ac = [WI Admin Change Value]
+			VAR claimsKept = [WI Rp Claims Kept Book]
+			VAR commBefore = [WI Rp Commission Before Change]
+			RETURN
+			SWITCH (
+			    step,
+			    "Actual result", [Today Result],
+			    -- price: extra premium on the customers kept, less the premium, claims and commission of those who would have left
+			    "Price and customers", ( [WI Rp Premium] - [Today Premium] ) - ( claimsKept - [Today Claims] ) - ( commBefore - [WI Rp Actual Commission] ),
+			    "Claim frequency", -claimsKept * f,
+			    "Claims inflation", -claimsKept * ( 1 + f ) * i,
+			    "Commission", -commBefore * kc,
+			    "Admin", -[WI Rp Actual Admin] * ac,
+			    "With your changes", [WI Rp Profit]
+			)
+		formatString: #,##0
+		displayFolder: 04 What-If\Replay
+		lineageTag: c252eb08-6fab-4733-beca-ca8e6eff879e
+
+	/// Profit bridge value for the WI Bridge rows of the selected WI Mode (blank for the other mode's rows, so they drop off the visual). Next year plan: WI Plan Bridge Value. Replay last year: WI Rp Bridge Value.
+	measure 'WI Bridge Value' =
+			-- one measure for the bridge visual: the plan steps or the replay steps, by the WI Mode slicer
+			VAR m = SELECTEDVALUE ( 'WI Bridge'[Mode] )
+			RETURN
+			IF ( [WI Is Replay],
+			    IF ( m = "replay", [WI Rp Bridge Value] ),
+			    IF ( m = "plan", [WI Plan Bridge Value] ) )
+		formatString: #,##0
+		displayFolder: 04 What-If\Bridge
+		lineageTag: b688ea59-d133-433a-a8c1-5b3f98e010ce
+
+	/// Replay version of the What-if impact panel: the latest actual year as reported vs the same year with the slider changes. Shown by WI Impact HTML when WI Mode = Replay last year.
+	measure 'WI Replay HTML' =
+			VAR textScale = "1.4"
+			VAR yr = [WI Rp Year Label]
+			VAR p  = [WI Price Change Value]
+			VAR cf = [WI Claims Factor]
+			VAR kc = [WI Commission Change Value]
+			VAR ac = [WI Admin Change Value]
+			VAR caseRaw = COALESCE ( LOOKUPVALUE ( dim_case[case_label], dim_case[sensitivity_case], [Rec Case] ), [Rec Case] )
+			VAR caseLabel = IF ( CONTAINSSTRING ( caseRaw, "sensitivity" ), caseRaw, caseRaw & " price sensitivity" )
+			
+			VAR P0 = [Today Premium]
+			VAR P1 = [WI Rp Premium]
+			VAR C0 = [Today Claims]
+			VAR C1 = [WI Rp Claims]
+			VAR E0 = [Today Expenses]
+			VAR E1 = [WI Rp Expenses]
+			VAR U0 = [Today Result]
+			VAR U1 = [WI Rp Profit]
+			VAR L0 = DIVIDE ( C0, P0 )
+			VAR L1 = [WI Rp Loss Ratio]
+			VAR R0 = [Today Combined Ratio]
+			VAR R1 = [WI Rp Combined Ratio]
+			VAR T1 = [WI Rp Customers Kept]
+			VAR N0 = [WI Rp Actual Policies]
+			VAR N1 = [WI Rp Policies Kept]
+			
+			VAR nSeg = [WI Segments Checked]
+			VAR segLabel = IF ( nSeg = 1, SUBSTITUTE ( SELECTEDVALUE ( fact_scenario_results[segment_id] ), " | ", " &middot; " ), "All " & nSeg & " segments" )
+			VAR moved = p <> 0 || cf <> 1 || kc <> 0 || ac <> 0
+			
+			VAR RowTpl = "<tr><td class='metric'>{L}</td><td>{A}</td><td class='sv'>{B}</td><td class='chg {K}'>{D}</td></tr>"
+			VAR Money = "#,##0;-#,##0;0"
+			VAR Delta = "+#,##0;-#,##0;0"
+			VAR Pct   = "+0.0%;-0.0%;0.0%"
+			VAR rPrem = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Premium" ), "{A}", FORMAT ( P0, Money ) ), "{B}", FORMAT ( P1, Money ) ), "{D}", FORMAT ( DIVIDE ( P1 - P0, P0 ), Pct ) ), "{K}", IF ( ROUND ( P1 - P0, 0 ) > 0, "good", IF ( ROUND ( P1 - P0, 0 ) < 0, "bad", "neutral" ) ) )
+			VAR rClm  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Claims" ), "{A}", FORMAT ( C0, Money ) ), "{B}", FORMAT ( C1, Money ) ), "{D}", FORMAT ( DIVIDE ( C1 - C0, C0 ), Pct ) ), "{K}", IF ( ROUND ( C1 - C0, 0 ) > 0, "bad", IF ( ROUND ( C1 - C0, 0 ) < 0, "good", "neutral" ) ) )
+			VAR rExp  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Expenses" ), "{A}", FORMAT ( E0, Money ) ), "{B}", FORMAT ( E1, Money ) ), "{D}", FORMAT ( DIVIDE ( E1 - E0, E0 ), Pct ) ), "{K}", IF ( ROUND ( E1 - E0, 0 ) > 0, "bad", IF ( ROUND ( E1 - E0, 0 ) < 0, "good", "neutral" ) ) )
+			VAR rUW   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "<tr>", "<tr class='hl'>" ), "{L}", "Underwriting profit" ), "{A}", FORMAT ( U0, Money ) ), "{B}", FORMAT ( U1, Money ) ), "{D}", FORMAT ( U1 - U0, Delta ) ), "{K}", IF ( ROUND ( U1 - U0, 0 ) > 0, "good", IF ( ROUND ( U1 - U0, 0 ) < 0, "bad", "neutral" ) ) )
+			VAR rLR   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Loss ratio" ), "{A}", FORMAT ( L0, "0.0%" ) ), "{B}", FORMAT ( L1, "0.0%" ) ), "{D}", FORMAT ( ( L1 - L0 ) * 100, "+0.0;-0.0;0.0" ) & " pts" ), "{K}", IF ( ROUND ( L1 - L0, 4 ) > 0, "bad", IF ( ROUND ( L1 - L0, 4 ) < 0, "good", "neutral" ) ) )
+			VAR rCR   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Combined ratio" ), "{A}", FORMAT ( R0, "0.0%" ) ), "{B}", FORMAT ( R1, "0.0%" ) ), "{D}", FORMAT ( ( R1 - R0 ) * 100, "+0.0;-0.0;0.0" ) & " pts" ), "{K}", IF ( ROUND ( R1 - R0, 4 ) > 0, "bad", IF ( ROUND ( R1 - R0, 4 ) < 0, "good", "neutral" ) ) )
+			VAR rRet  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Customers kept*" ), "{A}", FORMAT ( 1, "0.0%" ) ), "{B}", FORMAT ( T1, "0.0%" ) ), "{D}", FORMAT ( ( T1 - 1 ) * 100, "+0.0;-0.0;0.0" ) & " pts" ), "{K}", IF ( ROUND ( T1 - 1, 4 ) < 0, "bad", IF ( ROUND ( T1 - 1, 4 ) > 0, "good", "neutral" ) ) )
+			VAR rPol  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Policies kept*" ), "{A}", FORMAT ( N0, "#,##0" ) ), "{B}", FORMAT ( N1, "#,##0" ) ), "{D}", FORMAT ( N1 - N0, Delta ) ), "{K}", IF ( ROUND ( N1 - N0, 0 ) < 0, "bad", IF ( ROUND ( N1 - N0, 0 ) > 0, "good", "neutral" ) ) )
+			
+			VAR InfoTpl = "<div class='rule {K}'><span class='ic'>{I}</span><span class='rt'>{T}</span></div>"
+			VAR i1 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", "Premium, claims and expenses: actual " & yr & " figures" )
+			VAR i2 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "est" ), "{I}", "*" ), "{T}", "Customers kept: estimated from the " & caseLabel )
+			VAR i3 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", "Customers who leave take their premium, claims and commission with them" )
+			VAR i4 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", "Admin is a running cost: it changes only with its own slider" )
+			
+			VAR Assumptions =
+			    "Price " & FORMAT ( p, "+0%;-0%;0%" )
+			    & IF ( cf <> 1, " &middot; claims " & FORMAT ( cf - 1, "+0.0%;-0.0%;0%" ), "" )
+			    & IF ( kc <> 0, " &middot; commission " & FORMAT ( kc, "+0%;-0%;0%" ), "" )
+			    & IF ( ac <> 0, " &middot; admin " & FORMAT ( ac, "+0%;-0%;0%" ), "" )
+			VAR Badge =
+			    "<span class='badge rp-b'>REPLAY " & yr & "</span>"
+			    & IF ( NOT moved, "<span class='badge ok-b'>MATCHES ACTUAL</span>",
+			        IF ( ROUND ( U1 - U0, 0 ) > 0, "<span class='badge ok-b'>PROFIT UP</span>", IF ( ROUND ( U1 - U0, 0 ) < 0, "<span class='badge no-b'>PROFIT DOWN</span>", "" ) ) )
+			
+			RETURN
+			IF ( ISBLANK ( P0 ), BLANK (),
+			"<style>
+			*{box-sizing:border-box;margin:0}
+			.wi{--f:" & textScale & ";width:100%;height:100%;background:#FFFFFF;font-family:'Segoe UI',Arial,sans-serif;color:#101828;padding:10px 16px;overflow:hidden;display:flex;flex-direction:column}
+			.top{display:flex;align-items:center;gap:12px}
+			.t{font-size:calc(17px*var(--f));font-weight:700;white-space:nowrap}
+			.badges{margin-left:auto;display:flex;gap:6px}
+			.badge{padding:3px 9px;border-radius:999px;font-size:calc(10px*var(--f));font-weight:700;letter-spacing:.3px;white-space:nowrap}
+			.ok-b{background:#ECFDF3;color:#067647}.no-b{background:#FEF3F2;color:#B42318}.rp-b{background:#FEF0C7;color:#93370D}
+			.meta{margin-top:2px;font-size:calc(12px*var(--f));color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+			.meta b{color:#101828;font-weight:600}
+			.body{display:flex;gap:20px;margin-top:10px;flex:1;min-height:0}
+			.left{flex:1.65;min-width:0}
+			.right{flex:1;min-width:0;display:flex;flex-direction:column}
+			.tw{border:1px solid #EAECF0;border-radius:8px;overflow:hidden}
+			table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+			th{background:#F2F4F7;height:calc(22px*var(--f));padding:0 12px;text-align:right;font-size:calc(10.5px*var(--f));font-weight:700;color:#344054;border-bottom:1px solid #D0D5DD}
+			th.metric{width:34%;text-align:left}
+			th:nth-child(3){background:#E4E7EC;color:#101828}
+			td{height:calc(21px*var(--f));padding:0 12px;border-top:1px solid #F2F4F7;text-align:right;font-size:calc(12px*var(--f));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+			td.metric{text-align:left;color:#344054}
+			td.sv{font-weight:600;background:#F9FAFB}
+			.chg{font-weight:600}.good{color:#067647}.bad{color:#B42318}.neutral{color:#667085}
+			tr.hl td{background:#F9FAFB;border-top:1px solid #D0D5DD;font-weight:700;color:#101828}
+			tr.hl td.sv{background:#EAECF0}
+			.h{margin-bottom:4px;font-size:calc(10px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px;text-transform:uppercase}
+			.rule{display:flex;align-items:center;gap:8px;padding:calc(4px*var(--f)) 0;border-top:1px solid #F2F4F7;font-size:calc(11.5px*var(--f));line-height:1.25}
+			.ic{width:1.1em;text-align:center;font-weight:700}
+			.rule.ok .ic{color:#067647}.rule.est .ic{color:#B54708}
+			.rt{flex:1;color:#344054}
+			.rec{margin-top:auto;padding:8px 12px;background:#FFFAEB;border-radius:8px;font-size:calc(11.5px*var(--f));line-height:1.35;color:#93370D}
+			</style>
+			<div class='wi'>
+			  <div class='top'><span class='t'>What-if replay, " & yr & "</span><span class='badges'>" & Badge & "</span></div>
+			  <div class='meta'><b>" & segLabel & "</b> &middot; " & Assumptions & "</div>
+			  <div class='body'>
+			    <div class='left'><div class='tw'><table>
+			      <thead><tr><th class='metric'></th><th>" & yr & " actual</th><th>With your changes</th><th>Change</th></tr></thead>
+			      <tbody>" & rPrem & rClm & rExp & rUW & rLR & rCR & rRet & rPol & "</tbody>
+			    </table></div></div>
+			    <div class='right'>
+			      <div class='h'>How this replay works</div>
+			      " & i1 & i2 & i3 & i4 & "
+			      <div class='rec'>For learning how the sliders work. Not a forecast: switch to Next year plan for that.</div>
+			    </div>
+			  </div>
+			</div>" )
+		isHidden
+		displayFolder: 04 What-If
+		lineageTag: c7ac5e6e-328e-43e3-842f-68dc21ca2bf8
 
 	column Column
 		formatString: 0

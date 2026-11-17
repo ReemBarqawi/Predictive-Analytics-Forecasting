@@ -90,6 +90,8 @@ ref table 'Plan Price Change'
 ref table fact_line_pricing
 ref table fact_line_quality
 ref table fact_line_experience
+ref table 'WI Lever'
+ref table 'WI Mode'
 
 ref cultureInfo en-US
 
