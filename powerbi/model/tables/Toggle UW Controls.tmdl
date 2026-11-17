@@ -1,0 +1,32 @@
+table 'Toggle UW Controls'
+	lineageTag: 7826d285-fb05-4669-8056-d7e68f530417
+
+	measure 'Toggle UW Controls Value' =
+			-- On unless switched off by the old slicer or left out of the lever panel's cross-filter on 'PTP Levers'
+			SELECTEDVALUE ( 'Toggle UW Controls'[Toggle UW Controls], 1 )
+			    * IF ( "UW Controls" IN VALUES ( 'PTP Levers'[Lever] ), 1, 0 )
+		formatString: 0
+		lineageTag: 98c8f634-efb6-425f-a464-ab398ee413de
+
+	column 'Toggle UW Controls'
+		formatString: 0
+		lineageTag: 97d7a8f4-d257-4a90-98e0-1c520e6ec19e
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	column 'UW off/on' = IF('Toggle UW Controls'[Toggle UW Controls]=1,"ON","OFF")
+		lineageTag: 19ac374e-7965-4640-a56d-36e99d53abac
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Toggle UW Controls' = calculated
+		mode: import
+		source = GENERATESERIES(0, 1, 1)
+
+	annotation PBI_Id = a36f44e87a7e43dab0aa3a9c6c641cc5
+

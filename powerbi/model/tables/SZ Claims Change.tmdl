@@ -1,0 +1,17 @@
+/// Rows of the Safe Zone map: claims cost change applied to the engine's expected claims, taken from the What-If claims inflation range every 5 pts. Disconnected; the Deneb map cross-filters it.
+table 'SZ Claims Change'
+	lineageTag: 30a7b046-5443-46c4-b59a-2aca25f7f5be
+
+	column 'Claims change'
+		lineageTag: e35de2e7-893f-4bac-b7cc-2adcfe4b51d4
+		isNameInferred
+		sourceColumn: [Claims change]
+
+	partition 'SZ Claims Change' = calculated
+		mode: import
+		source =
+				FILTER (
+				    SELECTCOLUMNS ( 'WI Claims Inflation', "Claims change", 'WI Claims Inflation'[Claims inflation] ),
+				    MOD ( ROUND ( [Claims change] * 100, 0 ), 5 ) = 0
+				)
+

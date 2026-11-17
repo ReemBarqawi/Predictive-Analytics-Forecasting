@@ -182,6 +182,9 @@ Key assumptions baked into the code (all values the manager should confirm):
 - ✅ Must work on real data, not just synthetic.
 - ❌ RLS not implemented.
 - Product name: **Aman Prediction**.
+- ⏳ **Demo defaults (2026-11-17, Claude at the user's request, NOT manager decisions):** every open business decision
+  runs on the default in `docs/MANAGER_DECISION_PACK.md` ("Demo defaults"), mostly what the demo already ran. The user
+  resets each one with the manager; record the manager's answer here with the date, replacing this line row by row.
 - Owner note: **no deep insurance business-domain experience**. When proposing actuarial/insurance rules, state assumptions explicitly and give the reasoning so they can be checked with the manager.
 
 ---

@@ -1,0 +1,44 @@
+/// Forecast chart tooltip: claims recorded so far and share of policy time run, by the month policies started. Written by pipeline/07_forecast_seasonal.py.
+table fact_forecast_known
+	isHidden
+	lineageTag: 2c52cc73-ec29-484f-aa2a-303e49b903d8
+
+	column MONTH_DATE
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: d6536d2a-4dc1-4d3a-9bad-1584f1c56e50
+		summarizeBy: none
+		sourceColumn: MONTH_DATE
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column CLAIMS_BASIS
+		dataType: string
+		lineageTag: 77719486-5440-4d33-a906-8ce974188838
+		summarizeBy: none
+		sourceColumn: CLAIMS_BASIS
+
+	column RECORDED_CLAIMS
+		dataType: double
+		lineageTag: d397587b-b22d-4368-ae3f-5e87b6435e94
+		sourceColumn: RECORDED_CLAIMS
+
+	column TERM_RUN_SHARE
+		dataType: double
+		lineageTag: 47ffbd65-608d-45a4-b4c3-4d468d4e1b06
+		summarizeBy: none
+		sourceColumn: TERM_RUN_SHARE
+
+	partition fact_forecast_known = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"MONTH_DATE", type date}, {"CLAIMS_BASIS", type text}, {"RECORDED_CLAIMS", type number}, {"TERM_RUN_SHARE", type number}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_forecast_known.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+

@@ -1,0 +1,38 @@
+table UW_CostBuildUp
+	lineageTag: cb059046-9f23-422f-a857-e8a593307b7b
+
+	column Component
+		lineageTag: c73ea1ae-43db-4a9a-953d-83c67639fca9
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Component]
+		sortByColumn: SortOrder
+
+		annotation SummarizationSetBy = Automatic
+
+	column SortOrder
+		formatString: 0
+		lineageTag: ec14e626-6d27-449a-b24f-c03ca984a0f1
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [SortOrder]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition UW_CostBuildUp = calculated
+		mode: import
+		source =
+				
+				DATATABLE(
+				    "Component", STRING,
+				    "SortOrder", INTEGER,
+				    {
+				        {"Paid", 1},
+				        {"Case Reserve", 2},
+				        {"Still to come", 3},
+				        {"Ultimate", 4}
+				    }
+				)
+
+	annotation PBI_Id = c13e8c6ed8aa4d61a2fe43d0238392c6
+

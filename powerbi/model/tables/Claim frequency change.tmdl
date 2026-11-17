@@ -1,0 +1,19 @@
+table 'Claim frequency change'
+	lineageTag: 3df013e5-ade1-4cce-be43-8441c617ddb8
+
+	column 'Claim frequency change'
+		formatString: 0%;-0%;0%
+		lineageTag: 14311b4d-4afa-4027-ab43-e7b9d01d7bb6
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	partition 'Claim frequency change' = calculated
+		mode: import
+		source = GENERATESERIES(-0.2, 0.2, 0.01)
+
+	annotation PBI_Id = 67d17ca67e6d4982a26ea441f3ca793e
+

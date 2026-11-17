@@ -1,0 +1,25 @@
+table 'Premium Change'
+	lineageTag: ba365a04-bcdd-4cd2-8977-c05ab508aff0
+
+	column PC
+		dataType: double
+		formatString: 0%;-0%;0%
+		lineageTag: 4480db32-786d-4d33-9a97-bba789e81b38
+		summarizeBy: sum
+		sourceColumn: PC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Premium Change' = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i45W0jXQM1KK1QEzDE3hLAMYywAiBmTAaJgASE0sAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [PC = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"PC", type number}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

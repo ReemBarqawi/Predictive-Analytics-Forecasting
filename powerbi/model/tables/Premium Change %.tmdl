@@ -1,0 +1,19 @@
+table 'Premium Change %'
+	lineageTag: 8bbe3005-eac8-4b64-830d-1232fea43be9
+
+	column 'Premium Change %'
+		formatString: 0%;-0%;0%
+		lineageTag: 1e9ce4d5-92e9-4125-a9b4-cc72eec016e3
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	partition 'Premium Change %' = calculated
+		mode: import
+		source = GENERATESERIES(-0.2, 0.2, 0.01)
+
+	annotation PBI_Id = 9fb332f8ca014151ae9e6017611c18ea
+

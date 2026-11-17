@@ -1,0 +1,73 @@
+/// Forecast page validation (07_forecast_seasonal): every check with its value, pass rule and PASS / REVIEW status.
+table fact_forecast_validation
+	lineageTag: aca0ea50-ded6-42e4-995b-8134f8734d01
+
+	column CHECK_GROUP
+		dataType: string
+		lineageTag: 850544d9-9469-49cf-901f-67ac44322ebc
+		sourceColumn: CHECK_GROUP
+
+	column CHECK
+		dataType: string
+		lineageTag: c15e122a-b159-4d8c-a0b9-dda36e229b25
+		sourceColumn: CHECK
+
+	column MEASURE
+		dataType: string
+		lineageTag: 91530f7e-ec69-489f-9ee8-a6ac1e455565
+		sourceColumn: MEASURE
+
+	column HORIZON
+		dataType: string
+		lineageTag: 6819c2f6-399c-4d34-a487-c01d572af03c
+		sourceColumn: HORIZON
+
+	column MODEL
+		dataType: string
+		lineageTag: f382c6c8-ec4b-4858-95cd-ddac6922943c
+		sourceColumn: MODEL
+
+	column VALUE
+		dataType: double
+		lineageTag: e2776fc2-9506-4b4a-97d5-a15af480de3c
+		sourceColumn: VALUE
+
+	column BENCHMARK
+		dataType: double
+		lineageTag: 23db04e7-a07f-424c-bb41-1ba32f601c24
+		sourceColumn: BENCHMARK
+
+	column THRESHOLD
+		dataType: string
+		lineageTag: 0df681de-7c7f-4cd4-b5ed-b018f5d588a7
+		sourceColumn: THRESHOLD
+
+	column STATUS
+		dataType: string
+		lineageTag: 5be99cfd-fc23-4066-880b-c7878f7d868f
+		sourceColumn: STATUS
+
+	column DATA_TO
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 36043755-83dc-4c79-a02c-f0237ad36844
+		summarizeBy: none
+		sourceColumn: DATA_TO
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_forecast_validation = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"CHECK_GROUP", type text}, {"CHECK", type text}, {"MEASURE", type text}, {"HORIZON", type text}, {"MODEL", type text}, {"VALUE", type number}, {"BENCHMARK", type number}, {"THRESHOLD", type text}, {"STATUS", type text}, {"DATA_TO", type date}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_forecast_validation.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+

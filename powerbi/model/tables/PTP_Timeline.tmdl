@@ -1,0 +1,23 @@
+table PTP_Timeline
+	lineageTag: aa000002-0001-0001-0001-000000000001
+
+	column Month
+		lineageTag: 5398d20c-ae35-4fee-a38d-be011fc2eacb
+		isNameInferred
+		sourceColumn: [Month]
+
+	column Milestone
+		lineageTag: cc95f6e1-c44c-409f-99af-8dfef2a5fdc6
+		isNameInferred
+		sourceColumn: [Milestone]
+		sortByColumn: Month
+
+	column Period
+		lineageTag: 12d2d82f-0685-4fe6-b859-ba2cedc7fb36
+		isNameInferred
+		sourceColumn: [Period]
+
+	partition PTP_Timeline = calculated
+		mode: import
+		source = DATATABLE("Month", INTEGER, "Milestone", STRING, "Period", STRING, {{0, "Today", "Current"}, {3, "Month 3", "Quick Wins"}, {6, "Month 6", "Medium Term"}, {9, "Month 9", "Medium Term"}, {12, "Month 12", "Medium Term"}, {18, "Month 18", "Full Plan"}, {24, "Month 24", "Full Plan"}})
+

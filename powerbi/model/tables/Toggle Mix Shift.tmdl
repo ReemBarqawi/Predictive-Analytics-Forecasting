@@ -1,0 +1,32 @@
+table 'Toggle Mix Shift'
+	lineageTag: 0e2ce390-49df-45f3-a3ac-ea72d11561c6
+
+	measure 'Toggle Mix Shift Value' =
+			-- On unless switched off by the old slicer or left out of the lever panel's cross-filter on 'PTP Levers'
+			SELECTEDVALUE ( 'Toggle Mix Shift'[Toggle Mix Shift], 1 )
+			    * IF ( "Distribution & Mix" IN VALUES ( 'PTP Levers'[Lever] ), 1, 0 )
+		formatString: 0
+		lineageTag: a7d87e88-d0ad-4d73-9b21-c31b94ff475a
+
+	column 'Toggle Mix Shift'
+		formatString: 0
+		lineageTag: 5c8698fb-21b8-4b5d-93b7-b616d700b853
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	column 'MIX off/on' = IF('Toggle Mix Shift'[Toggle Mix Shift]=1,"ON","OFF")
+		lineageTag: 99322c42-6cfc-44c9-9a9e-a52f0dd2820c
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Toggle Mix Shift' = calculated
+		mode: import
+		source = GENERATESERIES(0, 1, 1)
+
+	annotation PBI_Id = 25725eeeece24adb81118400f3c67d98
+

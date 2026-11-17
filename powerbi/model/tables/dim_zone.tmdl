@@ -1,0 +1,84 @@
+table dim_zone
+	lineageTag: 8e1d84ca-ae63-4648-a3ee-315472a080e7
+
+	column OFFICE_NAME
+		dataType: string
+		lineageTag: 8f0b4738-a34e-45b0-b87b-6807dae8d05b
+		summarizeBy: none
+		sourceColumn: OFFICE_NAME
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CITY
+		dataType: string
+		lineageTag: 689a1018-3551-43bd-a7c8-bb5725c44371
+		summarizeBy: none
+		sourceColumn: CITY
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column REGION
+		dataType: string
+		lineageTag: eaf90d40-4d40-4710-b90b-64d066604662
+		summarizeBy: none
+		sourceColumn: REGION
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ZONE
+		dataType: string
+		lineageTag: 23938cbf-86f7-4cc8-ad89-e390ac0710f2
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column LATITUDE
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 7e52f4a5-96d7-48df-b24f-54500471df2e
+		dataCategory: Latitude
+		summarizeBy: none
+		sourceColumn: LATITUDE
+
+	column LONGITUDE
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6cb411cf-73be-4ab0-9465-de3f5b73d313
+		dataCategory: Longitude
+		summarizeBy: none
+		sourceColumn: LONGITUDE
+
+	/// City in office name, or Default office city ([zones] default_office_city in config.toml) for offices whose name has no city (online, telesales, outlets).
+	column LOCATION_BASIS
+		dataType: string
+		lineageTag: 13eaa715-8820-4e7d-a2d5-6005d6192ecc
+		summarizeBy: none
+		sourceColumn: LOCATION_BASIS
+
+	partition dim_zone = m
+		mode: import
+		source =
+				let
+				    // One row per office. LATITUDE / LONGITUDE / LOCATION_BASIS from pipeline/zone_mapping.py
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"OFFICE_NAME", type text}, {"CITY", type text}, {"REGION", type text}, {"ZONE", type text}, {"LATITUDE", type number}, {"LONGITUDE", type number}, {"LOCATION_BASIS", type text}},
+				    Source = Csv.Document(File.Contents(DataFolder & "03_dims\dim_zone.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,48 @@
+table BM_ClaimTiers
+	lineageTag: 5941b899-06e8-4251-812e-dd44233b314c
+
+	column Tier
+		lineageTag: ba421686-1f84-4fca-996c-4302d3062bb2
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Tier]
+		sortByColumn: SortOrder
+
+		annotation SummarizationSetBy = Automatic
+
+	column SortOrder
+		formatString: 0
+		lineageTag: 03d4ac6c-900a-4613-9bc4-91692293cfa8
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [SortOrder]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Description
+		lineageTag: 3e0f8949-df59-4d4e-adb2-07472e5af572
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Description]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition BM_ClaimTiers = calculated
+		mode: import
+		source =
+				
+				DATATABLE(
+				    "Tier", STRING,
+				    "SortOrder", INTEGER,
+				    "Description", STRING,
+				    {
+				        {"0 claims", 1, "Clean record — eligible for discount"},
+				        {"1 claim", 2, "Single claim — standard rate"},
+				        {"2-4 claims", 3, "Repeat claimant — surcharge applies"},
+				        {"5-9 claims", 4, "High-frequency claimant — heavy surcharge"},
+				        {"10+ claims", 5, "Extreme outlier — review for non-renewal"}
+				    }
+				)
+
+	annotation PBI_Id = 886dc68dbad1487aa12feed6b26480e0
+

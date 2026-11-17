@@ -1,0 +1,159 @@
+/// One row per segment: actual results over the latest and prior 12 complete months by accident date, re-based model cost, credibility and trend noise. Written by pipeline/11_build_alerts.py; alerts are decided in DAX (docs/ALERTS_METHOD.md).
+table fact_alert_basis
+	lineageTag: 87a143c4-e83e-4b6c-ad4b-517558c8f963
+
+	column ZONE
+		dataType: string
+		lineageTag: 0def8ba6-6959-4b7c-b2b0-9e414490aa38
+		sourceColumn: ZONE
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 2217d07a-23bf-416d-bafb-61e71ba45a28
+		sourceColumn: CLASS_DESC
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: 779253bc-c7f2-45cd-8591-b18cb9057b61
+		sourceColumn: POLICY_TYPE_DESC
+
+	column WINDOW_START
+		dataType: dateTime
+		formatString: dd mmm yyyy
+		lineageTag: 5abfc9f6-974c-4e4b-83c7-52e58e356954
+		summarizeBy: none
+		sourceColumn: WINDOW_START
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation SummarizationSetBy = Automatic
+
+	column WINDOW_END
+		dataType: dateTime
+		formatString: dd mmm yyyy
+		lineageTag: 47ba1cf2-2973-48da-af58-975cf4c23be5
+		summarizeBy: none
+		sourceColumn: WINDOW_END
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation SummarizationSetBy = Automatic
+
+	column DATA_CUTOFF
+		dataType: dateTime
+		formatString: dd mmm yyyy
+		lineageTag: 245a0111-ee15-442b-bcb3-bb8ce9aff2d8
+		summarizeBy: none
+		sourceColumn: DATA_CUTOFF
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation SummarizationSetBy = Automatic
+
+	column WINDOW_LABEL
+		dataType: string
+		lineageTag: 493d0480-c6f4-42a4-ae49-bd44631c3dca
+		sourceColumn: WINDOW_LABEL
+
+	column EP_L12
+		dataType: double
+		lineageTag: 26d15706-b2a0-4eed-b7ca-a6ddc3971bb4
+		sourceColumn: EP_L12
+
+	column CLAIMS_L12
+		dataType: double
+		lineageTag: 70b3ac05-aada-4ca4-b9aa-94faf0750709
+		sourceColumn: CLAIMS_L12
+
+	column CLAIM_COUNT_L12
+		dataType: int64
+		lineageTag: 3a96758f-79b5-4efc-8b85-677e6ec7fa7b
+		sourceColumn: CLAIM_COUNT_L12
+
+	column EP_P12
+		dataType: double
+		lineageTag: b4441593-5781-4ffc-8a28-dd96e902b397
+		sourceColumn: EP_P12
+
+	column CLAIMS_P12
+		dataType: double
+		lineageTag: 89b7a9c6-f746-4ff8-8ea1-a5965bb312f7
+		sourceColumn: CLAIMS_P12
+
+	column CLAIM_COUNT_P12
+		dataType: int64
+		lineageTag: 3dd4d9f4-fb1c-4c5f-b236-bb5e9df405a4
+		sourceColumn: CLAIM_COUNT_P12
+
+	column COMMISSION_L12
+		dataType: double
+		lineageTag: 9cd830f7-ef23-4ab3-862a-2bdf6722fad0
+		sourceColumn: COMMISSION_L12
+
+	column ADMIN_L12
+		dataType: double
+		lineageTag: f207983f-efd6-496b-98b5-a7adc0b17a38
+		sourceColumn: ADMIN_L12
+
+	column MODEL_CLAIMS_L12
+		dataType: double
+		lineageTag: f17cc0c8-e83d-4e24-9bfc-ff9090c42b0c
+		sourceColumn: MODEL_CLAIMS_L12
+
+	column CLASS_MODEL_FACTOR
+		dataType: double
+		lineageTag: bc304f1c-6fb3-44f9-9ba9-7a32410084b8
+		sourceColumn: CLASS_MODEL_FACTOR
+
+	column CLASS_LR_L12
+		dataType: double
+		lineageTag: f23bc5fd-ef7c-43c1-a88c-56cea61b93ca
+		sourceColumn: CLASS_LR_L12
+
+	column CRED_Z
+		dataType: double
+		lineageTag: d8363501-6dfb-4a15-8f45-9cb09cddfbe7
+		sourceColumn: CRED_Z
+
+	column CRED_K
+		dataType: double
+		lineageTag: 9426c21b-127c-4672-96ef-7b6c14731dce
+		sourceColumn: CRED_K
+
+	column TREND_SE_PTS
+		dataType: double
+		lineageTag: 18c3f91d-42e6-4dc0-a29b-4df372cc695b
+		sourceColumn: TREND_SE_PTS
+
+	column AVG_SEVERITY_L12
+		dataType: double
+		lineageTag: ecdb8469-d062-4226-91d4-54c08722cff3
+		sourceColumn: AVG_SEVERITY_L12
+
+	column CLASS_AVG_SEVERITY_L12
+		dataType: double
+		lineageTag: d833ebdb-48b6-481b-abba-417763d292cf
+		sourceColumn: CLASS_AVG_SEVERITY_L12
+
+	column BOOK
+		dataType: string
+		lineageTag: ba89ca5b-c049-4888-9096-14f7e16a72f6
+		sourceColumn: BOOK
+
+	partition fact_alert_basis = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    // Motor (step 11) and the other lines (step 25, plan F6; empty when absent). BOOK = Motor or the department
+				    Types = {{"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"WINDOW_START", type date}, {"WINDOW_END", type date}, {"DATA_CUTOFF", type date}, {"WINDOW_LABEL", type text}, {"EP_L12", type number}, {"CLAIMS_L12", type number}, {"CLAIM_COUNT_L12", Int64.Type}, {"EP_P12", type number}, {"CLAIMS_P12", type number}, {"CLAIM_COUNT_P12", Int64.Type}, {"COMMISSION_L12", type number}, {"ADMIN_L12", type number}, {"MODEL_CLAIMS_L12", type number}, {"CLASS_MODEL_FACTOR", type number}, {"CLASS_LR_L12", type number}, {"CRED_Z", type number}, {"CRED_K", type number}, {"TREND_SE_PTS", type number}, {"AVG_SEVERITY_L12", type number}, {"CLASS_AVG_SEVERITY_L12", type number}},
+				    Names = List.Transform(Types, each _{0}),
+				    Read = (file as text, cols as list) => Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), cols, MissingField.Error),
+				    Exists = (file as text) => not (try Binary.Length(File.Contents(DataFolder & file)))[HasError],
+				    Motor = Table.AddColumn(Read("02_facts\fact_alert_basis.csv", Names), "BOOK", each "Motor"),
+				    LinesFile = "02_facts\fact_line_alert_basis.csv",
+				    Lines = if Exists(LinesFile) then Read(LinesFile, Names & {"BOOK"}) else #table(Names & {"BOOK"}, {}),
+				    #"Typed" = Table.TransformColumnTypes(Table.Combine({Motor, Lines}), Types & {{"BOOK", type text}}, "en-US")
+				in
+				    #"Typed"
+

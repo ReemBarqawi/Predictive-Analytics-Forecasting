@@ -1,0 +1,17 @@
+/// What-if slider: change in expected claim frequency (claims per exposure year).
+table 'WI Claims Frequency Trend'
+	lineageTag: 1e6b9ffe-488b-4b0d-89d9-869196c0f017
+
+	column 'Frequency trend'
+		formatString: +0%;-0%;0%
+		lineageTag: 5c51ec96-3b67-4168-ab8a-a6746259cfce
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Frequency trend]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+	partition 'WI Claims Frequency Trend' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( -20, 20, 1 ), "Frequency trend", [Value] / 100 )
+

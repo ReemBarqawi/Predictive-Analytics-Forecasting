@@ -1,0 +1,222 @@
+table fact_line_pricing
+	lineageTag: a1072bad-8892-4e96-80e6-d4ce32ff9459
+
+	/// Premium of every policy-year extracted for the other lines (step 20).
+	measure 'Line Premium Extracted' = SUM ( fact_line_quality[PREMIUM] )
+		formatString: #,0
+		displayFolder: Other lines
+		lineageTag: 0e17ab82-285f-4437-a040-cfdf846d2300
+
+	/// Premium left out by the quality rules (after cut-off, impossible dates, inconsistent amounts, incomplete years).
+	measure 'Line Premium Left Out' = SUM ( fact_line_quality[PREMIUM] ) - SUM ( fact_line_quality[PREMIUM_USED] )
+		formatString: #,0
+		displayFolder: Other lines
+		lineageTag: a376c003-2f40-4f48-b529-f5d24e297dbc
+
+	/// Premium of the experience years used in pricing (step 21). Blank for a line without claims data.
+	measure 'Line Premium Priced' = SUM ( fact_line_pricing[PREMIUM] )
+		formatString: #,0
+		displayFolder: Other lines
+		lineageTag: 75fb5c50-11ff-4e4d-ae6e-25812c5938d0
+
+	/// Experience loss ratio (large claims capped, each class's excess loaded back), premium-weighted.
+	measure 'Line Loss Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[LOSS_RATIO] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[LOSS_RATIO] ) ), fact_line_pricing[PREMIUM] ) )
+		formatString: 0.0%
+		displayFolder: Other lines
+		lineageTag: 129b7f2c-ead8-42c2-a4c3-4dae0f057307
+
+	/// Credibility Z = min(1, sqrt(claims / full standard)), premium-weighted.
+	measure 'Line Credibility' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[CREDIBILITY_Z] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[CREDIBILITY_Z] ) ), fact_line_pricing[PREMIUM] ) )
+		formatString: 0.00
+		displayFolder: Other lines
+		lineageTag: 0d02edb4-bebc-4af2-937e-6f6dcf9bb801
+
+	/// Class loss ratio blended with its department's by credibility.
+	measure 'Line Credible Loss Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[CREDIBLE_LR] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[CREDIBLE_LR] ) ), fact_line_pricing[PREMIUM] ) )
+		formatString: 0.0%
+		displayFolder: Other lines
+		lineageTag: 53dfc397-a7b7-4341-bbfc-f39c7ae60683
+
+	/// Credible loss ratio + commission + admin expense.
+	measure 'Line Combined Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[COMBINED_RATIO] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[COMBINED_RATIO] ) ), fact_line_pricing[PREMIUM] ) )
+		formatString: 0.0%
+		displayFolder: Other lines
+		lineageTag: de92e843-74e4-4f5a-a7f3-c835c9f001d9
+
+	/// Gross technical indication to reach the target combined ratio; not a recommendation until gross or net pricing is decided.
+	measure 'Line Indicated Change' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[INDICATED_CHANGE] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[INDICATED_CHANGE] ) ), fact_line_pricing[PREMIUM] ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Other lines
+		lineageTag: 5584370f-3255-4de0-8ddc-6492f862405b
+
+	/// Share of claims that found their policy (by key, or by number + year + class).
+	measure 'Line Claims Match Rate' = DIVIDE ( SUM ( fact_line_quality[MATCHED_KEY] ) + SUM ( fact_line_quality[MATCHED_NUMBER_YEAR_CLASS] ), SUM ( fact_line_quality[CLAIMS] ) )
+		formatString: 0.0%
+		displayFolder: Other lines
+		lineageTag: 940549ad-4fb1-44bd-ba9f-23eec853e528
+
+	/// Incurred / premium of the experience years used (not capped, not developed).
+	measure 'Line Year Loss Ratio' = DIVIDE ( CALCULATE ( SUM ( fact_line_experience[INCURRED] ), fact_line_experience[USED] = TRUE () ), CALCULATE ( SUM ( fact_line_experience[PREMIUM_USED] ), fact_line_experience[USED] = TRUE () ) )
+		formatString: 0.0%
+		displayFolder: Other lines
+		lineageTag: f538382f-b886-4381-8884-f260e059cde5
+
+	/// The Optimal page's card for a line without a motor pricing model: its credibility price indication (step 21), labelled as such. Blank when the selection has no other-lines class.
+	measure 'Line Indication Card HTML' =
+			VAR n = COUNTROWS ( fact_line_pricing )
+			VAR cls = IF ( HASONEVALUE ( dim_business_class[CLASS_DESC] ), VALUES ( dim_business_class[CLASS_DESC] ), n & " classes" )
+			VAR dept = IF ( HASONEVALUE ( dim_business_class[DEPARTMENT] ), VALUES ( dim_business_class[DEPARTMENT] ), "" )
+			VAR chg = [Line Indicated Change]
+			VAR lr = [Line Credible Loss Ratio]
+			VAR cr = [Line Combined Ratio]
+			VAR z = [Line Credibility]
+			VAR tgt = [Target Combined Ratio Value]
+			VAR lineStatus = IF ( n = 1, MAX ( fact_line_pricing[STATUS] ), "" )
+			VAR yrs = IF ( n = 1, MAX ( fact_line_pricing[YEARS_USED] ), "" )
+			VAR bas = MAX ( fact_line_pricing[BASIS] )
+			VAR body = IF ( ISBLANK ( chg ),
+			    "<div class='big'>No price</div><div class='st'>" & IF ( lineStatus <> "", lineStatus, "No usable experience" ) & ": premium is shown, but there are no claims to price from.</div>",
+			    "<div class='big'>" & FORMAT ( chg, "+0%;-0%;0%" ) & "</div><div class='st'>Combined ratio " & FORMAT ( cr, "0.0%" ) & " vs the " & FORMAT ( tgt, "0%" ) & " target &middot; credible loss ratio " & FORMAT ( lr, "0.0%" ) & " &middot; credibility " & FORMAT ( z, "0.00" ) & IF ( yrs <> "", " &middot; experience " & yrs ) & "</div><div class='st'>" & lineStatus & "</div>" )
+			RETURN IF ( n > 0,
+			"<style>*{box-sizing:border-box;margin:0}.c{font-family:'Segoe UI',Arial,sans-serif;color:#101828;background:#fff;height:100%;padding:12px 14px;font-size:13px}.sl{font-size:10px;font-weight:700;color:#667085;letter-spacing:.4px}.sc{font-weight:600}.box{margin-top:8px;padding:8px 11px;border:1px solid #EAECF0;border-radius:8px}.lb{font-size:11px;font-weight:700;color:#667085;letter-spacing:.4px}.big{font-size:29px;font-weight:700;line-height:1.15}.st{margin-top:4px;color:#475467}.bn{margin-top:8px;padding:6px 9px;border-radius:6px;background:#FFFAEB;color:#B54708;font-size:11px;line-height:1.35}</style><div class='c'><div class='sl'>SEGMENT</div><div class='sc'>" & dept & IF ( dept <> "", " &middot; " ) & cls & "</div><div class='box'><div class='lb'>CREDIBILITY PRICE INDICATION</div>" & body & "</div><div class='bn'><b>Not an optimizer result.</b> This line has no motor pricing model (GLMs, renewal and customer reaction), so its price comes from its own loss ratio blended with its department's by credibility. Basis: " & bas & "; claims incurred to date, not developed.</div></div>" )
+		displayFolder: Other lines
+		lineageTag: 7916224e-b0c7-48f7-ac0a-ec47f1229cf1
+
+	column DEPARTMENT
+		dataType: string
+		lineageTag: 0ba4dee5-223b-4689-9f4b-a3e57533dc21
+		sourceColumn: DEPARTMENT
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: d6f37785-4bf2-4885-a12c-321af437e53f
+		sourceColumn: CLASS_DESC
+
+	column STATUS
+		dataType: string
+		lineageTag: 3d28cb9d-1c26-4b5b-bcc3-76d6bda23c48
+		sourceColumn: STATUS
+
+	column YEARS_USED
+		dataType: string
+		lineageTag: 2912b244-27d1-4b63-b340-c6ef8d516e56
+		sourceColumn: YEARS_USED
+
+	column N_YEARS
+		dataType: int64
+		lineageTag: cdec29da-2783-49f9-95f8-920253ea855a
+		sourceColumn: N_YEARS
+
+	column PREMIUM_ALL
+		dataType: double
+		lineageTag: 4008b286-b438-4767-8417-0fd3b742e9e7
+		sourceColumn: PREMIUM_ALL
+
+	column PREMIUM
+		dataType: double
+		lineageTag: 92ef27fb-d080-4660-b029-67576b335987
+		sourceColumn: PREMIUM
+
+	column CLAIMS
+		dataType: double
+		lineageTag: 6ee36263-11e5-43cb-af67-95423f9967c1
+		sourceColumn: CLAIMS
+
+	column INCURRED
+		dataType: double
+		lineageTag: 11cdca5b-e36e-4b45-b766-4d240e85ee86
+		sourceColumn: INCURRED
+
+	column INCURRED_CAPPED
+		dataType: double
+		lineageTag: a855cf90-aa45-410d-8a54-b12dcdc11958
+		sourceColumn: INCURRED_CAPPED
+
+	column LARGE_LOSS_CAP
+		dataType: double
+		lineageTag: 6d4d0b3b-015c-4eba-a955-8d7cc31705b6
+		sourceColumn: LARGE_LOSS_CAP
+
+	column EXCESS_LOAD
+		dataType: double
+		lineageTag: 9938614c-7e43-41b2-919b-8eefc008dae0
+		sourceColumn: EXCESS_LOAD
+
+	column LOSS_RATIO
+		dataType: double
+		lineageTag: 7f752cde-911f-474b-ad93-0a21951b0cd8
+		sourceColumn: LOSS_RATIO
+
+	column CREDIBILITY_Z
+		dataType: double
+		lineageTag: 1419668b-8e03-41dd-a2c3-b15847fdad21
+		sourceColumn: CREDIBILITY_Z
+
+	column COMPLEMENT_LR
+		dataType: double
+		lineageTag: 4dec7af4-e06d-49ab-8eee-ed46c4d4c48a
+		sourceColumn: COMPLEMENT_LR
+
+	column COMPLEMENT_SOURCE
+		dataType: string
+		lineageTag: 22ab8430-c9dc-4014-957e-56a3bdec8f58
+		sourceColumn: COMPLEMENT_SOURCE
+
+	column CREDIBLE_LR
+		dataType: double
+		lineageTag: f2b72ccc-1044-4ec7-93e4-58d2100b2b62
+		sourceColumn: CREDIBLE_LR
+
+	column COMMISSION_RATIO
+		dataType: double
+		lineageTag: d1284559-d9bb-4ad3-9ce9-86d095b74a72
+		sourceColumn: COMMISSION_RATIO
+
+	column ADMIN_RATIO
+		dataType: double
+		lineageTag: a65f2708-c060-4e0a-90c6-c1e969d00e41
+		sourceColumn: ADMIN_RATIO
+
+	column COMBINED_RATIO
+		dataType: double
+		lineageTag: c3a10c3c-366a-4e9b-917c-662e027c3a7f
+		sourceColumn: COMBINED_RATIO
+
+	column TARGET_COMBINED_RATIO
+		dataType: double
+		lineageTag: aa50ca0b-1a3d-4013-8da2-50750d1b7222
+		sourceColumn: TARGET_COMBINED_RATIO
+
+	column INDICATED_CHANGE
+		dataType: double
+		lineageTag: ae5e09e4-0002-4bdc-9541-2e3e453e9bb3
+		sourceColumn: INDICATED_CHANGE
+
+	column DEVELOPMENT
+		dataType: string
+		lineageTag: 5e37155e-7f4e-4695-a5fb-4dfa197d6c07
+		sourceColumn: DEVELOPMENT
+
+	column BASIS
+		dataType: string
+		lineageTag: eb9252a3-af0b-48a2-bf8f-ae9dfe73e300
+		sourceColumn: BASIS
+
+	column CLASS_NO
+		dataType: int64
+		lineageTag: 16b175d4-5b09-4dbf-a232-7fd3a91d36ff
+		sourceColumn: CLASS_NO
+
+	partition fact_line_pricing = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"DEPARTMENT", type text}, {"CLASS_DESC", type text}, {"STATUS", type text}, {"YEARS_USED", type text}, {"N_YEARS", Int64.Type}, {"PREMIUM_ALL", type number}, {"PREMIUM", type number}, {"CLAIMS", type number}, {"INCURRED", type number}, {"INCURRED_CAPPED", type number}, {"LARGE_LOSS_CAP", type number}, {"EXCESS_LOAD", type number}, {"LOSS_RATIO", type number}, {"CREDIBILITY_Z", type number}, {"COMPLEMENT_LR", type number}, {"COMPLEMENT_SOURCE", type text}, {"CREDIBLE_LR", type number}, {"COMMISSION_RATIO", type number}, {"ADMIN_RATIO", type number}, {"COMBINED_RATIO", type number}, {"TARGET_COMBINED_RATIO", type number}, {"INDICATED_CHANGE", type number}, {"DEVELOPMENT", type text}, {"BASIS", type text}, {"CLASS_NO", Int64.Type}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_line_pricing.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+

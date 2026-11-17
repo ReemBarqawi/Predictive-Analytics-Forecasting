@@ -1,0 +1,132 @@
+table fact_earned_premium
+	lineageTag: 26d4e86f-7cb6-4b79-add0-dd4a6baafc38
+
+	column POLICY_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: d8065386-fbcc-42ee-809d-1a7ac9ec4b1b
+		summarizeBy: none
+		sourceColumn: POLICY_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column MONTH
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: c8386d7c-9d92-4ee5-b378-3ac5b96110b4
+		summarizeBy: none
+		sourceColumn: MONTH
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column MONTH_DATE
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a840c906-23f8-4fcd-8273-36739a352c89
+		summarizeBy: none
+		sourceColumn: MONTH_DATE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column DAYS_IN_MONTH_EXPOSED
+		dataType: int64
+		formatString: 0
+		lineageTag: 67287752-32bc-4d69-80e6-0ee5ac5053b7
+		summarizeBy: sum
+		sourceColumn: DAYS_IN_MONTH_EXPOSED
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column EARNED_PREMIUM
+		dataType: double
+		lineageTag: 967fa9ca-b27a-4267-91c9-b3fbe018971b
+		summarizeBy: sum
+		sourceColumn: EARNED_PREMIUM
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ZONE
+		dataType: string
+		lineageTag: 4feb4529-ee88-4c36-986e-555071588a51
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CITY
+		dataType: string
+		lineageTag: 4c2f326e-f562-4e27-8542-7e9e00612615
+		summarizeBy: none
+		sourceColumn: CITY
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 81ce1892-2ea3-44d0-9bdc-69ac9393223f
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: e7bce515-faf8-4973-b38a-d7b874e70914
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Policies in force in this segment and month (policy-months).
+	column POLICIES_IN_FORCE
+		dataType: int64
+		formatString: #,0
+		lineageTag: b26803f9-39db-4006-9300-5819c36b308b
+		summarizeBy: sum
+		sourceColumn: POLICIES_IN_FORCE
+
+		changedProperty = IsHidden
+
+	partition fact_earned_premium = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"POLICY_YEAR", Int64.Type}, {"MONTH", type date}, {"MONTH_DATE", type date}, {"DAYS_IN_MONTH_EXPOSED", Int64.Type}, {"EARNED_PREMIUM", type number}, {"ZONE", type text}, {"CITY", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"POLICIES_IN_FORCE", Int64.Type}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_earned_premium.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US"),
+				    Window = dim_report_window{0},
+				    #"Report Years" = Table.SelectRows(#"Changed Type", each [POLICY_YEAR] >= Window[FIRST_YEAR] and [POLICY_YEAR] <= Window[CURRENT_YEAR])
+				in
+				    #"Report Years"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

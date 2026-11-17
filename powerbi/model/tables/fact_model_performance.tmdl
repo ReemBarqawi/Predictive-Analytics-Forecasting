@@ -1,0 +1,196 @@
+table fact_model_performance
+	lineageTag: d6affb87-03c8-40db-a17a-df0c3f28d042
+
+	column segment_level
+		dataType: string
+		lineageTag: 40d5d353-47a4-4b9e-b33c-d609600e4e86
+		summarizeBy: none
+		sourceColumn: segment_level
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column segment_id
+		dataType: string
+		lineageTag: aaf3f059-d88b-424e-bbf9-96785055583e
+		summarizeBy: none
+		sourceColumn: segment_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column predicted
+		dataType: double
+		lineageTag: fd3db0f5-6faf-4144-8e88-5b708310ed89
+		summarizeBy: sum
+		sourceColumn: predicted
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column actual
+		dataType: double
+		lineageTag: 2daddc40-d03b-418c-b7b0-b9f711387bc9
+		summarizeBy: sum
+		sourceColumn: actual
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column cutoff_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 0500a2f7-9796-4818-a362-88c88724927a
+		summarizeBy: none
+		sourceColumn: cutoff_date
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column horizon_label
+		dataType: string
+		lineageTag: 9ef59d8d-7d4a-45bd-8424-cfb4b1e6922a
+		summarizeBy: none
+		sourceColumn: horizon_label
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column horizon_end
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 028cb3d7-d741-423c-8ea6-d7fff51de3e2
+		summarizeBy: none
+		sourceColumn: horizon_end
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column model
+		dataType: string
+		lineageTag: 32524279-e9c3-4aaf-bb43-d52657ea7253
+		summarizeBy: none
+		sourceColumn: model
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column target
+		dataType: string
+		lineageTag: 3a4c7ee0-69c3-49c1-95a0-0dc8a07511bf
+		summarizeBy: none
+		sourceColumn: target
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column abs_error
+		dataType: double
+		lineageTag: ea02cff2-39c9-489a-8910-b184cd28e200
+		summarizeBy: sum
+		sourceColumn: abs_error
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column signed_error
+		dataType: double
+		lineageTag: 4a522566-61a6-4c42-8847-6122bfe1992b
+		summarizeBy: sum
+		sourceColumn: signed_error
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column squared_error
+		dataType: double
+		lineageTag: 8507b72d-7b34-4d30-b6b1-aeb445a2312c
+		summarizeBy: sum
+		sourceColumn: squared_error
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column 'column Forecast Window' = ```
+			
+			    SWITCH(
+			        fact_model_performance[horizon_label],
+			        "2w",  "Next 2 weeks",
+			        "1m",  "Next 1 month",
+			        "3m",  "Next 3 months",
+			        "12m", "Next 12 months",
+			        fact_model_performance[horizon_label]
+			    )
+			```
+		lineageTag: b4091fc7-cc43-4a58-b82b-3a8f050a051f
+		summarizeBy: none
+		sortByColumn: 'column Forecast Window Sort'
+
+		changedProperty = SortByColumn
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'column Forecast Window Sort' = ```
+			
+			    SWITCH(
+			        fact_model_performance[horizon_label],
+			        "2w",  1,
+			        "1m",  2,
+			        "3m",  3,
+			        "12m", 4,
+			        5
+			    )
+			```
+		formatString: 0
+		lineageTag: f6e0199b-ab67-41ae-87c5-48b591edd039
+		summarizeBy: sum
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_model_performance = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"segment_level", type text}, {"segment_id", type text}, {"predicted", type number}, {"actual", type number}, {"cutoff_date", type date}, {"horizon_label", type text}, {"horizon_end", type date}, {"model", type text}, {"target", type text}, {"abs_error", type number}, {"signed_error", type number}, {"squared_error", type number}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_model_performance.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,35 @@
+/// One row per Path to Profitability lever. The Deneb lever panel cross-filters this table: the levers left in the filter are switched on. No filter = all levers on. Not related to any table; the Toggle ... Value measures read it.
+table 'PTP Levers'
+	lineageTag: d2af5cf4-a1a5-40ca-8cf3-8eb03bd4aab7
+
+	column Lever
+		lineageTag: 17d3dff7-d2b5-4b72-ad10-8563176c7ca4
+		isNameInferred
+		sourceColumn: [Lever]
+
+	column 'Lever Order'
+		lineageTag: 74122318-764e-4a4f-b886-c836849def90
+		isNameInferred
+		sourceColumn: [Lever Order]
+
+	column Description
+		lineageTag: e3f9fe5a-3e8f-4599-aabf-944156fe26e9
+		isNameInferred
+		sourceColumn: [Description]
+
+	partition 'PTP Levers' = calculated
+		mode: import
+		source =
+				DATATABLE (
+				    "Lever", STRING,
+				    "Lever Order", INTEGER,
+				    "Description", STRING,
+				    {
+				        { "Risk-Based Repricing", 1, "Raise underpriced policies to 1.05x pure premium" },
+				        { "Bonus-Malus", 2, "Load repeat claimants, discount clean records" },
+				        { "UW Controls", 3, "15% severity reduction via preferred garages" },
+				        { "Claims Management", 4, "Faster settlement and fraud detection, 5% recovery" },
+				        { "Distribution & Mix", 5, "Grow profitable segments, contract losers" }
+				    }
+				)
+

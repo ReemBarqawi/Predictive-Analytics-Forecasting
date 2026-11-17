@@ -1,0 +1,235 @@
+/// Policy years the dashboard shows (written by pipeline step 12 from the data and [report] years in config.toml).
+table dim_report_window
+	isHidden
+	lineageTag: 8ac26391-a710-4fa7-86c7-8799c6fa89cc
+
+	column DATA_CUTOFF
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 5e8c1a6b-4bf5-416c-9964-0fc2dae4b39d
+		summarizeBy: none
+		sourceColumn: DATA_CUTOFF
+
+		annotation UnderlyingDateTimeDataType = Date
+
+		annotation SummarizationSetBy = Automatic
+
+	column CURRENT_YEAR
+		dataType: int64
+		lineageTag: 20206b72-087d-4c21-a46a-f65127ae2d21
+		sourceColumn: CURRENT_YEAR
+
+	column FIRST_YEAR
+		dataType: int64
+		lineageTag: cf7448a9-a254-4d6e-bea7-b2bc0fe08fad
+		sourceColumn: FIRST_YEAR
+
+	column REPORT_YEARS
+		dataType: int64
+		lineageTag: 4a573274-67d5-4f80-a6b0-e5a722a76a0a
+		sourceColumn: REPORT_YEARS
+
+	column HISTORY_FIRST_YEAR
+		dataType: int64
+		lineageTag: 9ca60be8-9722-4af7-abd8-383e7d6a750f
+		sourceColumn: HISTORY_FIRST_YEAR
+
+	column HISTORY_LAST_YEAR
+		dataType: int64
+		lineageTag: 83183b77-4238-463a-b8be-5b9b3d65a044
+		sourceColumn: HISTORY_LAST_YEAR
+
+	/// Year after CURRENT_YEAR: shown as forecast. Its first FORECAST_ACTUAL_MONTHS months are actuals.
+	column FORECAST_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: 99174547-7d68-490f-8cfc-c9d66f1cdde4
+		summarizeBy: none
+		sourceColumn: FORECAST_YEAR
+
+	/// Months of FORECAST_YEAR the data already covers in full (0 = the whole year is forecast).
+	column FORECAST_ACTUAL_MONTHS
+		dataType: int64
+		lineageTag: dbf393ca-44b3-4156-a6c1-b7d08cdb8703
+		summarizeBy: none
+		sourceColumn: FORECAST_ACTUAL_MONTHS
+
+	/// [report] year_basis in config.toml: in_year or whole_policy.
+	column YEAR_BASIS
+		dataType: string
+		lineageTag: ebf72301-8a0c-4f73-adff-8394e5cba635
+		summarizeBy: none
+		sourceColumn: YEAR_BASIS
+
+	/// [report] year_basis_status in config.toml: the approval flag the report shows; empty once approved.
+	column YEAR_BASIS_STATUS
+		dataType: string
+		lineageTag: 17f278f0-05c5-4504-b651-4f274b521209
+		summarizeBy: none
+		sourceColumn: YEAR_BASIS_STATUS
+
+	/// [report] method_review_status in config.toml: flag for the alert and pricing method; empty once approved.
+	column METHOD_REVIEW_STATUS
+		dataType: string
+		lineageTag: 2ca0c182-9048-426b-a255-b24c07e841c5
+		summarizeBy: none
+		sourceColumn: METHOD_REVIEW_STATUS
+
+	/// [pricing] expected_claims in config.toml: experience or model.
+	column EXPECTED_CLAIMS
+		dataType: string
+		lineageTag: bc48309e-4781-437a-964b-22c89d152e35
+		summarizeBy: none
+		sourceColumn: EXPECTED_CLAIMS
+
+	/// Expected change in claims per riyal of premium next year: the forecast's, less its average error on past years (pipeline step 7).
+	column TREND_FACTOR
+		dataType: double
+		lineageTag: a3582b04-ce88-4906-b51d-37f9706ce155
+		summarizeBy: none
+		sourceColumn: TREND_FACTOR
+
+	column TARGET_COMBINED_RATIO
+		dataType: double
+		lineageTag: f9bed5c1-cf5d-4204-9314-35ca08d45c6a
+		summarizeBy: none
+		sourceColumn: TARGET_COMBINED_RATIO
+
+	column FULL_STANDARD_CLAIMS
+		dataType: double
+		lineageTag: da5b13c4-b4a3-46c8-bdaf-65c50d02a530
+		summarizeBy: none
+		sourceColumn: FULL_STANDARD_CLAIMS
+
+	column RELIABILITY_HIGH
+		dataType: double
+		lineageTag: 7c9218de-0aa0-4562-8d42-b7b126792515
+		summarizeBy: none
+		sourceColumn: RELIABILITY_HIGH
+
+	column RELIABILITY_LOW
+		dataType: double
+		lineageTag: 7c849028-faa6-46a4-b0ba-d2efc60e9db6
+		summarizeBy: none
+		sourceColumn: RELIABILITY_LOW
+
+	column REPRICE_CAP
+		dataType: double
+		lineageTag: c3aee55c-bf0c-4b8e-86b7-8d7876f2cfeb
+		summarizeBy: none
+		sourceColumn: REPRICE_CAP
+
+	column UW_SEVERITY_REDUCTION
+		dataType: double
+		lineageTag: 362198d5-a2f7-4dc2-ab13-bde9e4e50083
+		summarizeBy: none
+		sourceColumn: UW_SEVERITY_REDUCTION
+
+	column GLIDE_UW_SHARE_MONTH_9
+		dataType: double
+		lineageTag: 2ff813e7-6a3f-4667-b3b2-bb20acbf37f1
+		summarizeBy: none
+		sourceColumn: GLIDE_UW_SHARE_MONTH_9
+
+	column ANNUAL_GROWTH_DEFAULT
+		dataType: double
+		lineageTag: 5f53ee12-5c2c-4f50-9251-b92b34bd25a1
+		summarizeBy: none
+		sourceColumn: ANNUAL_GROWTH_DEFAULT
+
+	column REPRICE_URGENT
+		dataType: double
+		lineageTag: 96766468-e4f8-461f-9925-0d84d2e398e8
+		summarizeBy: none
+		sourceColumn: REPRICE_URGENT
+
+	column REPRICE_RENEWAL
+		dataType: double
+		lineageTag: a463488a-72c6-44c4-be3d-784897caaef7
+		summarizeBy: none
+		sourceColumn: REPRICE_RENEWAL
+
+	column REPRICE_OVER
+		dataType: double
+		lineageTag: accce390-143b-430e-8ded-118155ff1940
+		summarizeBy: none
+		sourceColumn: REPRICE_OVER
+
+	column BM_URGENT
+		dataType: double
+		lineageTag: 05344cb5-08fd-426d-a0f6-a03acb9ac029
+		summarizeBy: none
+		sourceColumn: BM_URGENT
+
+	column BM_RENEWAL
+		dataType: double
+		lineageTag: 04d2bbf4-a303-44d3-998a-11a190bea8a6
+		summarizeBy: none
+		sourceColumn: BM_RENEWAL
+
+	column BM_REWARD
+		dataType: double
+		lineageTag: 5032cedf-d729-47aa-81bf-b446e72fa968
+		summarizeBy: none
+		sourceColumn: BM_REWARD
+
+	column UW_MANDATORY
+		dataType: double
+		lineageTag: e52a35e6-9651-42d3-a45c-4ee452f6e736
+		summarizeBy: none
+		sourceColumn: UW_MANDATORY
+
+	column UW_PREFERRED
+		dataType: double
+		lineageTag: c332c9ec-f40f-4239-8364-867070ac37b1
+		summarizeBy: none
+		sourceColumn: UW_PREFERRED
+
+	column UW_LOW
+		dataType: double
+		lineageTag: 3459f24d-0d9c-4545-ac5d-ef5692989acc
+		summarizeBy: none
+		sourceColumn: UW_LOW
+
+	column CM_IBNR_HIGH
+		dataType: double
+		lineageTag: 18564f34-f4a0-4357-8dcf-1fc056bb1eed
+		summarizeBy: none
+		sourceColumn: CM_IBNR_HIGH
+
+	column CM_IBNR
+		dataType: double
+		lineageTag: b065715f-c10b-4702-8b75-14d6b62214fa
+		summarizeBy: none
+		sourceColumn: CM_IBNR
+
+	column CM_OPEN_HIGH
+		dataType: double
+		lineageTag: e233e490-3395-4d1f-b523-2201283a0776
+		summarizeBy: none
+		sourceColumn: CM_OPEN_HIGH
+
+	column CM_OPEN
+		dataType: double
+		lineageTag: a616e8f5-1b6d-4302-81f4-3e3b4088c9dd
+		summarizeBy: none
+		sourceColumn: CM_OPEN
+
+	column HIGH_SEVERITY_CLAIM
+		dataType: double
+		lineageTag: c9d12a1a-60ed-40aa-a59a-8cad6e20fa80
+		summarizeBy: none
+		sourceColumn: HIGH_SEVERITY_CLAIM
+
+	partition dim_report_window = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents(DataFolder & "03_dims\dim_report_window.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"DATA_CUTOFF", type date}, {"CURRENT_YEAR", Int64.Type}, {"FIRST_YEAR", Int64.Type}, {"REPORT_YEARS", Int64.Type}, {"HISTORY_FIRST_YEAR", Int64.Type}, {"HISTORY_LAST_YEAR", Int64.Type}, {"FORECAST_YEAR", Int64.Type}, {"FORECAST_ACTUAL_MONTHS", Int64.Type}, {"YEAR_BASIS", type text}, {"YEAR_BASIS_STATUS", type text}, {"METHOD_REVIEW_STATUS", type text}, {"EXPECTED_CLAIMS", type text}, {"TREND_FACTOR", type number}, {"TARGET_COMBINED_RATIO", type number}, {"FULL_STANDARD_CLAIMS", type number}, {"RELIABILITY_HIGH", type number}, {"RELIABILITY_LOW", type number}, {"REPRICE_CAP", type number}, {"UW_SEVERITY_REDUCTION", type number}, {"GLIDE_UW_SHARE_MONTH_9", type number}, {"ANNUAL_GROWTH_DEFAULT", type number}, {"REPRICE_URGENT", type number}, {"REPRICE_RENEWAL", type number}, {"REPRICE_OVER", type number}, {"BM_URGENT", type number}, {"BM_RENEWAL", type number}, {"BM_REWARD", type number}, {"UW_MANDATORY", type number}, {"UW_PREFERRED", type number}, {"UW_LOW", type number}, {"CM_IBNR_HIGH", type number}, {"CM_IBNR", type number}, {"CM_OPEN_HIGH", type number}, {"CM_OPEN", type number}, {"HIGH_SEVERITY_CLAIM", type number}}, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

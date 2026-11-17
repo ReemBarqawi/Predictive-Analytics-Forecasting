@@ -1,0 +1,17 @@
+/// Columns of the Safe Zone map: the repricing engine's own price grid (fact_scenario_results premium_change) every 5 pts. Disconnected; the Deneb map cross-filters it.
+table 'SZ Price Change'
+	lineageTag: 02ce609d-fc6e-44d0-b1fa-3b9842155574
+
+	column 'Price change'
+		lineageTag: ed931ab4-8a08-421a-b708-28348e31c888
+		isNameInferred
+		sourceColumn: [Price change]
+
+	partition 'SZ Price Change' = calculated
+		mode: import
+		source =
+				FILTER (
+				    DISTINCT ( SELECTCOLUMNS ( fact_scenario_results, "Price change", ROUND ( fact_scenario_results[premium_change], 2 ) + 0 ) ),
+				    MOD ( ROUND ( [Price change] * 100, 0 ), 5 ) = 0
+				)
+

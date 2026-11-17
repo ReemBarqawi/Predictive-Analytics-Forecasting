@@ -1,0 +1,126 @@
+table fact_line_quality
+	lineageTag: 0f5b662a-ad3b-45d7-8862-b84b694198ad
+
+	column DEPARTMENT
+		dataType: string
+		lineageTag: 9d6ec445-b180-459a-a55a-7265579dc0f1
+		sourceColumn: DEPARTMENT
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 42f07aa9-b881-4ead-814b-f841127326c3
+		sourceColumn: CLASS_DESC
+
+	column POLICY_YEAR
+		dataType: int64
+		lineageTag: f723fe27-3a1e-48b3-a0de-7c299bf1c2b4
+		sourceColumn: POLICY_YEAR
+
+	column YEAR_STATUS
+		dataType: string
+		lineageTag: e48cd3dc-036b-4e0c-a288-357eb03c4078
+		sourceColumn: YEAR_STATUS
+
+	column POLICIES
+		dataType: int64
+		lineageTag: ee94db67-646c-49d8-a4ca-3df94909c7cd
+		sourceColumn: POLICIES
+
+	column POLICIES_USED
+		dataType: double
+		lineageTag: 550cce61-8c97-474b-8ed3-3bb36d76412d
+		sourceColumn: POLICIES_USED
+
+	column PREMIUM
+		dataType: double
+		lineageTag: 85bfce10-e348-4505-89e6-60aaba458a80
+		sourceColumn: PREMIUM
+
+	column PREMIUM_USED
+		dataType: double
+		lineageTag: 35367d6b-205c-4a00-9c21-7a6e164a8517
+		sourceColumn: PREMIUM_USED
+
+	column COMMISSION_USED
+		dataType: double
+		lineageTag: a2ee1048-4771-4e73-b34c-cc0d6e93ee33
+		sourceColumn: COMMISSION_USED
+
+	column POLICIES_LEFT_OUT
+		dataType: string
+		lineageTag: e1fc9be4-92b4-4e28-be0e-a88cae38ab29
+		sourceColumn: POLICIES_LEFT_OUT
+
+	column CLAIMS
+		dataType: double
+		lineageTag: 364d4714-ddef-4c0b-824d-ecd01233de2d
+		sourceColumn: CLAIMS
+
+	column CLAIMS_USED
+		dataType: double
+		lineageTag: 0ffbfd68-b29e-4c8d-b1b2-25a659c486e2
+		sourceColumn: CLAIMS_USED
+
+	column INCURRED
+		dataType: double
+		lineageTag: b74f79a8-e39e-46cc-9810-c92305344ebc
+		sourceColumn: INCURRED
+
+	column INCURRED_USED
+		dataType: double
+		lineageTag: 97ce3735-7f95-400f-be7d-639a1c4597e7
+		sourceColumn: INCURRED_USED
+
+	column PAID
+		dataType: double
+		lineageTag: 1aa92037-5463-4a4d-94aa-24981219ca37
+		sourceColumn: PAID
+
+	column MATCHED_KEY
+		dataType: double
+		lineageTag: 45afa181-eb16-4708-ac44-52b599bbeee2
+		sourceColumn: MATCHED_KEY
+
+	column MATCHED_NUMBER_YEAR_CLASS
+		dataType: double
+		lineageTag: fe691b72-d1f2-4bec-aa7a-1fdbfadbada5
+		sourceColumn: MATCHED_NUMBER_YEAR_CLASS
+
+	column MATCHED_UNMATCHED
+		dataType: double
+		lineageTag: b3c4affb-1a95-4016-b84b-bf8851b64aec
+		sourceColumn: MATCHED_UNMATCHED
+
+	column PRIOR_MEDIAN_POLICIES
+		dataType: double
+		lineageTag: 4c26a3ef-64b1-4668-a4a7-60a4dd4467b6
+		sourceColumn: PRIOR_MEDIAN_POLICIES
+
+	column INCOMPLETE_SIGN
+		dataType: string
+		lineageTag: c02a566d-ab40-4682-bf6d-d6dc5f07ad4b
+		sourceColumn: INCOMPLETE_SIGN
+
+	column CHECK_VERY_LARGE
+		dataType: double
+		lineageTag: b5f3ecce-aaa0-4b7a-8ad5-9b3d106052c8
+		sourceColumn: CHECK_VERY_LARGE
+
+	column CLASS_NO
+		dataType: int64
+		lineageTag: fb1dc291-e3bd-42ab-b6a9-e8c5aff27909
+		sourceColumn: CLASS_NO
+
+	partition fact_line_quality = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"DEPARTMENT", type text}, {"CLASS_DESC", type text}, {"POLICY_YEAR", Int64.Type}, {"YEAR_STATUS", type text}, {"POLICIES", Int64.Type}, {"POLICIES_USED", type number}, {"PREMIUM", type number}, {"PREMIUM_USED", type number}, {"COMMISSION_USED", type number}, {"POLICIES_LEFT_OUT", type text}, {"CLAIMS", type number}, {"CLAIMS_USED", type number}, {"INCURRED", type number}, {"INCURRED_USED", type number}, {"PAID", type number}, {"MATCHED_KEY", type number}, {"MATCHED_NUMBER_YEAR_CLASS", type number}, {"MATCHED_UNMATCHED", type number}, {"PRIOR_MEDIAN_POLICIES", type number}, {"INCOMPLETE_SIGN", type text}, {"CHECK_VERY_LARGE", type number}, {"CLASS_NO", Int64.Type}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_line_quality.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+

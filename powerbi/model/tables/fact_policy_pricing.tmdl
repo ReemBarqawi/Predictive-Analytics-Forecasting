@@ -1,0 +1,76 @@
+table fact_policy_pricing
+	lineageTag: 4be30694-d0a2-495a-a7af-1d16e0ae166d
+
+	column POLICY_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: 4c643c4f-59e9-469e-8e70-2f7f459809ef
+		summarizeBy: sum
+		sourceColumn: POLICY_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ZONE
+		dataType: string
+		lineageTag: d05673d3-c0eb-4611-a95e-24f55893ddd0
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 6b130681-5365-494f-bc9b-9cbec07934ee
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: f0fb51d6-a154-434c-ad2a-d03a009aa38e
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column IS_CANCELLED
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 07d14008-0fc0-4e87-9921-1a63afeb77e4
+		summarizeBy: none
+		sourceColumn: IS_CANCELLED
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_policy_pricing = m
+		mode: import
+		source =
+				let
+				    // Report copy written by pipeline step 12: report years only, the columns the report uses
+				    // Motor's and the other lines' (plan F6: each class at its own year; empty when absent)
+				    Types = {{"POLICY_YEAR", Int64.Type}, {"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"IS_CANCELLED", type logical}},
+				    Names = List.Transform(Types, each _{0}),
+				    Read = (file as text) => Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error),
+				    Exists = (file as text) => not (try Binary.Length(File.Contents(DataFolder & file)))[HasError],
+				    Motor = Read("02_facts\fact_policy_pricing_report.csv"),
+				    LinesFile = "02_facts\fact_line_policy_report.csv",
+				    Lines = if Exists(LinesFile) then Read(LinesFile) else #table(Names, {}),
+				    #"Changed Type" = Table.TransformColumnTypes(Table.Combine({Motor, Lines}), Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

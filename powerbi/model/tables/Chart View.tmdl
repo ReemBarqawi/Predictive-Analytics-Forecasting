@@ -1,0 +1,24 @@
+table 'Chart View'
+	lineageTag: ec152530-6dcb-4caa-81dd-50868df43cc7
+
+	column Metric
+		dataType: string
+		lineageTag: 20217d37-1954-4864-a908-a607f75c6af1
+		summarizeBy: none
+		sourceColumn: Metric
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Chart View' = m
+		mode: import
+		source =
+				let
+				    Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i45Wcs5JzMwtVorViVYKKErNzSzNBbN98ouLFYISSzLzlWJjAQ==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Metric = _t]),
+				    #"Changed Type" = Table.TransformColumnTypes(Source,{{"Metric", type text}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_ResultType = Table
+

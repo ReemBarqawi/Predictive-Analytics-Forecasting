@@ -1,0 +1,32 @@
+table 'Toggle Repricing'
+	lineageTag: d11ef5a9-90ba-4e2a-a5be-af57398b8e11
+
+	measure 'Toggle Repricing Value' =
+			-- On unless switched off by the old slicer or left out of the lever panel's cross-filter on 'PTP Levers'
+			SELECTEDVALUE ( 'Toggle Repricing'[Toggle Repricing], 1 )
+			    * IF ( "Risk-Based Repricing" IN VALUES ( 'PTP Levers'[Lever] ), 1, 0 )
+		formatString: 0
+		lineageTag: 924bb984-6444-42a1-8e08-96ae25d5d274
+
+	column 'Toggle Repricing'
+		formatString: 0
+		lineageTag: 6f0567fa-0fcb-47c0-a9f5-54890abadffc
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	column 'repricing off/on' = IF('Toggle Repricing'[Toggle Repricing]=1,"ON","OFF")
+		lineageTag: 393246cd-9ddc-4d3d-a87a-f49d595873d7
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Toggle Repricing' = calculated
+		mode: import
+		source = GENERATESERIES(0, 1, 1)
+
+	annotation PBI_Id = a69d3a9ed96a4ed395cd157cafb18edc
+

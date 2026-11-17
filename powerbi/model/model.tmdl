@@ -1,0 +1,95 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+/// Errors in queries that were loaded on 9/30/2026 11:52:11 AM.
+queryGroup 'Query Errors - 9/30/2026 11:52:11 AM'
+
+	annotation PBI_QueryGroupOrder = 0
+
+/// Errors in queries that were loaded on 10/28/2026 9:22:15 AM.
+queryGroup 'Query Errors - 10/28/2026 9:22:15 AM'
+
+	annotation PBI_QueryGroupOrder = 1
+
+/// Errors in queries that were loaded on 10/28/2026 9:29:22 AM.
+queryGroup 'Query Errors - 10/28/2026 9:29:22 AM'
+
+	annotation PBI_QueryGroupOrder = 2
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_profitability_surface","fact_policy_pricing","fact_earned_premium","fact_claim","fact_model_performance","dim_zone_summary","fact_alerts","dim_metric","Premium Change","Claim Cost Change","fact_lever_allocation","fact_forecast_seasonal","Errors in fact_alerts","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_line_quality","fact_line_experience"]
+
+annotation PBI_ProTooling = ["TMDLView_Desktop","DaxQueryView_Desktop","MCP-PBIModeling"]
+
+ref table dim_zone
+ref table dim_business_class
+ref table dim_product
+ref table fact_segment_performance
+ref table fact_safe_zone
+ref table fact_profitability_surface
+ref table fact_policy_pricing
+ref table fact_earned_premium
+ref table fact_claim
+ref table fact_model_performance
+ref table dim_zone_summary
+ref table 'measures table'
+ref table 'Premium Change %'
+ref table 'Claim frequency change'
+ref table 'Claim severity change'
+ref table 'Exposure growth'
+ref table 'Expense change'
+ref table dim_metric
+ref table 'Full Cred Standard'
+ref table 'Premium Change'
+ref table 'Claim Cost Change'
+ref table 'Best Scenario Toggle'
+ref table ActionLevers
+ref table 'Toggle Repricing'
+ref table 'Toggle Bonus Malus'
+ref table 'Toggle UW Controls'
+ref table 'Toggle Claims Mgmt'
+ref table 'Toggle Mix Shift'
+ref table 'Selected Lever'
+ref table fact_lever_allocation
+ref table PTP_Timeline
+ref table chart
+ref table BM_ClaimTiers
+ref table UW_CostBuildUp
+ref table fact_forecast_seasonal
+ref table fact_alerts
+ref table 'Chart View'
+ref table dim_case
+ref table fact_optimal_scenarios
+ref table fact_scenario_results
+ref table fact_optimizer_run
+ref table dim_policy_year
+ref table RecBridge
+ref table fact_alert_basis
+ref table fact_forecast_validation
+ref table 'WI Price Change'
+ref table 'WI Claims Frequency Trend'
+ref table 'WI Claims Inflation'
+ref table 'WI Commission Change'
+ref table 'WI Admin Change'
+ref table 'WI Bridge'
+ref table dim_report_window
+ref table 'SZ Price Change'
+ref table 'SZ Claims Change'
+ref table 'PTP Levers'
+ref table fact_forecast_known
+ref table fact_forecast_total_miss
+ref table 'Plan New Business Growth'
+ref table 'Plan Price Change'
+ref table fact_line_pricing
+ref table fact_line_quality
+ref table fact_line_experience
+
+ref cultureInfo en-US
+

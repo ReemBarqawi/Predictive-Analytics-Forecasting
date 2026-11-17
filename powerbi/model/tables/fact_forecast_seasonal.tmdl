@@ -1,0 +1,234 @@
+table fact_forecast_seasonal
+	lineageTag: 929ffd2d-e1db-4650-bb12-abdbdee54b88
+
+	column SEGMENT_ID
+		dataType: string
+		lineageTag: 92abe314-58b4-4c30-8f38-cad5840d6226
+		summarizeBy: none
+		sourceColumn: SEGMENT_ID
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column MONTH_DATE
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 288db596-a8e2-4baf-8739-7cdf5dfcfd70
+		summarizeBy: none
+		sourceColumn: MONTH_DATE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column FORECAST_HORIZON
+		dataType: string
+		lineageTag: b454e7d7-0075-4b11-809f-21e92d2405d0
+		summarizeBy: none
+		sourceColumn: FORECAST_HORIZON
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column PERIOD_TYPE
+		dataType: string
+		lineageTag: 7be944a0-746a-4f3e-9b8b-7c4b0a0ba400
+		summarizeBy: none
+		sourceColumn: PERIOD_TYPE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column FORECAST_CLAIMS
+		dataType: double
+		lineageTag: 5bc44952-ee64-4891-aab1-65d537400beb
+		summarizeBy: sum
+		sourceColumn: FORECAST_CLAIMS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column FORECAST_PREMIUM
+		dataType: double
+		lineageTag: d3989cf3-7958-43cc-a467-a0ea85c8955c
+		summarizeBy: sum
+		sourceColumn: FORECAST_PREMIUM
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column FORECAST_LOSS_RATIO
+		dataType: double
+		lineageTag: eee7dd5f-fec2-4dab-9081-b9598c52107a
+		summarizeBy: sum
+		sourceColumn: FORECAST_LOSS_RATIO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column FORECAST_CLAIM_COUNT
+		dataType: double
+		lineageTag: ee69929e-bc3d-444d-94cd-89bc22831041
+		summarizeBy: sum
+		sourceColumn: FORECAST_CLAIM_COUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column FORECAST_AVG_SEVERITY
+		dataType: double
+		lineageTag: a1cccdcd-193a-4843-8933-7a99074bf6a6
+		summarizeBy: sum
+		sourceColumn: FORECAST_AVG_SEVERITY
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column SEASONAL_INDEX
+		dataType: double
+		formatString: 0
+		lineageTag: 1ec7aaff-80c7-47a8-a20c-7dd3631544d1
+		summarizeBy: sum
+		sourceColumn: SEASONAL_INDEX
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column MODEL_TYPE
+		dataType: string
+		lineageTag: 2eb0959b-52d2-4ce0-a33d-c65f5f7bce24
+		summarizeBy: none
+		sourceColumn: MODEL_TYPE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column MODEL_WAPE
+		dataType: double
+		lineageTag: 6953fa70-0354-4a6c-884d-07d1882de046
+		summarizeBy: sum
+		sourceColumn: MODEL_WAPE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column BIAS_CORRECTION
+		dataType: double
+		formatString: 0
+		lineageTag: 6dd581b6-4937-466b-b23d-49fddc917f6c
+		summarizeBy: sum
+		sourceColumn: BIAS_CORRECTION
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLAIMS_P10
+		dataType: double
+		lineageTag: 3861d3c8-22d2-4f4a-b8a0-da0554d1db81
+		summarizeBy: sum
+		sourceColumn: CLAIMS_P10
+
+	column CLAIMS_P90
+		dataType: double
+		lineageTag: 35e28e3a-d4f0-49e4-9b79-df16d437acbc
+		summarizeBy: sum
+		sourceColumn: CLAIMS_P90
+
+	column PREMIUM_P10
+		dataType: double
+		lineageTag: 61c050f3-79fa-465e-b3d0-ae1ebed0ea9c
+		summarizeBy: sum
+		sourceColumn: PREMIUM_P10
+
+	column PREMIUM_P90
+		dataType: double
+		lineageTag: a34ef7d8-5a68-4468-a376-9990e83f9705
+		summarizeBy: sum
+		sourceColumn: PREMIUM_P90
+
+	/// Forecast premium from renewals of policies expiring that month (driver model, plan B1).
+	column FORECAST_RENEWALS
+		dataType: double
+		isHidden
+		lineageTag: f6a0852a-6272-45d4-af63-fbe36bf5d4f4
+		summarizeBy: none
+		sourceColumn: FORECAST_RENEWALS
+
+	/// Forecast premium from new business that month (driver model, plan B1).
+	column FORECAST_NEW_BUSINESS
+		dataType: double
+		isHidden
+		lineageTag: e1ae8dc4-eb2c-4147-a099-c2dacf9353fd
+		summarizeBy: none
+		sourceColumn: FORECAST_NEW_BUSINESS
+
+	column LOSS_RATIO_P10
+		dataType: double
+		lineageTag: 63e4a4e8-d94d-4c32-8516-840d96422028
+		summarizeBy: sum
+		sourceColumn: LOSS_RATIO_P10
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column LOSS_RATIO_P90
+		dataType: double
+		lineageTag: 86b21cf4-58fe-4574-89ea-514af7582eb3
+		summarizeBy: sum
+		sourceColumn: LOSS_RATIO_P90
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fact_forecast_seasonal = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"SEGMENT_ID", type text}, {"MONTH_DATE", type date}, {"FORECAST_HORIZON", type text}, {"PERIOD_TYPE", type text}, {"FORECAST_CLAIMS", type number}, {"FORECAST_PREMIUM", type number}, {"FORECAST_LOSS_RATIO", type number}, {"CLAIMS_P10", type number}, {"CLAIMS_P90", type number}, {"PREMIUM_P10", type number}, {"PREMIUM_P90", type number}, {"FORECAST_CLAIM_COUNT", type number}, {"FORECAST_AVG_SEVERITY", type number}, {"SEASONAL_INDEX", type number}, {"MODEL_TYPE", type text}, {"MODEL_WAPE", type number}, {"BIAS_CORRECTION", type number}, {"LOSS_RATIO_P10", type number}, {"LOSS_RATIO_P90", type number}, {"FORECAST_RENEWALS", type number}, {"FORECAST_NEW_BUSINESS", type number}},
+				    Names = List.Transform(Types, each _{0}),
+				    Read = (file as text) => Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error),
+				    Exists = (file as text) => not (try Binary.Length(File.Contents(DataFolder & file)))[HasError],
+				    // Motor: SEGMENT_ID = PORTFOLIO (step 07). Other lines: one SEGMENT_ID per class (step 22); empty when the file is absent
+				    Motor = Read("02_facts\fact_forecast_seasonal.csv"),
+				    LinesFile = "02_facts\fact_line_forecast.csv",
+				    Lines = if Exists(LinesFile) then Read(LinesFile) else #table(Names, {}),
+				    // Part of motor: one SEGMENT_ID per motor class (step 07), used only when the page shows part of motor
+				    ClassFile = "02_facts\fact_forecast_motor_class.csv",
+				    MotorClasses = if Exists(ClassFile) then Read(ClassFile) else #table(Names, {}),
+				    #"Changed Type" = Table.TransformColumnTypes(Table.Combine({Motor, Lines, MotorClasses}), Types, "en-US"),
+				    Window = dim_report_window{0},
+				    #"Report Years" = Table.SelectRows(#"Changed Type", each Date.Year([MONTH_DATE]) >= Window[FIRST_YEAR])
+				in
+				    #"Report Years"
+
+	annotation PBI_ResultType = Table
+

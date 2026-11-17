@@ -1,0 +1,37 @@
+table dim_case
+	lineageTag: ecb14bc0-30f6-4afb-b10d-ad36300c12c3
+
+	column sensitivity_case
+		lineageTag: a27e5e38-1a92-4176-871b-0ef21178b265
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [sensitivity_case]
+
+		annotation SummarizationSetBy = Automatic
+
+	column case_label
+		lineageTag: 1848de91-8db7-45c2-af73-e59879e2372f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [case_label]
+		sortByColumn: sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column sort
+		formatString: 0
+		lineageTag: d8fce3ec-55d9-4810-abbb-3116660aec0d
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [sort]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_case = calculated
+		mode: import
+		source =
+				DATATABLE("sensitivity_case", STRING, "case_label", STRING, "sort", INTEGER,
+				  {{"low","Low sensitivity",1},{"base","Base",2},{"high","High sensitivity",3}})
+
+	annotation PBI_Id = 038f0241ad8640729002785483cdeca1
+

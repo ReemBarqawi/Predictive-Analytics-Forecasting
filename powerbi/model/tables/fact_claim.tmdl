@@ -1,0 +1,475 @@
+table fact_claim
+	lineageTag: 493f078f-ef4a-49cf-aa02-ac3eb6e3dfb5
+
+	column BRANCH_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: 2d42b45d-f75a-4d5d-a439-361eccec9b7a
+		summarizeBy: sum
+		sourceColumn: BRANCH_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column BRANCH_NAME
+		dataType: string
+		lineageTag: d99500c6-59c4-4445-ae75-d83b85245edb
+		summarizeBy: none
+		sourceColumn: BRANCH_NAME
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column OFFICE_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: 6afe6971-7dee-421f-a543-af4758420014
+		summarizeBy: sum
+		sourceColumn: OFFICE_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column OFFICE_NAME
+		dataType: string
+		lineageTag: b01f1757-2c98-4dcf-a6ef-8e80ad6e1970
+		summarizeBy: none
+		sourceColumn: OFFICE_NAME
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column DEPARTMENT_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: 43236e25-465b-466c-aa63-9ffabea42347
+		summarizeBy: sum
+		sourceColumn: DEPARTMENT_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column DEPARTMENT_NAME
+		dataType: string
+		lineageTag: e12a7391-044f-439a-97b2-7ec2ffe45d5d
+		summarizeBy: none
+		sourceColumn: DEPARTMENT_NAME
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column COB
+		dataType: int64
+		formatString: 0
+		lineageTag: 3b0c96bd-ffe3-4642-9c55-40e01869bad2
+		summarizeBy: sum
+		sourceColumn: COB
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column COB_DESC
+		dataType: string
+		lineageTag: fabce88b-a04d-4a75-b7d5-ba685f864845
+		summarizeBy: none
+		sourceColumn: COB_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE
+		dataType: int64
+		formatString: 0
+		lineageTag: eca5b1ba-6215-448a-93eb-6ad484269326
+		summarizeBy: sum
+		sourceColumn: POLICY_TYPE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: f98fcc00-9d61-43db-a579-087f03db555a
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column SOURCE_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: 3b8f8d0b-af48-4f86-8baf-729b8a0b7a45
+		summarizeBy: sum
+		sourceColumn: SOURCE_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column SOURCE_DESC
+		dataType: string
+		lineageTag: b9003cbd-0c36-4e6c-b016-7a5d8c82d66a
+		summarizeBy: none
+		sourceColumn: SOURCE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: b7baeffc-0f8a-47e5-89f7-8d0e916a5030
+		summarizeBy: sum
+		sourceColumn: POLICY_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: e8ee3094-c899-49e7-9ec3-dc65d431019d
+		summarizeBy: sum
+		sourceColumn: POLICY_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLM_NO
+		dataType: string
+		lineageTag: d67a500a-4ba0-41d0-b512-07f79822e933
+		summarizeBy: none
+		sourceColumn: CLM_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLM_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: 2995fb0e-7519-4ab0-9bee-9cae6ab97efa
+		summarizeBy: sum
+		sourceColumn: CLM_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ACC_TYPE
+		dataType: int64
+		formatString: 0
+		lineageTag: c74fe5d0-212f-4b9f-b42c-d1d80e21ead2
+		summarizeBy: none
+		sourceColumn: ACC_TYPE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = User
+
+	column ACC_TYPE_DESC
+		dataType: string
+		lineageTag: 18437f9b-2a96-4b9d-b191-3e61cd82b521
+		summarizeBy: none
+		sourceColumn: ACC_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLIENT_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: 83648001-2da8-4bb8-839d-dbbe845f19c7
+		summarizeBy: none
+		sourceColumn: CLIENT_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = User
+
+	column CLIENT_NAME
+		dataType: string
+		lineageTag: 1ed2a569-edcc-4838-b286-9530bfc12b35
+		summarizeBy: none
+		sourceColumn: CLIENT_NAME
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ACC_DATE
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 8baa96a3-1346-4ccf-8721-1c8a2579cf9f
+		summarizeBy: none
+		sourceColumn: ACC_DATE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column CLOSE_DATE
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: dbea1bf8-79aa-42be-995d-d1ff4f338930
+		summarizeBy: none
+		sourceColumn: CLOSE_DATE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column EST_OWN
+		dataType: double
+		lineageTag: 23206033-cee3-4157-84a8-93b643472add
+		summarizeBy: sum
+		sourceColumn: EST_OWN
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column EST_TP
+		dataType: double
+		lineageTag: e33fe1c7-b38c-448e-a35a-5788a50dc15a
+		summarizeBy: sum
+		sourceColumn: EST_TP
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column PAID_OWN
+		dataType: double
+		lineageTag: ba7df006-5c4c-454e-9da2-4b7059200698
+		summarizeBy: sum
+		sourceColumn: PAID_OWN
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column PAID_TP
+		dataType: double
+		lineageTag: 7da293af-7f42-4288-ad59-ba3776d31494
+		summarizeBy: sum
+		sourceColumn: PAID_TP
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column TOTAL_EST
+		dataType: double
+		lineageTag: f391c7a8-3a8f-4718-a7a7-651a87ef8fd5
+		summarizeBy: sum
+		sourceColumn: TOTAL_EST
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column TOTAL_PAID
+		dataType: double
+		lineageTag: 7d9f39ad-d723-4780-928a-a71d6264d0ef
+		summarizeBy: count
+		sourceColumn: TOTAL_PAID
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column CLAIM_PERIOD
+		dataType: int64
+		formatString: 0
+		lineageTag: eeb8a6ba-4a18-4e4c-adcc-109cb9fce308
+		summarizeBy: sum
+		sourceColumn: CLAIM_PERIOD
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column RECOVERY_AMT
+		dataType: double
+		lineageTag: 31cbf6da-447e-4327-8dd7-5f267618a9f0
+		summarizeBy: sum
+		sourceColumn: RECOVERY_AMT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ACCOUNTING_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: 0f8fad94-29fe-4e1b-a38a-d66ca739c6d4
+		summarizeBy: sum
+		sourceColumn: ACCOUNTING_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ORIGINAL_POLICY_NO
+		dataType: int64
+		formatString: 0
+		lineageTag: 9dbe76f6-c510-4cd9-a55b-16c5171276de
+		summarizeBy: sum
+		sourceColumn: ORIGINAL_POLICY_NO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_MATCHED
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 2bdee0eb-ad39-484a-8fd5-b634d8e120fd
+		summarizeBy: none
+		sourceColumn: POLICY_MATCHED
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column REPORT_DATE
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 505b773d-d95b-4b60-8c7e-493ed3fd9506
+		summarizeBy: none
+		sourceColumn: REPORT_DATE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column IS_CLOSED
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: f343c264-926c-4576-b009-fd0ce7820a9c
+		summarizeBy: none
+		sourceColumn: IS_CLOSED
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ULTIMATE_CLAIM
+		dataType: double
+		lineageTag: 31530902-ac40-42af-b3ea-2b74271fa852
+		summarizeBy: sum
+		sourceColumn: ULTIMATE_CLAIM
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column CASE_RESERVE
+		dataType: double
+		lineageTag: e5dec666-f2ab-4ec0-ac72-63dc78a9ae01
+		summarizeBy: sum
+		sourceColumn: CASE_RESERVE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column INCURRED
+		dataType: double
+		lineageTag: 1ae054d1-6fe6-4321-b9b5-a66f4fea3a5e
+		summarizeBy: sum
+		sourceColumn: INCURRED
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column IBNR_COMPONENT
+		dataType: double
+		lineageTag: 8f5c4792-3b7d-4f6b-83dc-03e63f64c864
+		summarizeBy: sum
+		sourceColumn: IBNR_COMPONENT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column DEV_MONTHS
+		dataType: int64
+		formatString: 0
+		lineageTag: bc3dde86-087d-4874-8e7c-91838116e137
+		summarizeBy: sum
+		sourceColumn: DEV_MONTHS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column HIGH_SEVERITY_LIMIT
+		dataType: double
+		lineageTag: 58348b88-90da-42dc-986c-1b894d3da81c
+		sourceColumn: HIGH_SEVERITY_LIMIT
+
+	partition fact_claim = m
+		mode: import
+		source =
+				let
+				    // Report copy written by pipeline step 12: report years only
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    // Motor's claims and the other lines' (plan F6: each class at its own year; their policy keys are numbers above
+				    // 9e18-scale motor's never reach; columns their extract lacks stay empty). HIGH_SEVERITY_LIMIT = the line's high-cost claim
+				    Types = {{"BRANCH_NO", Int64.Type}, {"BRANCH_NAME", type text}, {"OFFICE_NO", Int64.Type}, {"OFFICE_NAME", type text}, {"DEPARTMENT_NO", Int64.Type}, {"DEPARTMENT_NAME", type text}, {"COB", Int64.Type}, {"COB_DESC", type text}, {"POLICY_TYPE", Int64.Type}, {"POLICY_TYPE_DESC", type text}, {"SOURCE_NO", Int64.Type}, {"SOURCE_DESC", type text}, {"POLICY_NO", Int64.Type}, {"POLICY_YEAR", Int64.Type}, {"CLM_NO", type text}, {"CLM_YEAR", Int64.Type}, {"ACC_TYPE", Int64.Type}, {"ACC_TYPE_DESC", type text}, {"CLIENT_NO", Int64.Type}, {"CLIENT_NAME", type text}, {"ACC_DATE", type date}, {"CLOSE_DATE", type datetime}, {"EST_OWN", type number}, {"EST_TP", type number}, {"PAID_OWN", type number}, {"PAID_TP", type number}, {"TOTAL_EST", type number}, {"TOTAL_PAID", type number}, {"CLAIM_PERIOD", Int64.Type}, {"RECOVERY_AMT", type number}, {"ACCOUNTING_YEAR", Int64.Type}, {"ORIGINAL_POLICY_NO", Int64.Type}, {"POLICY_MATCHED", type logical}, {"REPORT_DATE", type datetime}, {"IS_CLOSED", type logical}, {"ULTIMATE_CLAIM", type number}, {"CASE_RESERVE", type number}, {"INCURRED", type number}, {"IBNR_COMPONENT", type number}, {"DEV_MONTHS", Int64.Type}, {"HIGH_SEVERITY_LIMIT", type number}},
+				    Names = List.Transform(Types, each _{0}),
+				    Read = (file as text, missing) => Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, missing),
+				    Exists = (file as text) => not (try Binary.Length(File.Contents(DataFolder & file)))[HasError],
+				    Motor = Read("02_facts\fact_claim_report.csv", MissingField.Error),
+				    LinesFile = "02_facts\fact_line_claim_report.csv",
+				    Lines = if Exists(LinesFile) then Read(LinesFile, MissingField.UseNull) else #table(Names, {}),
+				    #"Changed Type" = Table.TransformColumnTypes(Table.Combine({Motor, Lines}), Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

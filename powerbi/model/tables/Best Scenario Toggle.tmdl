@@ -1,0 +1,31 @@
+table 'Best Scenario Toggle'
+	lineageTag: 18cce78e-58a6-47c0-9253-599b0cc6c670
+
+	column 'Best Scenario Toggle'
+		formatString: 0
+		lineageTag: 17a28818-d0fb-4a16-b683-9815bfbae67c
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	column 'Best Scenario Label' =
+			
+			IF(
+			    'Best Scenario Toggle'[Best Scenario Toggle] = 1,
+			    "Best Scenario",
+			    "Manual Sliders"
+			)
+		lineageTag: 889304ed-a94a-4150-a844-16d3a35c1d65
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Best Scenario Toggle' = calculated
+		mode: import
+		source = GENERATESERIES(0, 1, 1)
+
+	annotation PBI_Id = f3d95614e7b04f61b093e4a07dea76f8
+

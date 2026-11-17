@@ -1,0 +1,360 @@
+table fact_segment_performance
+	lineageTag: b10355ec-f608-48a6-a5d1-93806fc4a9dc
+
+	column ZONE
+		dataType: string
+		lineageTag: 2e4d19b2-3113-4e12-b952-cd621158adc0
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 5b38a5e4-e60c-4bc2-b78e-9050dd5fdfe2
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: fadbad06-e416-46dc-a9bf-5cf93c80070e
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column EARNED_PREMIUM
+		dataType: double
+		lineageTag: 618a09dd-deee-415a-8fae-300ff1013f1b
+		summarizeBy: sum
+		sourceColumn: EARNED_PREMIUM
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ULTIMATE_CLAIMS
+		dataType: double
+		lineageTag: 26aa6918-063c-436d-9a3b-31cfa94c46e6
+		summarizeBy: sum
+		sourceColumn: ULTIMATE_CLAIMS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column CLAIM_COUNT
+		dataType: int64
+		formatString: 0
+		lineageTag: 6cffde90-6c5f-43ba-b90e-003346c3b198
+		summarizeBy: sum
+		sourceColumn: CLAIM_COUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column EXPOSURE_YEARS
+		dataType: double
+		lineageTag: ab669323-3ada-44c9-9492-5558da4097ca
+		summarizeBy: sum
+		sourceColumn: EXPOSURE_YEARS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column POLICY_COUNT
+		dataType: int64
+		formatString: 0
+		lineageTag: 983aa77c-b720-45e9-a12a-9a03c13a9502
+		summarizeBy: sum
+		sourceColumn: POLICY_COUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column COMMISSION_SUM
+		dataType: double
+		lineageTag: 4b21b490-6ba5-4ab8-9042-c49073cfc8ee
+		summarizeBy: sum
+		sourceColumn: COMMISSION_SUM
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column LOSS_RATIO
+		dataType: double
+		lineageTag: 0dacfe2b-6cb8-46a7-9558-ab2f7d1ac1f5
+		summarizeBy: sum
+		sourceColumn: LOSS_RATIO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column COMMISSION_RATIO
+		dataType: double
+		lineageTag: 29b859a1-fe92-453c-88d9-76fd6343ba9c
+		summarizeBy: sum
+		sourceColumn: COMMISSION_RATIO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ADMIN_EXPENSE
+		dataType: double
+		lineageTag: 784375c5-c78b-416e-a8e7-d757d010e483
+		summarizeBy: sum
+		sourceColumn: ADMIN_EXPENSE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column EXPENSE_RATIO
+		dataType: double
+		lineageTag: 06c880e8-7bb7-45cd-b08d-55b7b30dd62a
+		summarizeBy: sum
+		sourceColumn: EXPENSE_RATIO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column COMBINED_RATIO
+		dataType: double
+		lineageTag: 625e6bea-f699-4100-98d2-795026c7ec8c
+		summarizeBy: sum
+		sourceColumn: COMBINED_RATIO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column UW_PROFIT
+		dataType: double
+		lineageTag: 4fe0fe2d-9be0-4e63-9ebb-d82f85467d80
+		summarizeBy: sum
+		sourceColumn: UW_PROFIT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column PURE_PREMIUM_PER_YEAR
+		dataType: double
+		lineageTag: f3a4dbbf-c751-4cea-b215-519ff221d85b
+		summarizeBy: sum
+		sourceColumn: PURE_PREMIUM_PER_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column AVG_PREMIUM_PER_POLICY
+		dataType: double
+		lineageTag: ce8a1a91-e94a-4433-a79b-1302e14c5dfa
+		summarizeBy: sum
+		sourceColumn: AVG_PREMIUM_PER_POLICY
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column BREAK_EVEN_TOTAL
+		dataType: double
+		lineageTag: 36d1c394-9492-4efe-9ffe-771551d591b4
+		summarizeBy: sum
+		sourceColumn: BREAK_EVEN_TOTAL
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column BREAK_EVEN_PER_EXPOSURE
+		dataType: double
+		lineageTag: 1d5bb502-ce84-4bcd-a449-2896c8d13b97
+		summarizeBy: sum
+		sourceColumn: BREAK_EVEN_PER_EXPOSURE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column MAX_SAFE_DISCOUNT
+		dataType: double
+		lineageTag: 2127b34a-36d3-48be-955f-2bd301b9ed1e
+		summarizeBy: sum
+		sourceColumn: MAX_SAFE_DISCOUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column SAFE_ZONE_STATUS
+		dataType: string
+		lineageTag: dde3beff-98b2-461d-a155-80e58584d4bc
+		summarizeBy: none
+		sourceColumn: SAFE_ZONE_STATUS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CREDIBILITY_FLAG
+		dataType: string
+		lineageTag: 1a6f0435-a2bd-49d7-afed-2e5a1f08e244
+		summarizeBy: none
+		sourceColumn: CREDIBILITY_FLAG
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column EXPECTED_CLAIMS = ```
+			
+			fact_segment_performance[PURE_PREMIUM_PER_YEAR] 
+			    * fact_segment_performance[EXPOSURE_YEARS]
+			```
+		lineageTag: 1327d1dc-0779-4f83-8a52-7357e9250aeb
+		summarizeBy: sum
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column POLICY_YEAR
+		dataType: int64
+		formatString: 0
+		lineageTag: e89772e6-5e37-46e0-978a-0e3dceb82fab
+		summarizeBy: none
+		sourceColumn: POLICY_YEAR
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLAIMS_BASIS
+		dataType: string
+		lineageTag: 89dddb02-0281-4980-a11b-d54ffd279f61
+		summarizeBy: none
+		sourceColumn: CLAIMS_BASIS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ACTUAL_ULTIMATE_CLAIMS
+		dataType: double
+		lineageTag: d718d1a0-30b3-410e-b660-91764f1d954a
+		summarizeBy: sum
+		sourceColumn: ACTUAL_ULTIMATE_CLAIMS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ACTUAL_CLAIM_COUNT
+		dataType: int64
+		formatString: 0
+		lineageTag: 1363f3dc-ebb4-4a48-a7be-16a94b1237e7
+		summarizeBy: sum
+		sourceColumn: ACTUAL_CLAIM_COUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column MODEL_EXPECTED_CLAIMS
+		dataType: double
+		lineageTag: b0028504-c0e4-4418-9712-18db90335f53
+		summarizeBy: sum
+		sourceColumn: MODEL_EXPECTED_CLAIMS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column MODEL_EXPECTED_CLAIM_COUNT
+		dataType: double
+		lineageTag: 11ec459d-0389-4664-81a5-a5bce6bb3d56
+		summarizeBy: sum
+		sourceColumn: MODEL_EXPECTED_CLAIM_COUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fact_segment_performance = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"POLICY_YEAR", Int64.Type}, {"EARNED_PREMIUM", type number}, {"ULTIMATE_CLAIMS", type number}, {"CLAIM_COUNT", Int64.Type}, {"EXPOSURE_YEARS", type number}, {"POLICY_COUNT", Int64.Type}, {"COMMISSION_SUM", type number}, {"LOSS_RATIO", type number}, {"COMMISSION_RATIO", type number}, {"ADMIN_EXPENSE", type number}, {"EXPENSE_RATIO", type number}, {"COMBINED_RATIO", type number}, {"UW_PROFIT", type number}, {"PURE_PREMIUM_PER_YEAR", type number}, {"AVG_PREMIUM_PER_POLICY", type number}, {"BREAK_EVEN_TOTAL", type number}, {"BREAK_EVEN_PER_EXPOSURE", type number}, {"MAX_SAFE_DISCOUNT", type number}, {"SAFE_ZONE_STATUS", type text}, {"CREDIBILITY_FLAG", type text}, {"CLAIMS_BASIS", type text}, {"ACTUAL_ULTIMATE_CLAIMS", type number}, {"ACTUAL_CLAIM_COUNT", Int64.Type}, {"MODEL_EXPECTED_CLAIMS", type number}, {"MODEL_EXPECTED_CLAIM_COUNT", type number}},
+				    Names = List.Transform(Types, each _{0}),
+				    Read = (file as text) => Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error),
+				    Exists = (file as text) => not (try Binary.Length(File.Contents(DataFolder & file)))[HasError],
+				    Motor = Read("02_facts\fact_segment_performance_by_year.csv"),
+				    // Other lines (step 21), same columns; empty for a motor-only company (no file), a missing column still stops the refresh
+				    LinesFile = "02_facts\fact_line_segment_performance_by_year.csv",
+				    Lines = if Exists(LinesFile) then Read(LinesFile) else #table(Names, {}),
+				    #"Changed Type" = Table.TransformColumnTypes(Table.Combine({Motor, Lines}), Types, "en-US"),
+				    Window = dim_report_window{0},
+				    #"Report Years" = Table.SelectRows(#"Changed Type", each [POLICY_YEAR] >= Window[FIRST_YEAR] and [POLICY_YEAR] <= Window[CURRENT_YEAR])
+				in
+				    #"Report Years"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

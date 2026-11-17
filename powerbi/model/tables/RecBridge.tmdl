@@ -1,0 +1,27 @@
+table RecBridge
+	lineageTag: a654bfb8-e14a-49f5-95d8-d0e8f5d0faef
+
+	column Step
+		lineageTag: afb137f0-736c-4284-9a75-b470d735b746
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Step]
+		sortByColumn: Sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column Sort
+		formatString: 0
+		lineageTag: 6f564833-7dcf-45da-9f75-024ca06ec82d
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Sort]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition RecBridge = calculated
+		mode: import
+		source = DATATABLE ( "Step", STRING, "Sort", INTEGER, { {"No price change",1},{"Premium",2},{"Claims",3},{"Expenses",4} } )
+
+	annotation PBI_Id = f5b7461869b54560a6600bdcab370e3b
+

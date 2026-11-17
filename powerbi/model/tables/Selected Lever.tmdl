@@ -1,0 +1,19 @@
+table 'Selected Lever'
+	lineageTag: 0748f5b4-cdbc-473a-9a45-0935974ec9b5
+
+	column 'Selected Lever'
+		formatString: 0
+		lineageTag: 684311bd-b03c-48b6-8a0f-484c592d7a2b
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	partition 'Selected Lever' = calculated
+		mode: import
+		source = GENERATESERIES(1, 5, 1)
+
+	annotation PBI_Id = a7d82215aabe4f89adec7d3399fd4a1e
+

@@ -1,0 +1,258 @@
+table fact_optimizer_run
+	lineageTag: d0c3ddb5-a907-4846-8a75-a06281c5df9e
+
+	column model_version
+		dataType: string
+		lineageTag: 92854405-5ef5-4fa7-8620-31b7d11ba3b5
+		summarizeBy: none
+		sourceColumn: model_version
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column policy_year
+		dataType: int64
+		formatString: 0
+		lineageTag: 6436f587-c556-43e2-abf8-248c868aa708
+		summarizeBy: sum
+		sourceColumn: policy_year
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column premium_grid
+		dataType: string
+		lineageTag: 93a9409c-ab9a-4993-9cfc-66237471c00a
+		summarizeBy: none
+		sourceColumn: premium_grid
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column baseline_renewal
+		dataType: double
+		lineageTag: 4111b210-5320-41bd-aebc-141c2ef4f994
+		summarizeBy: sum
+		sourceColumn: baseline_renewal
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column sensitivity_cases
+		dataType: string
+		lineageTag: 9011e375-c1b8-4130-b9e7-3542886b0915
+		summarizeBy: none
+		sourceColumn: sensitivity_cases
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column risk_gamma
+		dataType: double
+		lineageTag: a7dae093-d280-4634-a3db-09f0875944a8
+		summarizeBy: sum
+		sourceColumn: risk_gamma
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column admin_rate_of_baseline_premium
+		dataType: double
+		lineageTag: e4036c9b-7ccb-4219-94c4-76d7efcd63cd
+		summarizeBy: sum
+		sourceColumn: admin_rate_of_baseline_premium
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ext_freq_trend
+		dataType: int64
+		formatString: 0
+		lineageTag: 19985851-58fa-40d6-ab86-e531de4cd126
+		summarizeBy: sum
+		sourceColumn: ext_freq_trend
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column ext_severity_inflation
+		dataType: int64
+		formatString: 0
+		lineageTag: f7a525a0-0f82-4c65-8397-3e2889f8c688
+		summarizeBy: sum
+		sourceColumn: ext_severity_inflation
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_margin
+		dataType: double
+		lineageTag: 57dd0ae4-d98c-44a2-b286-b39d20303f88
+		summarizeBy: sum
+		sourceColumn: target_margin
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column tech_tolerance
+		dataType: double
+		lineageTag: 077ce707-d6aa-4620-9f69-afb2c67bad41
+		summarizeBy: sum
+		sourceColumn: tech_tolerance
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column retention_floor
+		dataType: double
+		lineageTag: 3c50366c-c530-414f-b8bb-68fee42af136
+		summarizeBy: sum
+		sourceColumn: retention_floor
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column portfolio_retention_floor
+		dataType: double
+		lineageTag: c1f986be-fde7-4d6f-bbd8-250db89b5562
+		summarizeBy: sum
+		sourceColumn: portfolio_retention_floor
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column premium_change_min
+		dataType: double
+		lineageTag: d533dbf8-7f06-43d0-a155-148bb8974bea
+		summarizeBy: sum
+		sourceColumn: premium_change_min
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column premium_change_max
+		dataType: double
+		lineageTag: 4d397f6b-08a8-4520-b0af-4859451622d0
+		summarizeBy: sum
+		sourceColumn: premium_change_max
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column min_profit_improvement
+		dataType: int64
+		formatString: 0
+		lineageTag: 6580d8a0-9c51-418e-a74b-951b56956751
+		summarizeBy: sum
+		sourceColumn: min_profit_improvement
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column contraction_flag_threshold
+		dataType: double
+		lineageTag: b596d89f-4839-4437-9e85-41d56723adcc
+		summarizeBy: sum
+		sourceColumn: contraction_flag_threshold
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column min_segment_policies
+		dataType: int64
+		formatString: 0
+		lineageTag: e4d985b6-8f5c-4f7f-be8f-d4aaee526149
+		summarizeBy: sum
+		sourceColumn: min_segment_policies
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column target_combined_ratio
+		dataType: double
+		lineageTag: 2536e92a-c49c-4752-b97c-b28f64ffd968
+		summarizeBy: sum
+		sourceColumn: target_combined_ratio
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column floor_sensitivity
+		dataType: string
+		lineageTag: 1efa3bc4-f956-42ea-867b-af619f5dcf79
+		summarizeBy: none
+		sourceColumn: floor_sensitivity
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column run_ts
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 0b06aa42-bf7a-41bd-9814-c8d2aaf87bb8
+		summarizeBy: none
+		sourceColumn: run_ts
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_optimizer_run = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"model_version", type text}, {"policy_year", Int64.Type}, {"premium_grid", type text}, {"baseline_renewal", type number}, {"sensitivity_cases", type text}, {"risk_gamma", type number}, {"admin_rate_of_baseline_premium", type number}, {"ext_freq_trend", Int64.Type}, {"ext_severity_inflation", Int64.Type}, {"target_margin", type number}, {"tech_tolerance", type number}, {"retention_floor", type number}, {"portfolio_retention_floor", type number}, {"premium_change_min", type number}, {"premium_change_max", type number}, {"min_profit_improvement", Int64.Type}, {"contraction_flag_threshold", type number}, {"min_segment_policies", Int64.Type}, {"target_combined_ratio", type number}, {"floor_sensitivity", type text}, {"run_ts", type datetime}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_optimizer_run.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

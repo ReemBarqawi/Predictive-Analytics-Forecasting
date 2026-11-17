@@ -918,31 +918,47 @@ def seasonal_index(claims: pd.Series) -> pd.Series:
 # =========================================================================
 # Output
 # =========================================================================
-def written_month_view(history: pd.DataFrame, fc: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+_WRITTEN_INPUTS: dict = {}
+
+
+def _written_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Policies (with their written month), matched claims and segment results by year; read once per run."""
+    if not _WRITTEN_INPUTS:
+        pp = pd.read_csv(FACTS_DIR / "fact_policy_pricing.csv",
+                         usecols=["POLICY_NO", "POLICY_YEAR", "CLASS_DESC", "POLICY_EFFECTIVE_DATE", "TOTAL_PREMIUM",
+                                  "charged_premium", "EXPOSURE_YEARS", "pure_premium_period", "expected_frequency_period"],
+                         parse_dates=["POLICY_EFFECTIVE_DATE"], low_memory=False)
+        eff = pp["POLICY_EFFECTIVE_DATE"]
+        number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
+        pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")
+        cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM"])
+        cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"]
+        cl = cl.merge(pp[["POLICY_NO", "POLICY_YEAR", "CLASS_DESC", "M"]].drop_duplicates(["POLICY_NO", "POLICY_YEAR"]),
+                      on=["POLICY_NO", "POLICY_YEAR"])
+        basis = pd.read_csv(FACTS_DIR / "fact_segment_performance_by_year.csv",
+                            usecols=["CLASS_DESC", "POLICY_YEAR", "CLAIMS_BASIS", "ULTIMATE_CLAIMS", "CLAIM_COUNT"])
+        _WRITTEN_INPUTS.update(pp=pp, cl=cl, basis=basis)
+    return _WRITTEN_INPUTS["pp"], _WRITTEN_INPUTS["cl"], _WRITTEN_INPUTS["basis"]
+
+
+def written_month_view(history: pd.DataFrame, fc: pd.DataFrame,
+                       classes: list | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     [report] year_basis = "written_year": each policy's whole premium and claims sit in the month it
     starts, so a year's 12 months add up to the policy-year figures on Profitability. Claims follow
     step 05, which takes every year's ultimate from step 14 (reserving). A policy whose
     start falls outside its POLICY_YEAR goes to that year's first or last month. The models still run
     on the whole book; this only changes what the page shows. Forecast: written premium at the
-    forecast claim rates.
+    forecast claim rates. classes: the same view for these classes only (their policies, claims and
+    segment results); history then only gives the months.
     """
-    pp = pd.read_csv(FACTS_DIR / "fact_policy_pricing.csv",
-                     usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_EFFECTIVE_DATE", "TOTAL_PREMIUM", "charged_premium",
-                              "EXPOSURE_YEARS", "pure_premium_period", "expected_frequency_period"],
-                     parse_dates=["POLICY_EFFECTIVE_DATE"], low_memory=False)
-    eff = pp["POLICY_EFFECTIVE_DATE"]
-    number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
-    pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")
+    pp, cl, basis = _written_inputs()
+    if classes is not None:
+        pp, cl, basis = (d[d["CLASS_DESC"].isin(classes)] for d in (pp, cl, basis))
     priced = (pp["charged_premium"] > 0) & (pp["EXPOSURE_YEARS"] > 0)
-
-    cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM"])
-    cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"]
-    cl = cl.merge(pp[["POLICY_NO", "POLICY_YEAR", "M"]].drop_duplicates(["POLICY_NO", "POLICY_YEAR"]), on=["POLICY_NO", "POLICY_YEAR"])
-
-    basis = pd.read_csv(FACTS_DIR / "fact_segment_performance_by_year.csv",
-                        usecols=["POLICY_YEAR", "CLAIMS_BASIS", "ULTIMATE_CLAIMS", "CLAIM_COUNT"])
-    mature = set(basis.loc[basis["CLAIMS_BASIS"].str.startswith("Actual"), "POLICY_YEAR"])
+    # a year's basis is the book's (the classes share their years' maturity)
+    _, _, all_basis = _written_inputs()
+    mature = set(all_basis.loc[all_basis["CLAIMS_BASIS"].str.startswith("Actual"), "POLICY_YEAR"])
     year_totals = basis.groupby("POLICY_YEAR")[["ULTIMATE_CLAIMS", "CLAIM_COUNT"]].sum()
     is_mature = pd.Series(history.index.year.isin(mature), index=history.index)
 
@@ -1087,6 +1103,38 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
             "LOSS_RATIO_P10", "LOSS_RATIO_P90",     # added 2026-11-11: last, so older report queries still read the first 17
             "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS"]   # added 2026-11-12 (plan B3)
     return out[cols]
+
+
+def class_rows(full_history: pd.DataFrame, shown_page: pd.DataFrame, shown_fc: pd.DataFrame, model: str,
+               model_wape: float, bands: dict, season: pd.Series, first_shown: int) -> pd.DataFrame:
+    """
+    Motor is forecast as one book (the models need its whole volume). So that a page showing part of it has
+    figures, each class gets rows of its own (SEGMENT_ID = the class): its actual months built as the page's
+    (written_month_view on its policies only), and its share of the book's forecast. The share is the class's
+    part of the last 12 shown months, apart for premium, claims and claim count, so a class keeps its own loss
+    ratio and cost per claim, moved by the book's forecast change. Shares are scaled to add up to 1, so the
+    classes' forecast adds up to the book's in every month. Bands: the book's, by months ahead.
+    """
+    pp, _, _ = _written_inputs()
+    last = shown_page.index[-12:]
+    cols = ("EARNED_PREMIUM", "CLAIMS_COST", "CLAIM_COUNT")
+    views, parts = {}, {}
+    for c in sorted(pp["CLASS_DESC"].dropna().unique()):
+        h, _ = written_month_view(full_history, shown_fc, classes=[c])
+        views[c] = h[h.index.year >= first_shown]
+        parts[c] = h.reindex(last, fill_value=0.0)[list(cols)].sum()
+    totals = pd.DataFrame(parts).sum(axis=1)
+    out = []
+    for c, h in views.items():
+        f = shown_fc.copy()
+        for col in cols:
+            f[col] = f[col] * (parts[c][col] / totals[col] if totals[col] > 0 else 0.0)
+        rows = build_rows(h, f, model, model_wape, bands, season)
+        rows["SEGMENT_ID"] = c
+        out.append(rows)
+        _log(f"class {c}: last 12 months premium {parts[c]['EARNED_PREMIUM'] / 1e6:,.1f}M "
+             f"({parts[c]['EARNED_PREMIUM'] / totals['EARNED_PREMIUM']:.1%} of the forecast)")
+    return pd.concat(out, ignore_index=True)
 
 
 LABEL = {"timesfm": "TimesFM", "seasonal_naive": "Seasonal naive", "ets": "ETS (Holt-Winters)", "theta": "Theta"}
@@ -1419,6 +1467,16 @@ def main() -> None:
     path = FACTS_DIR / "fact_forecast_seasonal.csv"
     out.to_csv(path, index=False, encoding="utf-8")
     _log(f"wrote {path} ({len(out)} rows: {len(history)} actual months, forecast {fc.index[0]} to {fc.index[-1]})")
+    # Part of motor on the page: one set of rows per class (the written-year view is built per policy, so
+    # its months split by class; the calendar view is not, so it has none and a part of motor shows blank)
+    class_path = FACTS_DIR / "fact_forecast_motor_class.csv"
+    if year_basis() == "written_year":
+        by_class = class_rows(full_history, shown_page, shown_fc, model, monthly_wape, bands,
+                              seasonal_index(history["CLAIMS_COST"]), first_shown)
+        by_class.to_csv(class_path, index=False, encoding="utf-8")
+        _log(f"wrote {class_path} ({by_class['SEGMENT_ID'].nunique()} classes)")
+    else:
+        class_path.unlink(missing_ok=True)
 
     write_chart(history, fc, band(band_ratios(bt, model, history, False), "CLAIMS"))
     write_report(history, fc, scores, model, checks, dev, data_end)

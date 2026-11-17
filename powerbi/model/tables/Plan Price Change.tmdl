@@ -1,0 +1,17 @@
+/// Forecast plan input: average price change on renewals and new business. Values are the optimizer's own price grid, so the customer reaction (volume) is read from its scenarios. 0% = the model's forecast.
+table 'Plan Price Change'
+	lineageTag: a6211349-c5d6-496d-a222-35e6e8aac736
+
+	column 'Plan price change'
+		formatString: +0%;-0%;0%
+		lineageTag: 1476fbe8-945b-4902-bd11-204ca916cf1d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Plan price change]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+	partition 'Plan Price Change' = calculated
+		mode: import
+		source = DISTINCT ( SELECTCOLUMNS ( fact_scenario_results, "Plan price change", ROUND ( fact_scenario_results[premium_change], 2 ) + 0 ) )
+

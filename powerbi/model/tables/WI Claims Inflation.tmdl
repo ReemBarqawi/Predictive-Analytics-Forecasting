@@ -1,0 +1,17 @@
+/// What-if slider: change in average claim cost (severity).
+table 'WI Claims Inflation'
+	lineageTag: 05a757ad-8dc5-4530-b7c7-777d9313ef5a
+
+	column 'Claims inflation'
+		formatString: +0%;-0%;0%
+		lineageTag: 4c90c311-dcf0-4332-982a-20745d1086eb
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Claims inflation]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+	partition 'WI Claims Inflation' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( -10, 30, 1 ), "Claims inflation", [Value] / 100 )
+

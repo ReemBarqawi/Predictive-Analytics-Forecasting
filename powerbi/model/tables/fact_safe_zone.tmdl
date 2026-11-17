@@ -1,0 +1,118 @@
+table fact_safe_zone
+	lineageTag: 0b32feba-2f5f-4bdf-8f75-e7b6fedd4be8
+
+	column ZONE
+		dataType: string
+		lineageTag: 75b4ecb2-a35c-4fe7-8191-ef786e1df73e
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 7960b040-6565-454b-88c4-8c01ad0f90d0
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: 04036743-40f2-48dc-bef9-689c00f6fd1a
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column EARNED_PREMIUM
+		dataType: double
+		lineageTag: 21554d6e-f9ee-401f-8e4e-304d284e4aec
+		summarizeBy: sum
+		sourceColumn: EARNED_PREMIUM
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column BREAK_EVEN_TOTAL
+		dataType: double
+		lineageTag: 056978a0-3076-4422-bfc3-5b3c02e99008
+		summarizeBy: sum
+		sourceColumn: BREAK_EVEN_TOTAL
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column MAX_SAFE_DISCOUNT
+		dataType: double
+		lineageTag: d63db559-6e49-4eeb-a879-c93a10be625c
+		summarizeBy: sum
+		sourceColumn: MAX_SAFE_DISCOUNT
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column SAFE_ZONE_STATUS
+		dataType: string
+		lineageTag: f14a7d59-bbc8-490b-bb9b-201406cb126a
+		summarizeBy: none
+		sourceColumn: SAFE_ZONE_STATUS
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column COMBINED_RATIO
+		dataType: double
+		lineageTag: 540ee7cd-9d4e-494b-8e6f-08e59c4b196d
+		summarizeBy: sum
+		sourceColumn: COMBINED_RATIO
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column CREDIBILITY_FLAG
+		dataType: string
+		lineageTag: 05b999ca-6fa7-4fec-a15b-765a7c1c9ad5
+		summarizeBy: none
+		sourceColumn: CREDIBILITY_FLAG
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_safe_zone = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"EARNED_PREMIUM", type number}, {"BREAK_EVEN_TOTAL", type number}, {"MAX_SAFE_DISCOUNT", type number}, {"SAFE_ZONE_STATUS", type text}, {"COMBINED_RATIO", type number}, {"CREDIBILITY_FLAG", type text}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_safe_zone.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

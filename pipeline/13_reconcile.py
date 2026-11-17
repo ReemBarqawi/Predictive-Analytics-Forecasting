@@ -162,6 +162,22 @@ for value, low, high in (("FORECAST_PREMIUM", "PREMIUM_P10", "PREMIUM_P90"), ("F
         inside = ahead[value].between(ahead[low] - 1e-9, ahead[high] + 1e-9)
         check_true("forecast", f"Forecast {value.split('_', 1)[1].lower().replace('_', ' ')} inside its band every month",
                    inside.all(), f"{int((~inside).sum())} months outside")
+# Part of motor on the page (step 07): the classes' rows add up to the book's, month by month
+if (F / "fact_forecast_motor_class.csv").exists():
+    mc = pd.read_csv(F / "fact_forecast_motor_class.csv", parse_dates=["MONTH_DATE"])
+    key, cols = ["FORECAST_HORIZON", "MONTH_DATE"], ["FORECAST_PREMIUM", "FORECAST_CLAIMS", "FORECAST_CLAIM_COUNT"]
+    book = forecast[forecast["PERIOD_TYPE"] == "forecast"].groupby(key)[cols].sum()
+    parts = mc[mc["PERIOD_TYPE"] == "forecast"].groupby(key)[cols].sum().reindex(book.index)
+    for col in cols:
+        gap = (parts[col] - book[col]).abs().max()
+        check_true("forecast", f"Motor classes' forecast {col.split('_', 1)[1].lower().replace('_', ' ')} = the book's every month",
+                   bool(gap <= TOL_SAR), f"largest gap {gap:,.2f}")
+    mca = mc[mc["PERIOD_TYPE"] == "actual"]
+    for year, g in mca.groupby(mca["MONTH_DATE"].dt.year):
+        if g["MONTH_DATE"].nunique() == 12 and year in report_years:
+            row = by_year[by_year["POLICY_YEAR"] == year]
+            check("forecast", f"{year}: motor classes' months of premium = segment results", g["FORECAST_PREMIUM"].sum(), row["EARNED_PREMIUM"].sum())
+            check("forecast", f"{year}: motor classes' months of claims = segment results", g["FORECAST_CLAIMS"].sum(), row["ULTIMATE_CLAIMS"].sum())
 if written_year:
     known = pd.read_csv(F / "fact_forecast_known.csv", parse_dates=["MONTH_DATE"])
     for year, g in actual.groupby(actual["MONTH_DATE"].dt.year):

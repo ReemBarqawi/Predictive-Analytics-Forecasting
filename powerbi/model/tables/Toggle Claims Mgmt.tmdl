@@ -1,0 +1,32 @@
+table 'Toggle Claims Mgmt'
+	lineageTag: 4da62a3b-8b98-4a73-9d63-c1df45b2b026
+
+	measure 'Toggle Claims Mgmt Value' =
+			-- On unless switched off by the old slicer or left out of the lever panel's cross-filter on 'PTP Levers'
+			SELECTEDVALUE ( 'Toggle Claims Mgmt'[Toggle Claims Mgmt], 1 )
+			    * IF ( "Claims Management" IN VALUES ( 'PTP Levers'[Lever] ), 1, 0 )
+		formatString: 0
+		lineageTag: a943242c-e4db-4ffa-a811-b6814e22211e
+
+	column 'Toggle Claims Mgmt'
+		formatString: 0
+		lineageTag: 0d68ed2c-36d7-4acd-a60b-a5706c9c9767
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	column 'MGmt off/on' = IF('Toggle Claims Mgmt'[Toggle Claims Mgmt]=1,"ON","OFF")
+		lineageTag: 1db73cbb-3498-46f6-9f74-98e57fa73dcb
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Toggle Claims Mgmt' = calculated
+		mode: import
+		source = GENERATESERIES(0, 1, 1)
+
+	annotation PBI_Id = 2231b6850e044ea8b6a358bb6a44f2d2
+

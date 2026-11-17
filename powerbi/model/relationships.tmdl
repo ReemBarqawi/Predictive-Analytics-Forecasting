@@ -1,0 +1,160 @@
+relationship AutoDetected_60acebe2-1880-4387-8ed2-b905f819d35f
+	fromColumn: fact_segment_performance.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_44492500-254c-4976-85b0-3c146a6c3d35
+	fromColumn: fact_safe_zone.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_42aea345-e5dd-4959-96eb-262831ec94fc
+	fromColumn: fact_policy_pricing.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_63f8b561-5444-4c8c-8d65-fdfad7820d00
+	fromColumn: fact_earned_premium.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_678a40c6-683f-47ff-bfc6-1958d77c3e83
+	fromColumn: fact_segment_performance.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_1e3409c5-ffbb-4b6e-9363-e8bb84128af9
+	fromColumn: fact_safe_zone.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_d57575a4-9fe1-458f-9e84-204f4e90a87f
+	fromColumn: fact_policy_pricing.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_2dced322-5f29-4ba1-9c8f-ae62d0ee9431
+	fromColumn: fact_earned_premium.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_9194d428-e875-488b-a207-0b8e6d1b6ea6
+	fromColumn: fact_claim.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_323790c5-eb46-4a18-abd2-8799188b4e5a
+	fromColumn: fact_claim.OFFICE_NAME
+	toColumn: dim_zone.OFFICE_NAME
+
+relationship AutoDetected_fcf4be82-51cb-4cd6-b849-4ae279e0c664
+	fromColumn: fact_segment_performance.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_ec9e0d8a-9bfa-4572-9812-85bf80a3747a
+	fromColumn: fact_safe_zone.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_d95cc1fb-b88a-41eb-9f0f-7ab95bc7a77f
+	fromColumn: fact_policy_pricing.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_0d2d99d6-16df-4ba3-be36-d0f008de4bbf
+	fromColumn: fact_earned_premium.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_87eff29a-a68e-4d1b-a641-bccc3bb9f12b
+	fromColumn: fact_lever_allocation.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_9d30eab4-7d52-4b62-8da4-59dc2d2eab05
+	fromColumn: fact_lever_allocation.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_a64f7a09-cae2-4748-8de2-be2ff6d3e3fb
+	fromColumn: fact_lever_allocation.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_cf317492-3f91-46df-bb58-a739f939c66e
+	fromColumn: fact_alerts.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_8f2ef306-5a26-47b6-b7b1-7e7fc3fbc1a3
+	fromColumn: fact_alerts.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_307c853e-fe28-4e14-92b5-de5398710c95
+	fromColumn: fact_alerts.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_01199ac9-cee0-4302-806b-cbdb3c0de5cb
+	fromColumn: fact_optimal_scenarios.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_b9b621ad-4ead-4a32-916f-787b755e608c
+	fromColumn: fact_scenario_results.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_0739bffa-49e7-4155-936f-b8dd8e873bc7
+	fromColumn: fact_optimal_scenarios.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_10a5e3db-c010-4c94-bb47-a815c56a8465
+	fromColumn: fact_scenario_results.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship AutoDetected_ae580bc1-2533-4be0-9a58-188e7c1badcd
+	fromColumn: fact_optimal_scenarios.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_e922e0e7-bd9b-4d2f-b58c-2cba53f2bb71
+	fromColumn: fact_scenario_results.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_cc4f7fa7-bf4a-4300-a04b-a0524579dad2
+	fromColumn: fact_optimal_scenarios.model_version
+	toColumn: fact_optimizer_run.model_version
+
+relationship AutoDetected_0f747d24-81da-409c-9a8b-f91a28d71729
+	fromColumn: fact_scenario_results.model_version
+	toColumn: fact_optimizer_run.model_version
+
+relationship 58cf53a9-e50f-3374-fad4-311008816603
+	fromColumn: fact_segment_performance.POLICY_YEAR
+	toColumn: dim_policy_year.POLICY_YEAR
+
+relationship 056df918-6500-179b-8ab0-78b969df529c
+	fromColumn: fact_earned_premium.POLICY_YEAR
+	toColumn: dim_policy_year.POLICY_YEAR
+
+relationship 4f588590-5ae7-066e-7824-38dfbe5b2b28
+	fromColumn: fact_scenario_results.sensitivity_case
+	toColumn: dim_case.sensitivity_case
+
+relationship fdaa67f6-9f88-1c48-1fa0-13ff6d7e5c38
+	fromColumn: fact_optimal_scenarios.sensitivity_case
+	toColumn: dim_case.sensitivity_case
+
+relationship fact_alert_basis_ZONE_dim_zone_summary_ZONE
+	fromColumn: fact_alert_basis.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship fact_alert_basis_CLASS_DESC_dim_business_class_CLASS_DESC
+	fromColumn: fact_alert_basis.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship fact_alert_basis_POLICY_TYPE_DESC_dim_product_POLICY_TYPE_DESC
+	fromColumn: fact_alert_basis.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship dim_zone_ZONE_dim_zone_summary_ZONE
+	fromColumn: dim_zone.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship fact_claim_COB_DESC_dim_business_class_CLASS_DESC
+	fromColumn: fact_claim.COB_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship fact_line_pricing_CLASS_DESC_dim_business_class_CLASS_DESC
+	fromColumn: fact_line_pricing.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship fact_line_quality_CLASS_DESC_dim_business_class_CLASS_DESC
+	fromColumn: fact_line_quality.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+
+relationship fact_line_experience_CLASS_DESC_dim_business_class_CLASS_DESC
+	fromColumn: fact_line_experience.CLASS_DESC
+	toColumn: dim_business_class.CLASS_DESC
+

@@ -1,0 +1,32 @@
+table 'Toggle Bonus Malus'
+	lineageTag: 2c0e99b3-e8f8-4794-b016-732aee4bf3a8
+
+	measure 'Toggle Bonus Malus Value' =
+			-- On unless switched off by the old slicer or left out of the lever panel's cross-filter on 'PTP Levers'
+			SELECTEDVALUE ( 'Toggle Bonus Malus'[Toggle Bonus Malus], 1 )
+			    * IF ( "Bonus-Malus" IN VALUES ( 'PTP Levers'[Lever] ), 1, 0 )
+		formatString: 0
+		lineageTag: 9fbea255-52f3-4848-9869-e3de2b66030f
+
+	column 'Toggle Bonus Malus'
+		formatString: 0
+		lineageTag: 311088ac-d5d0-43b9-bb9c-97d93db3417e
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+		annotation SummarizationSetBy = User
+
+	column 'Bonus off/on' = IF('Toggle Bonus Malus'[Toggle Bonus Malus]=1,"ON","OFF")
+		lineageTag: 5cd34789-1638-41af-b023-b28226c7e0ee
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Toggle Bonus Malus' = calculated
+		mode: import
+		source = GENERATESERIES(0, 1, 1)
+
+	annotation PBI_Id = 83f7fc17379444cabf89ca480ab8f075
+

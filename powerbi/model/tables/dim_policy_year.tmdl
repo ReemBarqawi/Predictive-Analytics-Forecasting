@@ -1,0 +1,24 @@
+table dim_policy_year
+	lineageTag: d590731e-871c-4203-b9c9-653156e135ea
+
+	column POLICY_YEAR
+		formatString: 0
+		lineageTag: 651c085a-4f56-4193-8d3c-8d6effa36065
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [POLICY_YEAR]
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Current year / Earlier years, from dim_report_window. A slicer saved on 'Current year' moves forward on its own when the data reaches a new year; a slicer saved on 2024 does not.
+	column YEAR_ROLE = IF ( dim_policy_year[POLICY_YEAR] = MAX ( dim_report_window[CURRENT_YEAR] ), "Current year", "Earlier years" )
+		dataType: string
+		lineageTag: 103c8149-5373-44b8-b6a0-c271c20ad894
+		summarizeBy: none
+
+	partition dim_policy_year = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( MIN ( dim_report_window[FIRST_YEAR] ), MAX ( dim_report_window[CURRENT_YEAR] ), 1 ), "POLICY_YEAR", [Value] )
+
+	annotation PBI_Id = adf9bbbeef1f45ff9a8f75ca0bbca26b
+

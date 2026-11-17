@@ -1,0 +1,17 @@
+/// Forecast plan input: change in new business sales against the model's forecast, -30% to +30%. 0% = the model's forecast.
+table 'Plan New Business Growth'
+	lineageTag: 48214bfc-3530-4e32-a68e-e8f453968a88
+
+	column 'New business growth'
+		formatString: +0%;-0%;0%
+		lineageTag: 625a75d3-9682-4ccc-8415-553fa32245f7
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [New business growth]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+	partition 'Plan New Business Growth' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( -30, 30, 1 ), "New business growth", [Value] / 100 )
+

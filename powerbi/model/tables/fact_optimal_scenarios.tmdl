@@ -1,0 +1,449 @@
+table fact_optimal_scenarios
+	lineageTag: abc1958b-e141-4558-837a-e4690973eca0
+
+	column ZONE
+		dataType: string
+		lineageTag: c028cedb-4fbd-46a4-9d92-e81bdadbe811
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 3a58e38f-37fa-45a6-83bc-d189c865224c
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: 098fdb44-6837-40fb-8ab3-14efd43d2e27
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column segment_id
+		dataType: string
+		lineageTag: 54bcdf5c-760b-45be-be12-d2aee6e1e4fe
+		summarizeBy: none
+		sourceColumn: segment_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column sensitivity_case
+		dataType: string
+		lineageTag: b25efa1b-7636-4fec-b2a4-0d329911ad5d
+		summarizeBy: none
+		sourceColumn: sensitivity_case
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column optimal_premium_change
+		dataType: double
+		lineageTag: a7d8bf7f-4a26-4504-a66e-2aeac0b57edc
+		summarizeBy: sum
+		sourceColumn: optimal_premium_change
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column optimal_premium
+		dataType: double
+		lineageTag: 5ea45608-1533-4a33-b4ef-6f63edbb83bf
+		summarizeBy: sum
+		sourceColumn: optimal_premium
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column technical_change
+		dataType: double
+		lineageTag: 3e2a7933-5937-45b2-8057-306a1de3b23c
+		summarizeBy: sum
+		sourceColumn: technical_change
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_retention
+		dataType: double
+		lineageTag: e2fa578c-401f-4349-8e28-cb95c1e56e83
+		summarizeBy: sum
+		sourceColumn: expected_retention
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column retained_exposure
+		dataType: double
+		lineageTag: cbd16f36-2a28-4736-aaec-507f26de8f57
+		summarizeBy: sum
+		sourceColumn: retained_exposure
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column original_exposure
+		dataType: double
+		lineageTag: 3078cb98-cdcc-4adc-9438-7f671a34eb88
+		summarizeBy: sum
+		sourceColumn: original_exposure
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_frequency
+		dataType: double
+		lineageTag: 6b9caec2-8436-4fe6-b4e8-454a7aef3c1a
+		summarizeBy: sum
+		sourceColumn: expected_frequency
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_severity
+		dataType: double
+		lineageTag: 2eeaaebf-8e78-4baa-837a-94a767f77235
+		summarizeBy: sum
+		sourceColumn: expected_severity
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_claims
+		dataType: double
+		lineageTag: 4f954804-bc87-494d-8460-bf956a5e00ab
+		summarizeBy: sum
+		sourceColumn: expected_claims
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_commission
+		dataType: double
+		lineageTag: 090e450e-877f-4ce9-9d59-024aa6b4740a
+		summarizeBy: sum
+		sourceColumn: expected_commission
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_admin_expense
+		dataType: double
+		lineageTag: 63709e1f-14eb-42cc-9b96-5a2d447ca623
+		summarizeBy: sum
+		sourceColumn: expected_admin_expense
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_expenses
+		dataType: double
+		lineageTag: 75e68f25-3e70-4c0e-97ba-4a5256c01e30
+		summarizeBy: sum
+		sourceColumn: expected_expenses
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expected_profit
+		dataType: double
+		lineageTag: aaac2352-7779-43d8-b31a-0eed5cf312ca
+		summarizeBy: sum
+		sourceColumn: expected_profit
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column profit_change
+		dataType: double
+		lineageTag: 1c2cd802-933f-4cac-a3ed-c617a6400781
+		summarizeBy: sum
+		sourceColumn: profit_change
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column loss_ratio
+		dataType: double
+		lineageTag: 15e29460-8221-4f37-b8d6-52ae3caf806b
+		summarizeBy: sum
+		sourceColumn: loss_ratio
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column expense_ratio
+		dataType: double
+		lineageTag: 5bd15ae5-4e22-414f-ac64-7a0026b8a068
+		summarizeBy: sum
+		sourceColumn: expense_ratio
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column combined_ratio
+		dataType: double
+		lineageTag: 972b82a1-7b35-42da-891b-db5d85d026b3
+		summarizeBy: sum
+		sourceColumn: combined_ratio
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_premium
+		dataType: double
+		lineageTag: 86b95532-9e81-4e89-b4bf-d5bae72a510c
+		summarizeBy: sum
+		sourceColumn: nochange_premium
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_claims
+		dataType: double
+		lineageTag: d7bda6ab-0d9f-4b9f-bb95-970dd4991e54
+		summarizeBy: sum
+		sourceColumn: nochange_claims
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_expenses
+		dataType: double
+		lineageTag: 46fec0a1-dbe5-4bf6-bb2a-652ae132cd11
+		summarizeBy: sum
+		sourceColumn: nochange_expenses
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_profit
+		dataType: double
+		lineageTag: 5bf80373-1f59-4480-bc6e-b2c86d874ab4
+		summarizeBy: sum
+		sourceColumn: nochange_profit
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_combined_ratio
+		dataType: double
+		lineageTag: 14ebfca5-8d65-487e-82c0-2b1ec41a4397
+		summarizeBy: sum
+		sourceColumn: nochange_combined_ratio
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_retained_exposure
+		dataType: double
+		lineageTag: 7440fbad-4132-44da-b9e3-dc7300a4c822
+		summarizeBy: sum
+		sourceColumn: nochange_retained_exposure
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column contraction_flag
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 371dd931-620b-41f0-8748-99ccd45b9cad
+		summarizeBy: none
+		sourceColumn: contraction_flag
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column selection_note
+		dataType: string
+		lineageTag: d487417e-34ed-423e-892c-f06c24098ffc
+		summarizeBy: none
+		sourceColumn: selection_note
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column binding_constraint
+		dataType: string
+		lineageTag: e2087089-c821-46c6-b656-59af8078f6a9
+		summarizeBy: none
+		sourceColumn: binding_constraint
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column credibility_level
+		dataType: string
+		lineageTag: 4136d3ef-5e17-4be2-9a15-17d5663e0bd3
+		summarizeBy: none
+		sourceColumn: credibility_level
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column decision_source
+		dataType: string
+		lineageTag: ae0dcae3-a103-48e6-9e06-b3dbf92c1086
+		summarizeBy: none
+		sourceColumn: decision_source
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column portfolio_floor_breached
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 4b08e6bb-2589-482d-964a-202fe2b4f644
+		summarizeBy: none
+		sourceColumn: portfolio_floor_breached
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column remaining_profitability_gap_pts
+		dataType: double
+		lineageTag: fa40f5c0-0d18-4fb8-a5b3-06bce4599fef
+		summarizeBy: sum
+		sourceColumn: remaining_profitability_gap_pts
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column model_version
+		dataType: string
+		lineageTag: 47713097-e32f-466c-84e4-323ca8aa762d
+		summarizeBy: none
+		sourceColumn: model_version
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column optimization_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: ddc9a0af-7ea2-4026-82eb-78118ecb840c
+		summarizeBy: none
+		sourceColumn: optimization_date
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column BOOK
+		dataType: string
+		lineageTag: 8f1a8808-527c-4fe5-929b-f6da6bbe4689
+		sourceColumn: BOOK
+
+	partition fact_optimal_scenarios = m
+		mode: import
+		source =
+				let
+				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    // BOOK (2026-11-16): the book the optimizer priced the segment in (Motor, or the other line's department)
+				    Types = {{"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"segment_id", type text}, {"sensitivity_case", type text}, {"optimal_premium_change", type number}, {"optimal_premium", type number}, {"technical_change", type number}, {"expected_retention", type number}, {"retained_exposure", type number}, {"original_exposure", type number}, {"expected_frequency", type number}, {"expected_severity", type number}, {"expected_claims", type number}, {"expected_commission", type number}, {"expected_admin_expense", type number}, {"expected_expenses", type number}, {"expected_profit", type number}, {"profit_change", type number}, {"loss_ratio", type number}, {"expense_ratio", type number}, {"combined_ratio", type number}, {"nochange_premium", type number}, {"nochange_claims", type number}, {"nochange_expenses", type number}, {"nochange_profit", type number}, {"nochange_combined_ratio", type number}, {"nochange_retained_exposure", type number}, {"contraction_flag", type logical}, {"selection_note", type text}, {"binding_constraint", type text}, {"credibility_level", type text}, {"decision_source", type text}, {"portfolio_floor_breached", type logical}, {"remaining_profitability_gap_pts", type number}, {"model_version", type text}, {"optimization_date", type date}, {"BOOK", type text}},
+				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_optimal_scenarios.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

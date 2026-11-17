@@ -1,0 +1,17 @@
+/// What-if slider: relative change in the commission rate.
+table 'WI Commission Change'
+	lineageTag: 2f5d17a7-f0a9-46fe-8d9c-7ebd33e9b305
+
+	column 'Commission change'
+		formatString: +0%;-0%;0%
+		lineageTag: ec7351ec-b07e-48ed-b16e-f218a97964be
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Commission change]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+	partition 'WI Commission Change' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( -30, 30, 1 ), "Commission change", [Value] / 100 )
+

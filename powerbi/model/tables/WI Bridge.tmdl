@@ -1,0 +1,38 @@
+/// Steps of the what-if profit bridge. First six steps match pipeline/10_underwriting_pnl.py; the last three are the claims and expense sliders.
+table 'WI Bridge'
+	lineageTag: e64841e6-e5c3-4d3f-bf26-f68e9de7de9a
+
+	column Step
+		lineageTag: 66793ecc-164a-4445-a8b6-2ebee119d9a1
+		isNameInferred
+		sourceColumn: [Step]
+		sortByColumn: 'Step Order'
+
+	column 'Step Order'
+		lineageTag: de1c4a8a-fe01-4084-9099-b41252a71fec
+		isNameInferred
+		sourceColumn: [Step Order]
+
+	column 'Step Type'
+		lineageTag: c7da534a-b3f0-4799-8ab6-8a525a45a45f
+		isNameInferred
+		sourceColumn: [Step Type]
+
+	partition 'WI Bridge' = calculated
+		mode: import
+		source =
+				DATATABLE ( "Step", STRING, "Step Order", INTEGER, "Step Type", STRING, {
+				    { "No-change profit", 1, "total" },
+				    { "Rate", 2, "step" },
+				    { "Commission on rate", 3, "step" },
+				    { "Volume (retention)", 4, "step" },
+				    { "New business", 5, "step" },
+				    { "Premium mix", 6, "step" },
+				    { "Claims risk-mix", 7, "step" },
+				    { "Expense mix", 8, "step" },
+				    { "Claims trend", 9, "step" },
+				    { "Commission change", 10, "step" },
+				    { "Admin change", 11, "step" },
+				    { "Scenario profit", 12, "total" }
+				} )
+
