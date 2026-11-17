@@ -7,20 +7,26 @@ use it, so a model is always scored on the columns it was trained on.
   Levels     every value is read as text, in fitting and in scoring alike ("1" and 1 are the same level);
              missing -> "Unknown"
   Rare       a level with fewer than RARE_THRESHOLD rows in the training data -> "Other"
-  Columns    one-hot, first level dropped; a column identical to an earlier one is dropped (factors that are
-             all "Unknown" on the same policies give identical columns and a GLM cannot separate them: its
-             coefficients run to +-1e11)
+  Columns    one-hot; the reference (no column) is the level with the most training rows, ties to the first
+             in text order (plan H4: relativities read against the commonest level, not an alphabetical
+             one; an unpenalised GLM predicts the same either way). A column identical to an earlier one is
+             dropped (factors that are all "Unknown" on the same policies give identical columns and a GLM
+             cannot separate them: its coefficients run to +-1e11)
+  Interactions  (plan H4) for a pair of factors, one column per pair of their non-reference levels (the
+             product of the two columns), kept when at least `threshold` training rows have it
   Scoring    the saved levels and columns are applied as they are: an unseen level is "Other", a missing
              training column is 0, an extra one is dropped
 
-encoder_meta = {"category_maps": {factor: {"kept": [levels], "threshold": n}}, "columns": [...]}, stored with each
-model (02_glm_refit.save_model). Models saved before this module still load: their levels are read as text too.
+encoder_meta = {"category_maps": {factor: {"kept": [levels], "threshold": n, "reference": level}},
+"interactions": [[a, b], ...], "columns": [...]}, stored with each model (02_glm_refit.save_model). Models saved
+before: their levels are read as text too, and their columns (first level dropped) are applied as saved.
 """
 from __future__ import annotations
 
 import pandas as pd
 
 RARE_THRESHOLD = 30     # method constant
+SEP = " x "             # interaction column name: "<column a> x <column b>"
 
 
 def _text(series: pd.Series) -> tuple[pd.Series, pd.Series]:
@@ -44,18 +50,46 @@ def _drop_duplicate_columns(X: pd.DataFrame) -> pd.DataFrame:
     return X[keep]
 
 
-def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHOLD) -> tuple[pd.DataFrame, dict]:
-    """Learn the levels and columns from the training rows; returns (design matrix, encoder_meta)."""
-    meta = {"category_maps": {}, "columns": []}
+def _dummies(coded: pd.DataFrame, cols: list[str], meta: dict) -> tuple[pd.DataFrame, dict]:
+    """Each factor's columns without its reference level, in `cols` order; and which columns are whose.
+    A factor without a saved reference (a model saved before) keeps all its columns here; the saved column
+    list then leaves out the level it dropped."""
+    parts, columns_of = [], {}
+    for c in cols:
+        d = pd.get_dummies(coded[c], prefix=c, prefix_sep="_", dtype=int)
+        ref = meta["category_maps"][c].get("reference")
+        d = d.drop(columns=[f"{c}_{ref}"], errors="ignore") if ref is not None else d
+        parts.append(d)
+        columns_of[c] = d.columns.tolist()
+    return pd.concat(parts, axis=1), columns_of
+
+
+def _interact(X: pd.DataFrame, pair: list[str], columns_of: dict) -> pd.DataFrame:
+    """Products of factor a's and factor b's columns (both already without their reference)."""
+    a, b = pair
+    return pd.DataFrame({f"{ca}{SEP}{cb}": X[ca] * X[cb] for ca in columns_of[a] for cb in columns_of[b]},
+                        index=X.index, dtype=int)
+
+
+def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHOLD,
+        interactions: list | None = None) -> tuple[pd.DataFrame, dict]:
+    """Learn the levels and columns from the training rows; returns (design matrix, encoder_meta).
+    interactions: pairs of factors in feature_cols (plan H4)."""
+    meta = {"category_maps": {}, "interactions": [list(p) for p in (interactions or [])], "columns": []}
     coded = {}
     for col in feature_cols:
         text, missing = _text(df[col])
         counts = text.mask(missing, "Unknown").value_counts()
         kept = counts[counts >= threshold].index.tolist()
-        meta["category_maps"][col] = {"kept": kept, "threshold": threshold}
         coded[col] = _levels(df[col], set(kept))
-    X = _drop_duplicate_columns(pd.get_dummies(pd.DataFrame(coded, index=df.index)[feature_cols],
-                                               drop_first=True, dtype=int))
+        rows = coded[col].value_counts()
+        reference = sorted(rows[rows == rows.max()].index)[0]
+        meta["category_maps"][col] = {"kept": kept, "threshold": threshold, "reference": reference}
+    X, columns_of = _dummies(pd.DataFrame(coded, index=df.index), feature_cols, meta)
+    for pair in meta["interactions"]:
+        cross = _interact(X, pair, columns_of)
+        X = pd.concat([X, cross.loc[:, cross.sum() >= threshold]], axis=1)
+    X = _drop_duplicate_columns(X)
     meta["columns"] = X.columns.tolist()
     return X, meta
 
@@ -63,6 +97,9 @@ def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHO
 def transform(df: pd.DataFrame, meta: dict) -> pd.DataFrame:
     """Apply saved levels and columns to new rows: the design matrix in the training column order."""
     cols = list(meta["category_maps"].keys())
-    coded = {c: _levels(df[c], {str(k) for k in meta["category_maps"][c]["kept"]}) for c in cols}
-    X = pd.get_dummies(pd.DataFrame(coded, index=df.index)[cols], drop_first=True, dtype=int)
+    coded = pd.DataFrame({c: _levels(df[c], {str(k) for k in meta["category_maps"][c]["kept"]}) for c in cols},
+                         index=df.index)
+    X, columns_of = _dummies(coded, cols, meta)
+    if meta.get("interactions"):
+        X = pd.concat([X] + [_interact(X, p, columns_of) for p in meta["interactions"]], axis=1)
     return X.reindex(columns=meta["columns"], fill_value=0)

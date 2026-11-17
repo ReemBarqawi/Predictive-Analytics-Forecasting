@@ -164,3 +164,22 @@ def pricing_features(vehicle: bool | None = None) -> list[str]:
         else:
             vehicle = False
     return base + (VEHICLE_RATING_FACTORS if vehicle else [])
+
+
+# Plan H4: interactions step 04 may test, as named forms of the GLM (a method list, not a company setting:
+# each is kept only when the policy-level test says it ranks better). Main effects only = no pairs.
+GLM_FORMS = {"main effects": [], "+ policy type x sum insured": [["POLICY_TYPE_DESC", "SUM_INSURED_BAND"]]}
+
+
+def pricing_interactions() -> list[list[str]]:
+    """The factor pairs step 04 chose (fact_glm_form.csv); none when it has not run or chose main effects.
+    A pair whose factors are not both rated on (e.g. a company without sum-insured bands) is left out."""
+    path = S.facts_dir / "fact_glm_form.csv"
+    if not path.exists():
+        return []
+    import pandas as pd
+    r = pd.read_csv(path)
+    chosen = r.loc[r["CHOSEN"], "FORM"]
+    pairs = GLM_FORMS.get(chosen.iloc[0], []) if len(chosen) else []
+    rated = set(pricing_features())
+    return [p for p in pairs if set(p) <= rated]

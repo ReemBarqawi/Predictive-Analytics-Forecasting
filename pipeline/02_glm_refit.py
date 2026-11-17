@@ -45,7 +45,7 @@ import statsmodels.api as sm
 # =========================================================================
 # Config — everything you might want to tweak lives here
 # =========================================================================
-from settings import S, pricing_features, is_motor  # folders + motor classes for the active data source
+from settings import S, pricing_features, pricing_interactions, is_motor  # folders + motor classes for the active data source
 import exposure
 import glm_encoder
 import training_window
@@ -56,6 +56,7 @@ OUTPUTS_DIR = S.reports_dir
 
 # Features known at quote time (no target leakage); protected ones only when config allows
 PRICING_FEATURES = pricing_features()
+PRICING_INTERACTIONS = pricing_interactions()      # plan H4: the factor pairs step 04's test kept (often none)
 
 # Rare levels (fewer than glm_encoder.RARE_THRESHOLD rows) are grouped into 'Other' by the shared encoder
 
@@ -116,7 +117,7 @@ def encode_features(df: pd.DataFrame, feature_cols: list[str],
     """Rare-group + one-hot encode the rating factors with the shared encoder (pipeline/glm_encoder.py,
     plan H10): FIT when encoder_meta is None, else TRANSFORM with the saved levels and columns."""
     if encoder_meta is None:
-        return glm_encoder.fit(df, feature_cols)
+        return glm_encoder.fit(df, feature_cols, interactions=PRICING_INTERACTIONS)   # plan H4: step 04's form
     return glm_encoder.transform(df, encoder_meta), encoder_meta
 
 
@@ -350,6 +351,7 @@ def model_metadata(bundle: dict) -> dict:
             "code_commit": commit, "data_source": S.source,
             "valuation_end": str((VALUATION_END - pd.Timedelta(1, unit="D")).date()),     # last day covered
             "training_window_years": training_window.chosen("glm"), "feature_cols": bundle["feature_cols"],
+            "interactions": bundle["encoder_meta"].get("interactions", []),
             "rare_threshold": glm_encoder.RARE_THRESHOLD, "n_columns": len(bundle["encoder_meta"]["columns"]),
             "training_rows": int(bundle.get("n_train", 0)), "family": bundle["family"],
             "packages": {"python": platform.python_version(), "pandas": pd.__version__, "numpy": np.__version__,

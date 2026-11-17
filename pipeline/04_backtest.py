@@ -47,10 +47,11 @@ warnings.filterwarnings("ignore")
 # =========================================================================
 # Config
 # =========================================================================
-from settings import S, is_motor, pricing_features  # folders + motor classes for the active data source
+from settings import S, is_motor, pricing_features, GLM_FORMS  # folders + motor classes for the active data source
 import exposure       # plan H1: car-years
 import glm_encoder    # plan H10: the one encoder, shared with steps 02 and 03
 import timesfm_model  # optional challenger: daily portfolio claims from their own history
+import challengers    # plan H4: glum and LightGBM challengers to the pricing GLM
 import training_window
 FACT_DIR = S.facts_dir
 OUTPUTS_DIR = S.reports_dir
@@ -58,6 +59,8 @@ OUTPUTS_DIR = S.reports_dir
 
 PRICING_FEATURES = pricing_features(vehicle=False)   # general factors; main() tests the vehicle factors
 VEHICLE_FEATURES = [c for c in pricing_features(vehicle=True) if c not in PRICING_FEATURES]
+INTERACTIONS: list = []                              # plan H4: main() tests the forms in settings.GLM_FORMS
+MODEL_KIND = "glm"                                   # plan H4: "glm", or a challenger in challengers.KINDS
 
 MIN_TRAIN_EXPOSURE_DAYS = 30       # skip policies with less than 30 days observed
 MIN_TRAIN_POLICIES = 500           # minimum policies to attempt a cutoff fit
@@ -187,9 +190,12 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
     for col in PRICING_FEATURES:
         freq_df[col] = freq_df[col].astype(str).replace({"nan": "Unknown"})
 
+    if MODEL_KIND != "glm":                         # plan H4: a challenger in the GLM's place
+        return _train_challenger(freq_df, train_pol, train_claims, T)
+
     # Fit frequency GLM
     try:
-        X_freq, enc_f = fit_encoder(freq_df, PRICING_FEATURES)
+        X_freq, enc_f = fit_encoder(freq_df, PRICING_FEATURES, interactions=INTERACTIONS)
         X_freq_c = sm.add_constant(X_freq, has_constant="add")
         freq_model = sm.GLM(
             freq_df["TOTAL_CLAIMS"],
@@ -216,7 +222,7 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
     for col in PRICING_FEATURES:
         sev_df[col] = sev_df[col].astype(str).replace({"nan": "Unknown"})
     try:
-        X_sev, enc_s = fit_encoder(sev_df, PRICING_FEATURES)
+        X_sev, enc_s = fit_encoder(sev_df, PRICING_FEATURES, interactions=INTERACTIONS)
         X_sev_c = sm.add_constant(X_sev, has_constant="add")
         sev_model = sm.GLM(
             sev_df["ULTIMATE_CLAIM"],
@@ -229,6 +235,38 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
     sev_model.remove_data()
 
     return freq_bundle, {"result": sev_model, "encoder_meta": enc_s}
+
+
+def _severity_frame(train_pol: pd.DataFrame, train_claims: pd.DataFrame) -> pd.DataFrame:
+    pol_slim = train_pol[["POLICY_NO", "POLICY_YEAR"] + PRICING_FEATURES]
+    sev_df = train_claims.drop(columns=[c for c in PRICING_FEATURES if c in train_claims.columns],
+                               errors="ignore").merge(pol_slim, on=["POLICY_NO", "POLICY_YEAR"], how="inner")
+    sev_df = sev_df[sev_df["ULTIMATE_CLAIM"] > 0].copy()
+    for col in PRICING_FEATURES:
+        sev_df[col] = sev_df[col].astype(str).replace({"nan": "Unknown"})
+    return sev_df
+
+
+def _train_challenger(freq_df: pd.DataFrame, train_pol: pd.DataFrame, train_claims: pd.DataFrame,
+                      T: pd.Timestamp):
+    """Plan H4: the same training rows as the GLM's, fitted by a challenger (pipeline/challengers.py)."""
+    try:
+        freq = challengers.fit_frequency(MODEL_KIND, freq_df, PRICING_FEATURES, INTERACTIONS,
+                                         freq_df["TOTAL_CLAIMS"].to_numpy(float), freq_df["CAR_YEARS_AT_T"].to_numpy())
+    except Exception as e:
+        _log(f"  cutoff {T.date()}: {MODEL_KIND} frequency fit failed ({e})")
+        return None, None
+    sev_df = _severity_frame(train_pol, train_claims)
+    if len(sev_df) < MIN_TRAIN_CLAIMS:
+        return freq, None
+    try:
+        sev = challengers.fit_severity(MODEL_KIND, sev_df, PRICING_FEATURES, INTERACTIONS,
+                                       sev_df["ULTIMATE_CLAIM"].to_numpy(float))
+    except Exception as e:
+        _log(f"  cutoff {T.date()}: {MODEL_KIND} severity fit failed ({e})")
+        return freq, None
+    _log(f"  {MODEL_KIND}: frequency {challengers.describe(freq)}, severity {challengers.describe(sev)}")
+    return freq, sev
 
 
 # =========================================================================
@@ -265,18 +303,20 @@ def predict_glm_window(
     for col in PRICING_FEATURES:
         active[col] = active[col].astype(str).replace({"nan": "Unknown"})
 
-    X_f = sm.add_constant(apply_encoder(active, freq_bundle["encoder_meta"]),
-                          has_constant="add")
-    active["predicted_count"] = freq_bundle["result"].predict(
-        X_f, offset=np.log(active["CAR_YEARS_IN_WINDOW"].values)
-    )
-
-    if sev_bundle is not None:
-        X_s = sm.add_constant(apply_encoder(active, sev_bundle["encoder_meta"]),
-                              has_constant="add")
-        active["predicted_severity"] = sev_bundle["result"].predict(X_s)
+    if "kind" in freq_bundle:                     # plan H4: a challenger
+        active["predicted_count"] = challengers.predict_count(freq_bundle, active, PRICING_FEATURES,
+                                                              active["CAR_YEARS_IN_WINDOW"].to_numpy())
+        active["predicted_severity"] = (challengers.predict_severity(sev_bundle, active, PRICING_FEATURES)
+                                        if sev_bundle is not None else 0.0)
     else:
-        active["predicted_severity"] = 0.0
+        X_f = sm.add_constant(apply_encoder(active, freq_bundle["encoder_meta"]), has_constant="add")
+        active["predicted_count"] = freq_bundle["result"].predict(
+            X_f, offset=np.log(active["CAR_YEARS_IN_WINDOW"].values))
+        if sev_bundle is not None:
+            X_s = sm.add_constant(apply_encoder(active, sev_bundle["encoder_meta"]), has_constant="add")
+            active["predicted_severity"] = sev_bundle["result"].predict(X_s)
+        else:
+            active["predicted_severity"] = 0.0
 
     active["predicted_cost"] = active["predicted_count"] * active["predicted_severity"]
     return active[[
@@ -708,6 +748,8 @@ def cutoff_errors(results: pd.DataFrame) -> np.ndarray:
 
 
 POLICY_TESTS: list[pd.DataFrame] = []          # plan H2: every candidate's cut-offs, for fact_glm_policy_test.csv
+FRAMES: dict = {}                              # (test, candidate) -> its policy-test cut-offs
+GLM_CHOSEN: list = [None]                      # the (test, candidate) whose GLM prices: the challengers' yardstick
 
 
 def policy_errors(results: pd.DataFrame, test: str, candidate: str) -> np.ndarray:
@@ -716,6 +758,7 @@ def policy_errors(results: pd.DataFrame, test: str, candidate: str) -> np.ndarra
     alone. Also logs Gini, lift and the old segment WAPE next to it."""
     t = results.attrs["policy_test"].assign(TEST=test, CANDIDATE=candidate)
     POLICY_TESTS.append(t)
+    FRAMES[(test, candidate)] = t
     wape = cutoff_errors(results).mean()
     _log(f"  {candidate}: deviance vs segment-only {t['error'].mean():.3f} (count {t['count_deviance_ratio'].mean():.3f}, "
          f"cost {t['cost_deviance_ratio'].mean():.3f}); Gini {t['gini_glm'].mean():.3f} vs {t['gini_segment'].mean():.3f}; "
@@ -742,11 +785,11 @@ def select_window(policies: pd.DataFrame, claims: pd.DataFrame, cutoffs: list[pd
 
 
 def select_factors(policies: pd.DataFrame, claims: pd.DataFrame, cutoffs: list[pd.Timestamp],
-                   window: int | None) -> None:
+                   window: int | None) -> np.ndarray | None:
     """Plan D1-D2: the GLMs with and without the vehicle rating factors, on the chosen window and the
     window test's cut-offs, scored on relativities. The vehicle factors are kept only when their
     error is lower by more than its standard error (G2 gate); fact_rating_factors.csv records it and
-    steps 02 / 03 read it through settings.pricing_features()."""
+    steps 02 / 03 read it through settings.pricing_features(). Returns the chosen set's errors (None: not tested)."""
     global PRICING_FEATURES
     general = list(PRICING_FEATURES)
     path = FACT_DIR / "fact_rating_factors.csv"
@@ -754,7 +797,7 @@ def select_factors(policies: pd.DataFrame, claims: pd.DataFrame, cutoffs: list[p
         _log("rating factors: no vehicle factors in fact_policy (no vehicle extract); general factors")
         pd.DataFrame([{"FACTOR_SET": "general", "ERROR": np.nan, "STD_ERROR": np.nan, "N_CUTOFFS": 0,
                        "CHOSEN": True}]).to_csv(path, index=False)
-        return
+        return None
     end = claims["ACC_DATE"].max()
     test = [T for T in cutoffs if T + pd.Timedelta(365, unit="D") <= end][-WINDOW_TEST_CUTOFFS:]
     errors = {}
@@ -771,6 +814,104 @@ def select_factors(policies: pd.DataFrame, claims: pd.DataFrame, cutoffs: list[p
     _log("rating factors (policy-level deviance vs segment-only): "
          + ", ".join(f"{k} {e.mean():.3f} ±{se[k]:.3f}" for k, e in errors.items()) + f" -> {chosen}")
     PRICING_FEATURES = general + (VEHICLE_FEATURES if use else [])
+    GLM_CHOSEN[0] = ("factors", chosen)
+    return errors[chosen]
+
+
+def select_form(policies: pd.DataFrame, claims: pd.DataFrame, cutoffs: list[pd.Timestamp],
+                window: int | None, main_errors: np.ndarray | None = None) -> np.ndarray:
+    """Plan H4: the GLM's form, main effects or with an interaction (settings.GLM_FORMS), on the chosen window
+    and factors and the window test's cut-offs, scored by the policy-level test (H2). An interaction is kept
+    only when its error is lower than main effects' by more than its standard error, cut-off by cut-off (the
+    rule of the factor test); a form whose factors are not all rated on is not tried. fact_glm_form.csv
+    records it; step 02 reads it through settings.pricing_interactions()."""
+    global INTERACTIONS
+    end = claims["ACC_DATE"].max()
+    test = [T for T in cutoffs if T + pd.Timedelta(365, unit="D") <= end][-WINDOW_TEST_CUTOFFS:]
+    forms = {name: pairs for name, pairs in GLM_FORMS.items() if all(set(p) <= set(PRICING_FEATURES) for p in pairs)}
+    errors = {}
+    for name, pairs in forms.items():
+        INTERACTIONS = pairs
+        if not pairs and main_errors is not None:      # the factor test just scored main effects
+            errors[name] = main_errors
+            continue
+        _log(f"GLM form test: {name}")
+        errors[name] = policy_errors(run_backtest(policies, claims, test, window, glm_only=True), "form", name)
+        gc.collect()
+    base = "main effects"
+    # a form whose fit fails or diverges on a cut-off (no score there) cannot price: it is out
+    broken = {k: int((~np.isfinite(e)).sum()) for k, e in errors.items()}
+    ok = {k: e for k, e in errors.items() if not broken[k]}
+    diff_se = {k: (e - errors[base]).std(ddof=1) / np.sqrt(len(e)) if k != base else 0.0 for k, e in ok.items()}
+    gain = {k: errors[base].mean() - e.mean() for k, e in ok.items()}
+    better = [k for k in ok if k != base and gain[k] > diff_se[k]]
+    chosen = max(better, key=lambda k: gain[k]) if better else base
+    def note(k):
+        if broken[k]:
+            return f"fit unstable: no score on {broken[k]} of {len(errors[k])} cut-offs"
+        return "chosen" if k == chosen else "not better by more than its standard error"
+    pd.DataFrame([{"FORM": k, "INTERACTIONS": "; ".join(" x ".join(p) for p in forms[k]),
+                   "ERROR": np.nanmean(e) if np.isfinite(e).any() else np.nan, "GAIN_VS_MAIN": gain.get(k, np.nan),
+                   "SE_OF_GAIN": diff_se.get(k, np.nan), "N_CUTOFFS": len(e), "CHOSEN": k == chosen, "NOTE": note(k)}
+                  for k, e in errors.items()]).to_csv(FACT_DIR / "fact_glm_form.csv", index=False)
+    _log("GLM form (policy-level deviance vs segment-only): "
+         + ", ".join(f"{k} {note(k)}" if broken[k] else f"{k} {errors[k].mean():.4f} (gain {gain[k]:+.4f} ±{diff_se[k]:.4f})"
+                     for k in errors) + f" -> {chosen}")
+    INTERACTIONS = forms[chosen]
+    if chosen != base or main_errors is None:
+        GLM_CHOSEN[0] = ("form", chosen)
+    return errors[chosen]
+
+
+def best_strength(t: pd.DataFrame) -> tuple[float, np.ndarray]:
+    """A model's policy-test errors at the relativity strength with the lowest mean (as step 03 would apply it)."""
+    cols = strength_columns(t.sort_values("cutoff_date"))
+    a = min(cols, key=lambda k: np.nanmean(cols[k]))
+    return a, cols[a]
+
+
+def score_challengers(policies: pd.DataFrame, claims: pd.DataFrame, cutoffs: list[pd.Timestamp],
+                      window: int | None) -> None:
+    """Plan H4: each challenger (pipeline/challengers.py) on the chosen window, factors and form, on the
+    same cut-offs as the GLM, scored by the policy-level test. Like for like: each model at its own best
+    relativity strength (the GLM prices at its chosen one). A challenger "beats the GLM" when its error is
+    lower by more than the standard error of the difference, cut-off by cut-off. Reported only
+    (fact_glm_challengers.csv): the pricing model stays the GLM."""
+    global MODEL_KIND
+    end = claims["ACC_DATE"].max()
+    test = [T for T in cutoffs if T + pd.Timedelta(365, unit="D") <= end][-WINDOW_TEST_CUTOFFS:]
+    glm_t = FRAMES[GLM_CHOSEN[0]]
+    glm_a, glm_errors = best_strength(glm_t)
+    rows = [{"MODEL": "glm (chosen)", "STRENGTH": glm_a, "ERROR": glm_errors.mean(), "ERROR_AT_1": glm_t["error"].mean(),
+             "GINI": glm_t["gini_glm"].mean(), "GAIN_VS_GLM": 0.0, "SE_OF_GAIN": 0.0,
+             "N_CUTOFFS": len(glm_errors), "VERDICT": "pricing model"}]
+    for kind in challengers.KINDS:
+        MODEL_KIND = kind
+        _log(f"challenger test: {kind}")
+        try:
+            policy_errors(run_backtest(policies, claims, test, window, glm_only=True), "challenger", kind)
+            t = FRAMES[("challenger", kind)]
+            a, e = best_strength(t)
+        except Exception as ex:                       # a challenger never stops the pricing run
+            _log(f"  {kind}: failed ({ex})")
+            rows.append({"MODEL": kind, "VERDICT": f"failed: {ex}", "N_CUTOFFS": 0})
+            continue
+        finally:
+            MODEL_KIND = "glm"
+            gc.collect()
+        both = (glm_t[["cutoff_date"]].assign(G=glm_errors).merge(
+            t.sort_values("cutoff_date")[["cutoff_date"]].assign(C=e), on="cutoff_date"))
+        d = (both["G"] - both["C"]).to_numpy()
+        n = len(d)
+        se = d.std(ddof=1) / np.sqrt(n) if n > 1 else np.nan
+        verdict = ("failed on a cut-off" if not np.isfinite(d).all() else "beats the GLM" if d.mean() > se
+                   else "worse than the GLM" if d.mean() < -se else "no better than the GLM")
+        rows.append({"MODEL": kind, "STRENGTH": a, "ERROR": e.mean(), "ERROR_AT_1": t["error"].mean(),
+                     "GINI": t["gini_glm"].mean(), "GAIN_VS_GLM": d.mean(), "SE_OF_GAIN": se, "N_CUTOFFS": n,
+                     "VERDICT": verdict})
+        _log(f"  {kind}: {e.mean():.4f} at strength {a:.1f} vs GLM {glm_errors.mean():.4f} at {glm_a:.1f} "
+             f"(gain {d.mean():+.4f} ±{se:.4f}, better on {int((d > 0).sum())} of {n} cut-offs) -> {verdict}")
+    pd.DataFrame(rows).to_csv(FACT_DIR / "fact_glm_challengers.csv", index=False)
 
 
 def main():
@@ -788,7 +929,9 @@ def main():
     _log(f"Scheduled {len(cutoffs)} cutoffs: {cutoffs[0].date()} → {cutoffs[-1].date()}")
 
     window = select_window(policies, claims, cutoffs)
-    select_factors(policies, claims, cutoffs, window)
+    main_errors = select_factors(policies, claims, cutoffs, window)
+    select_form(policies, claims, cutoffs, window, main_errors)
+    score_challengers(policies, claims, cutoffs, window)
     results = run_backtest(policies, claims, cutoffs, window)
 
     # Plan H2: does the chosen GLM share each segment's claims out better than car-years alone?

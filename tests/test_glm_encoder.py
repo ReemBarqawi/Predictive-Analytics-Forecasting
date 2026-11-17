@@ -56,6 +56,43 @@ class Encoder(unittest.TestCase):
         self.assertEqual(X.shape[1], 1)
         self.assertFalse(np.isnan(X.to_numpy()).any())
 
+    def test_reference_is_the_commonest_level(self):
+        """Plan H4: no column for the level with the most rows (B here), not the alphabetical first (A)."""
+        df = pd.DataFrame({"ZONE": ["A"] * 40 + ["B"] * 90 + ["C"] * 50})
+        X, meta = E.fit(df, ["ZONE"])
+        self.assertEqual(meta["category_maps"]["ZONE"]["reference"], "B")
+        self.assertEqual(list(X.columns), ["ZONE_A", "ZONE_C"])
+
+    def test_interaction_fit_and_score_agree_and_rare_pairs_go(self):
+        rng = np.random.default_rng(1)
+        df = pd.DataFrame({"T": rng.choice(["tp", "comp"], 600), "B": rng.choice(["low", "mid", "high"], 600)})
+        df.loc[:9, ["T", "B"]] = ["x", "low"]           # level x: 10 rows -> Other; Other x anything is rare
+        X, meta = E.fit(df, ["T", "B"], interactions=[["T", "B"]])
+        pd.testing.assert_frame_equal(X, E.transform(df, meta))
+        crosses = [c for c in X.columns if E.SEP in c]
+        self.assertTrue(crosses)
+        self.assertTrue((X[crosses].sum() >= E.RARE_THRESHOLD).all())
+        self.assertFalse(any("Other" in c for c in crosses))
+
+    def test_reference_does_not_change_predictions(self):
+        """An unpenalised GLM predicts the same whichever level is the reference."""
+        import statsmodels.api as sm
+        rng = np.random.default_rng(2)
+        df = pd.DataFrame({"Z": rng.choice(["a", "b", "c"], 2000, p=[0.1, 0.6, 0.3]),
+                           "T": rng.choice(["tp", "comp"], 2000)})
+        y = rng.poisson(np.where(df["Z"] == "a", 0.3, 0.1) * np.where(df["T"] == "tp", 1.5, 1.0))
+        X, meta = E.fit(df, ["Z", "T"])
+        old = pd.get_dummies(df[["Z", "T"]], drop_first=True, dtype=int)          # the former coding
+        p_new = sm.GLM(y, sm.add_constant(X), family=sm.families.Poisson()).fit().predict(sm.add_constant(X))
+        p_old = sm.GLM(y, sm.add_constant(old), family=sm.families.Poisson()).fit().predict(sm.add_constant(old))
+        np.testing.assert_allclose(p_new, p_old, rtol=1e-8)
+
+    def test_meta_saved_before_h4_scores_as_saved(self):
+        """No reference or interactions in an older meta: its own columns (first level dropped) are used."""
+        meta = {"category_maps": {"Z": {"kept": ["a", "b"], "threshold": 30}}, "columns": ["Z_b"]}
+        X = E.transform(pd.DataFrame({"Z": ["a", "b", None]}), meta)
+        self.assertEqual(X["Z_b"].tolist(), [0, 1, 0])
+
     def test_missing_training_column_is_zero(self):
         X, meta = E.fit(frame(), ["ZONE", "BAND"])
         scored = E.transform(pd.DataFrame({"ZONE": ["A"], "BAND": ["low"]}), meta)

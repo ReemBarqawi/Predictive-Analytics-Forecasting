@@ -28,6 +28,7 @@ already runs unless it cannot stand even for a demo; nothing was changed in the 
 | A6 | Admin 10%, risk margin 5%, target margin 5%, every line | No per-line rates given |
 | A7 | Gender and nationality **off** | The safe side until the manager and regulation say otherwise |
 | A8 | One price per segment | H5 needs H4 and the manager first |
+| A9 | The **GLM** shares each segment's claims between its policies; LightGBM stays a reported challenger | Its gain is small and it has no relativity table to show or file |
 | B1 | **Written year** (2024 = 358.9M); the report keeps its "Needs finance manager approval" flag | Every page adds up on it; the flag stays because finance must still approve |
 | B2 | Bornhuetter-Ferguson as built | Best tested option; the 2023 break is the actuary's call |
 | B3 | Claims **gross** of recoveries; nothing relies on close status | The data has no reliable recoveries split or close dates |
@@ -57,6 +58,7 @@ already runs unless it cannot stand even for a demo; nothing was changed in the 
 | A6 | **Expense loadings** (TASK_PLAN Task 1) | Admin 10% of premium, risk margin 5%, target margin 5%; the same for every line | Each point of expense is about a point on every combined ratio | Confirm, or give the rates per line |
 | A7 | **Gender and nationality** (TASK_PLAN 7) | Not used (`use_gender` / `use_nationality` = false) | None today | Allowed or not, per factor (regulation, fairness) |
 | A8 | **A price inside each segment** (H5) | One price change per zone × class × policy type | — | Later: only if the GLM proves it ranks risk better (H2, H4) |
+| A9 | **GLM or gradient boosting inside each segment** (H4) | The GLM (relativities at strength 0.6) shares each segment's expected claims between its policies; segment levels come from experience either way | LightGBM fits each policy's claims better on all 6 test periods (deviance 0.9950 vs 0.9964 against car-years alone; a small gain), ranks about the same (Gini 0.161 vs 0.160). Segment prices would not change | Keep the GLM (a relativity table per factor, easy to explain and file); or LightGBM (a little more accurate, explained by charts not a table); or both, LightGBM as a check |
 
 ## B. The figures every page shows
 
