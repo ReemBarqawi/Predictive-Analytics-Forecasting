@@ -20,6 +20,7 @@ table 'WI Bridge'
 
 	column Mode
 		isHidden
+		lineageTag: d10b0a46-81db-48a2-8866-462de7bdb309
 		isNameInferred
 		sourceColumn: [Mode]
 
@@ -27,18 +28,18 @@ table 'WI Bridge'
 		mode: import
 		source =
 				DATATABLE ( "Step", STRING, "Step Order", INTEGER, "Step Type", STRING, "Mode", STRING, {
-				    { "No-change profit", 1, "total", "plan" },
-				    { "Rate", 2, "step", "plan" },
-				    { "Commission on rate", 3, "step", "plan" },
-				    { "Volume (retention)", 4, "step", "plan" },
-				    { "New business", 5, "step", "plan" },
-				    { "Premium mix", 6, "step", "plan" },
-				    { "Claims risk-mix", 7, "step", "plan" },
-				    { "Expense mix", 8, "step", "plan" },
-				    { "Claims trend", 9, "step", "plan" },
-				    { "Commission change", 10, "step", "plan" },
-				    { "Admin change", 11, "step", "plan" },
-				    { "Scenario profit", 12, "total", "plan" },
+				    { "Today's profit", 1, "total", "plan" },
+				    { "Price change on renewals", 2, "step", "plan" },
+				    { "Commission on price change", 3, "step", "plan" },
+				    { "Renewals lost or gained", 4, "step", "plan" },
+				    { "New customers", 5, "step", "plan" },
+				    { "Who renews: premium", 6, "step", "plan" },
+				    { "Who renews: claims", 7, "step", "plan" },
+				    { "Who renews: expenses", 8, "step", "plan" },
+				    { "Claims cost trend", 9, "step", "plan" },
+				    { "Commission rate change", 10, "step", "plan" },
+				    { "Admin cost change", 11, "step", "plan" },
+				    { "Next year's profit", 12, "total", "plan" },
 				    { "Actual result", 21, "total", "replay" },
 				    { "Price and customers", 22, "step", "replay" },
 				    { "Claim frequency", 23, "step", "replay" },

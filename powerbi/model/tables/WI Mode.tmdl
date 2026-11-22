@@ -3,12 +3,14 @@ table 'WI Mode'
 	lineageTag: c28f81ef-7a81-4853-81bd-9bc38fec5e65
 
 	column Mode
+		lineageTag: 7a5fb8fc-c18d-4950-b2d2-b916ca58f540
 		isNameInferred
 		sourceColumn: [Mode]
 		sortByColumn: 'Mode Order'
 
 	column 'Mode Order'
 		isHidden
+		lineageTag: d39555f7-fc47-4975-af7b-7ba7698f4b77
 		isNameInferred
 		sourceColumn: [Mode Order]
 

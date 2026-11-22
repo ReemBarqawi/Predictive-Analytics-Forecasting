@@ -150,35 +150,37 @@ table 'measures table'
 		lineageTag: cf422ff6-2a3d-48cb-b54c-ac8ff04a8b4a
 
 	measure 'PTP Total Recovered SAR' =
-			[PTP Repricing SAR] + [PTP BonusMalus SAR] + [PTP UW Controls SAR]
-			+ [PTP Claims Mgmt SAR] + [PTP Distribution SAR]
+			
+			( [PTP Repricing Active] + [PTP BonusMalus Active] + [PTP UW Controls Active]
+			  + [PTP Claims Mgmt Active] + [PTP Distribution Active] )
+			* [Today Premium]
 		formatString: "⃁"\ #,0.00;#,0.00\ -"⃁";"⃁"\ #,0.00
 		displayFolder: 10 Path to Profitability
 		lineageTag: e06e6179-da92-446a-be40-505737ec87cf
 
 		annotation PBI_FormatHint = {"currencyCulture":"ar-SA"}
 
-	measure 'PTP Repricing Active' = [PTP Repricing Active Raw] * [PTP Scale Factor]
+	measure 'PTP Repricing Active' = [PTP Repricing Net] * [PTP Scale Factor]
 		formatString: 0.0%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000003-0001-0001-0001-000000000001
 
-	measure 'PTP BonusMalus Active' = [PTP BonusMalus Active Raw] * [PTP Scale Factor]
+	measure 'PTP BonusMalus Active' = [PTP BonusMalus Net] * [PTP Scale Factor]
 		formatString: 0.0%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000003-0001-0001-0001-000000000002
 
-	measure 'PTP UW Controls Active' = [PTP UW Controls Active Raw] * [PTP Scale Factor]
+	measure 'PTP UW Controls Active' = [PTP UW Controls Net] * [PTP Scale Factor]
 		formatString: 0.0%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000003-0001-0001-0001-000000000003
 
-	measure 'PTP Claims Mgmt Active' = [PTP Claims Mgmt Active Raw] * [PTP Scale Factor]
+	measure 'PTP Claims Mgmt Active' = [PTP Claims Mgmt Net] * [PTP Scale Factor]
 		formatString: 0.0%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000003-0001-0001-0001-000000000004
 
-	measure 'PTP Distribution Active' = [PTP Distribution Active Raw] * [PTP Scale Factor]
+	measure 'PTP Distribution Active' = [PTP Distribution Net] * [PTP Scale Factor]
 		formatString: 0.0%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000003-0001-0001-0001-000000000005
@@ -246,7 +248,11 @@ table 'measures table'
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000008-0001-0001-0001-000000000005
 
-	measure 'PTP Scale Factor' = VAR _gap = MAX([Today Combined Ratio] - [Target Combined Ratio Value], 0) VAR _totalActive = [PTP Repricing Active Raw] + [PTP BonusMalus Active Raw] + [PTP UW Controls Active Raw] + [PTP Claims Mgmt Active Raw] + [PTP Distribution Active Raw] RETURN IF(_totalActive <= 0, 0, MIN(_gap / _totalActive, 1))
+	/// One cap for every Path card: the stacked lever points (Net measures, overlap allowed for) are scaled down so the plan stops at the target combined ratio, never past it.
+	measure 'PTP Scale Factor' =
+			VAR _gap = MAX ( [Today Combined Ratio] - [Target Combined Ratio Value], 0 )
+			VAR _totalNet = [PTP Repricing Net] + [PTP BonusMalus Net] + [PTP UW Controls Net] + [PTP Claims Mgmt Net] + [PTP Distribution Net]
+			RETURN IF ( _totalNet <= 0, 0, MIN ( _gap / _totalNet, 1 ) )
 		formatString: 0.000
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000007-0001-0001-0001-000000000006
@@ -708,12 +714,11 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: 430ba19a-47a1-4621-a15e-b3a780aacfb4
 
+	/// Margin after claims = expected premium − expected claims for the chosen window, before expenses. Commission (from data) and admin (assumed) are on Expected profitability.
 	measure 'FC UW Profit' =
-			VAR FcPrem = [FC Total Premium]
-			VAR FcClaims = [FC Total Claims]
-			VAR ExpRatio = CALCULATE ( [Expense Ratio], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) )
-			RETURN
-				FcPrem - FcClaims - (FcPrem * ExpRatio)
+			VAR P = [FC Total Premium]
+			RETURN IF ( NOT ISBLANK ( P ), P - [FC Total Claims] )
+		formatString: #,0
 		displayFolder: 03 Forecast
 		lineageTag: a0890775-919d-4606-a40a-25de2df9962c
 
@@ -778,7 +783,7 @@ table 'measures table'
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
-	/// Forecast line: the model's forecast with the plan inputs applied (new business growth, price change). Premium = (renewals + new business x (1 + growth)) x (1 + price) x volume; claims follow the customers, not the price. At 0% / 0% it is the model's forecast. The band and the cards stay on the model.
+	/// Forecast line: the model's forecast with the plan inputs applied (new business growth, price change). Premium = (renewals + new business x (1 + growth)) x (1 + price) x volume. Claims = (renewal claims + new business claims x (1 + growth)) x volume: new business carries its own loss ratio, measured in step 07 against renewals' (plan B6); claims follow the customers, not the price. Lines without a renewal split count as new business at their own loss ratio. At 0% / 0% it is the model's forecast. The band and the cards stay on the model.
 	measure 'Chart Forecast' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
 			VAR g = [Plan New Business Growth Value]
@@ -787,10 +792,13 @@ table 'measures table'
 			VAR P = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			VAR C = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			VAR R = COALESCE ( CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) ), 0 )
+			// B6: the renewals' claims; without the split (older files) they are the renewals' premium share, as before
+			VAR CRraw = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWAL_CLAIMS] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR CR = IF ( ISBLANK ( CRraw ), C * DIVIDE ( R, P, 0 ), CRraw )
 			VAR N = P - R
 			VAR Customers = ( R + N * ( 1 + g ) ) * v
 			VAR PremPlan = Customers * ( 1 + x )
-			VAR ClaimsPlan = C * DIVIDE ( Customers, P, 1 )
+			VAR ClaimsPlan = ( CR + ( C - CR ) * ( 1 + g ) ) * v
 			RETURN IF ( ISBLANK ( P ), BLANK (), SWITCH ( View,
 			    "Claims", ClaimsPlan,
 			    "Premium", PremPlan,
@@ -900,6 +908,8 @@ table 'measures table'
 			VAR nSeg = [Rec Segments Priced]
 			VAR why = CALCULATE ( MAX ( fact_optimal_scenarios[binding_constraint] ), dim_case[sensitivity_case] = c )
 			VAR nReach = COALESCE ( CALCULATE ( COUNTROWS ( FILTER ( fact_optimal_scenarios, fact_optimal_scenarios[combined_ratio] <= [Target Combined Ratio Value] ) ), dim_case[sensitivity_case] = c ), 0 )
+			-- a small segment priced with its larger group (step 09): binding_constraint is the group's reason, not this segment's
+			VAR credLvl = IF ( nSeg = 1, CALCULATE ( MAX ( fact_optimal_scenarios[credibility_level] ), dim_case[sensitivity_case] = c ) )
 			RETURN SWITCH ( TRUE (),
 			    nSeg = 0 && NOT ISEMPTY ( fact_line_pricing ) && ISBLANK ( [Line Indicated Change] ), "Not priced: " & MAX ( fact_line_pricing[STATUS] ),
 			    nSeg = 0 && NOT ISEMPTY ( fact_line_pricing ), "Credibility indication (gross of reinsurance): not an optimizer result",
@@ -907,6 +917,7 @@ table 'measures table'
 			    nSeg > 1 && nReach = nSeg, "All " & nSeg & " segments reach the target",
 			    nSeg > 1 && nReach = 0, "No segment reaches the target: all " & nSeg & " are held by the retention floors",
 			    nSeg > 1, nReach & " of " & nSeg & " segments reach the target; the rest are held by the retention floors",
+			    credLvl IN { "zone x class", "class" }, "Too few policies to price alone: uses the price of its larger group (" & IF ( credLvl = "class", "whole class", "zone and class" ) & ")",
 			    why = "under target", "Already under target: no increase needed",
 			    [Rec Combined Ratio] <= [Target Combined Ratio Value], "Reaches the target",
 			    why = "portfolio retention floor", "Held by the portfolio retention floor (" & FORMAT ( [Rec Portfolio Floor], "0%" ) & ")",
@@ -995,7 +1006,12 @@ table 'measures table'
 		displayFolder: 11 Price Recommendation\Curve
 		lineageTag: d334a2f9-d3d2-4e44-b9ac-5272ad136558
 
-	measure 'Curve Profit Delta' = [Curve Profit] - [Today Result]
+	/// Profit at each price on the curve minus profit at no price change (next year's book, same basis as the Optimal Price card's "Change vs doing nothing" column).
+	measure 'Curve Profit Delta' =
+			VAR c = [Rec Case]
+			VAR noChange = CALCULATE ( SUM ( fact_scenario_results[underwriting_profit] ), dim_case[sensitivity_case] = c,
+			    FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] ) < 0.00001 ) )
+			RETURN [Curve Profit] - noChange
 		formatString: +#,0;-#,0;0
 		displayFolder: 11 Price Recommendation\Curve
 		lineageTag: 1e776c8a-74fd-4e78-ae3b-3e52a800075a
@@ -1037,6 +1053,10 @@ table 'measures table'
 			VAR isRec = samePrice && ABS ( x - hi ) < 0.0001
 			VAR nWhy = CALCULATE ( DISTINCTCOUNT ( fact_optimal_scenarios[binding_constraint] ), dim_case[sensitivity_case] = c )
 			VAR why = IF ( nWhy = 1, CALCULATE ( MAX ( fact_optimal_scenarios[binding_constraint] ), dim_case[sensitivity_case] = c ), "mixed" )
+			-- a small segment priced with its larger group (step 09): the reason belongs to the group, so describe this segment's own result
+			VAR credLvl = IF ( nTotal = 1, CALCULATE ( MAX ( fact_optimal_scenarios[credibility_level] ), dim_case[sensitivity_case] = c ) )
+			VAR borrowed = credLvl IN { "zone x class", "class" }
+			VAR ownCR = [Curve Combined Ratio]
 			VAR Pct = "+0%;-0%;0%"
 			VAR recTxt = IF ( samePrice, FORMAT ( hi, Pct ), FORMAT ( lo, Pct ) & " to " & FORMAT ( hi, Pct ) )
 			VAR gap = [Rec Profit] - [Curve Profit]
@@ -1062,8 +1082,12 @@ table 'measures table'
 			    "under target", "No price rise needed",
 			    "reaches target", "Stops once the target is met",
 			    "" )
+			VAR borrowLine1 = "Price set for its larger group (" & IF ( credLvl = "class", "whole class", "zone and class" ) & ")"
+			VAR borrowLine2 = IF ( ownCR <= target, "Reaches the " & FORMAT ( target, "0%" ) & " target here too",
+			    "This segment stays " & FORMAT ( ( ownCR - target ) * 100, "0.0" ) & " pts above the " & FORMAT ( target, "0%" ) & " target" )
 			VAR line1 = SWITCH ( TRUE (),
 			    ISBLANK ( x ), "",
+			    isRec && borrowed, borrowLine1,
 			    isRec, recLine1,
 			    blocked > 0, fail1,
 			    NOT samePrice, IF ( gap > 0, "SAR " & FORMAT ( gap, "#,0" ) & " less than recommended", "Allowed at one price for all" ),
@@ -1071,6 +1095,7 @@ table 'measures table'
 			    "SAR " & FORMAT ( gap, "#,0" ) & " less profit than " & recTxt )
 			VAR line2 = SWITCH ( TRUE (),
 			    ISBLANK ( x ), "",
+			    isRec && borrowed, borrowLine2,
 			    isRec, recLine2,
 			    blocked > 0, IF ( NOT ISBLANK ( fail2 ), fail2, IF ( gap < 0, "More profit, but breaks the rule", "" ) ),
 			    NOT samePrice, "Recommended: " & recTxt & " by segment",
@@ -1310,10 +1335,10 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 3cd0024b-0c43-4629-b96d-aef40a0b048a
 
-	/// Premium − claims − expenses, same months last year. Uses the same expense ratio as FC UW Profit so the two are comparable.
+	/// Technical result of the same months last year: premium − claims, no expenses (same basis as FC UW Profit).
 	measure 'Underwriting Result Last Year' =
 			VAR Prem = [Premium Last Year]
-			RETURN IF ( NOT ISBLANK ( Prem ), Prem - [Claims Cost Last Year] - Prem * CALCULATE ( [Expense Ratio], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) ) )
+			RETURN IF ( NOT ISBLANK ( Prem ), Prem - [Claims Cost Last Year] )
 		formatString: #,0
 		displayFolder: 03 Forecast\Cards
 		lineageTag: e16cbcc3-d24d-4556-b825-6d0df696e82a
@@ -1527,7 +1552,8 @@ table 'measures table'
 
 	/// What-if profit bridge from today's whole book to the scenario (renewals + next year's new business). The renewal steps start from today's book (each segment's 0% renewal row divided by its measured renewal rate) and end at the renewals' profit at the price; 'New business' adds the new business's profit at that price; the slider steps apply to the whole scenario. The start is motor's actual result today ([Today Result]) and, for the other lines, the optimizer's no-change book (the pricing book's expected claims), so the steps add up to [WI Scn Profit] for every line.
 	measure 'WI Plan Bridge Value' =
-			VAR step = SELECTEDVALUE ( 'WI Bridge'[Step] )
+			-- by Step Order, so the labels in WI Bridge can be reworded without touching this measure
+			VAR step = SELECTEDVALUE ( 'WI Bridge'[Step Order] )
 			VAR c = [Rec Case]
 			VAR p = [WI Price Change Value]
 			VAR cf = [WI Claims Factor]
@@ -1569,18 +1595,18 @@ table 'measures table'
 			RETURN
 			SWITCH (
 			    step,
-			    "No-change profit", IF ( ISBLANK ( motorToday ) && ISBLANK ( linesStart ), BLANK (), motorToday + linesStart ),
-			    "Rate", SUMX ( segs, [@P0] * p ),
-			    "Commission on rate", SUMX ( segs, -[@K0] * p ),
-			    "Volume (retention)", SUMX ( segs, ( DIVIDE ( [@E1], [@E0] ) - 1 ) * ( [@P0] * ( 1 + p ) - [@C0] - [@K0] * ( 1 + p ) - [@A0] ) ),
-			    "New business", SUMX ( segs, [@NB1] ),
-			    "Premium mix", SUMX ( segs, [@P1] - DIVIDE ( [@E1], [@E0] ) * [@P0] * ( 1 + p ) ),
-			    "Claims risk-mix", SUMX ( segs, - ( [@C1] - DIVIDE ( [@E1], [@E0] ) * [@C0] * [@F] ) ),
-			    "Expense mix", SUMX ( segs, - ( [@X1] - DIVIDE ( [@E1], [@E0] ) * ( [@K0] * ( 1 + p ) + [@A0] ) ) ),
-			    "Claims trend", SUMX ( segs, - DIVIDE ( [@E1], [@E0] ) * [@C0] * ( [@F] - 1 ) ) - SUMX ( segs, [@CT1] ) * ( cf - 1 ),
-			    "Commission change", -SUMX ( segs, [@KT1] ) * kc,
-			    "Admin change", -SUMX ( segs, [@AT1] ) * ac,
-			    "Scenario profit", [WI Scn Profit]
+			    1, IF ( ISBLANK ( motorToday ) && ISBLANK ( linesStart ), BLANK (), motorToday + linesStart ),   -- Today's profit
+			    2, SUMX ( segs, [@P0] * p ),                                                                      -- Price change on renewals
+			    3, SUMX ( segs, -[@K0] * p ),                                                                     -- Commission on price change
+			    4, SUMX ( segs, ( DIVIDE ( [@E1], [@E0] ) - 1 ) * ( [@P0] * ( 1 + p ) - [@C0] - [@K0] * ( 1 + p ) - [@A0] ) ),   -- Renewals lost or gained
+			    5, SUMX ( segs, [@NB1] ),                                                                         -- New customers
+			    6, SUMX ( segs, [@P1] - DIVIDE ( [@E1], [@E0] ) * [@P0] * ( 1 + p ) ),                            -- Who renews: premium
+			    7, SUMX ( segs, - ( [@C1] - DIVIDE ( [@E1], [@E0] ) * [@C0] * [@F] ) ),                           -- Who renews: claims
+			    8, SUMX ( segs, - ( [@X1] - DIVIDE ( [@E1], [@E0] ) * ( [@K0] * ( 1 + p ) + [@A0] ) ) ),          -- Who renews: expenses
+			    9, SUMX ( segs, - DIVIDE ( [@E1], [@E0] ) * [@C0] * ( [@F] - 1 ) ) - SUMX ( segs, [@CT1] ) * ( cf - 1 ),   -- Claims cost trend
+			    10, -SUMX ( segs, [@KT1] ) * kc,                                                                  -- Commission rate change
+			    11, -SUMX ( segs, [@AT1] ) * ac,                                                                  -- Admin cost change
+			    12, [WI Scn Profit]                                                                               -- Next year's profit
 			)
 		formatString: #,##0
 		displayFolder: 04 What-If\Bridge
@@ -1681,7 +1707,7 @@ table 'measures table'
 			VAR T0 = [Cur Retention]
 			VAR T1 = [WI Scn Retention]
 			VAR N0 = [WI Cur Retained Policies]
-			VAR N1 = [WI Scn Retained Policies]
+			VAR N1 = [WI Scn Book Policies]
 			
 			VAR nSeg   = [WI Segments Checked]
 			VAR allSeg = IF ( nSeg = 1, "the 1 segment", "all " & nSeg & " segments" )
@@ -1704,19 +1730,30 @@ table 'measures table'
 			    "mostly " & MAXX ( whyTop, fact_optimal_scenarios[binding_constraint] ) & " (" & MAXX ( whyTop, [@n] ) & " of " & SUMX ( whyTbl, [@n] ) & " segments)" )
 			VAR slidersMoved = cf <> 1 || kc <> 0 || ac <> 0
 			
-			VAR RowTpl = "<tr><td class='metric'>{L}</td><td>{A}</td><td class='sv'>{B}</td><td class='chg {K}'>{D}</td></tr>"
+			-- Plan, no change: next year's book with every slider at 0% (no price change; the engine's own claims trend,
+			-- expenses and new business). Clearing the slider tables makes each input fall back to its 0 default.
+			-- The change column compares Scenario with Plan, no change, so it shows only what the sliders do.
+			VAR P2 = CALCULATE ( [WI Scn Premium], REMOVEFILTERS ( 'WI Price Change' ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ), REMOVEFILTERS ( 'WI Claims Inflation' ), REMOVEFILTERS ( 'WI Commission Change' ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			VAR C2 = CALCULATE ( [WI Scn Claims], REMOVEFILTERS ( 'WI Price Change' ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ), REMOVEFILTERS ( 'WI Claims Inflation' ), REMOVEFILTERS ( 'WI Commission Change' ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			VAR E2 = CALCULATE ( [WI Scn Expenses], REMOVEFILTERS ( 'WI Price Change' ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ), REMOVEFILTERS ( 'WI Claims Inflation' ), REMOVEFILTERS ( 'WI Commission Change' ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			VAR T2 = CALCULATE ( [WI Scn Retention], REMOVEFILTERS ( 'WI Price Change' ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ), REMOVEFILTERS ( 'WI Claims Inflation' ), REMOVEFILTERS ( 'WI Commission Change' ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			VAR N2 = CALCULATE ( [WI Scn Book Policies], REMOVEFILTERS ( 'WI Price Change' ), REMOVEFILTERS ( 'WI Claims Frequency Trend' ), REMOVEFILTERS ( 'WI Claims Inflation' ), REMOVEFILTERS ( 'WI Commission Change' ), REMOVEFILTERS ( 'WI Admin Change' ) )
+			VAR U2 = P2 - C2 - E2
+			VAR L2 = DIVIDE ( C2, P2 )
+			VAR R2 = DIVIDE ( C2 + E2, P2 )
+			
 			VAR Money = "#,##0;-#,##0;0"
 			VAR Delta = "+#,##0;-#,##0;0"
 			VAR Pct   = "+0.0%;-0.0%;0.0%"
-			
-			VAR rPrem = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Premium" ), "{A}", FORMAT ( P0, Money ) ), "{B}", FORMAT ( P1, Money ) ), "{D}", FORMAT ( DIVIDE ( P1 - P0, P0 ), Pct ) ), "{K}", IF ( P1 > P0, "good", IF ( P1 < P0, "bad", "neutral" ) ) )
-			VAR rClm  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Expected claims" ), "{A}", FORMAT ( C0, Money ) ), "{B}", FORMAT ( C1, Money ) ), "{D}", FORMAT ( DIVIDE ( C1 - C0, C0 ), Pct ) ), "{K}", IF ( C1 > C0, "bad", IF ( C1 < C0, "good", "neutral" ) ) )
-			VAR rExp  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Expenses" ), "{A}", FORMAT ( E0, Money ) ), "{B}", FORMAT ( E1, Money ) ), "{D}", FORMAT ( DIVIDE ( E1 - E0, E0 ), Pct ) ), "{K}", IF ( E1 > E0, "bad", IF ( E1 < E0, "good", "neutral" ) ) )
-			VAR rLR   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Loss ratio" ), "{A}", FORMAT ( L0, "0.0%" ) ), "{B}", FORMAT ( L1, "0.0%" ) ), "{D}", FORMAT ( ( L1 - L0 ) * 100, "+0.0;-0.0;0.0" ) & " pts" ), "{K}", IF ( L1 > L0, "bad", IF ( L1 < L0, "good", "neutral" ) ) )
-			VAR rCR   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Combined ratio" ), "{A}", FORMAT ( R0, "0.0%" ) ), "{B}", FORMAT ( R1, "0.0%" ) ), "{D}", FORMAT ( ( R1 - R0 ) * 100, "+0.0;-0.0;0.0" ) & " pts" ), "{K}", IF ( R1 > R0, "bad", IF ( R1 < R0, "good", "neutral" ) ) )
-			VAR rRet  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Customers kept (exposure)" ), "{A}", FORMAT ( T0, "0.0%" ) ), "{B}", FORMAT ( T1, "0.0%" ) ), "{D}", FORMAT ( ( T1 - T0 ) * 100, "+0.0;-0.0;0.0" ) & " pts" ), "{K}", IF ( T1 < T0, "bad", IF ( T1 > T0, "good", "neutral" ) ) )
-			VAR rPol  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Policies kept" ), "{A}", FORMAT ( N0, "#,##0" ) ), "{B}", FORMAT ( N1, "#,##0" ) ), "{D}", FORMAT ( N1 - N0, Delta ) ), "{K}", IF ( N1 < N0, "bad", IF ( N1 > N0, "good", "neutral" ) ) )
-			VAR rUW   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "<tr>", "<tr class='hl'>" ), "{L}", "Underwriting profit" ), "{A}", FORMAT ( U0, Money ) ), "{B}", FORMAT ( U1, Money ) ), "{D}", FORMAT ( U1 - U0, Delta ) ), "{K}", IF ( U1 > U0, "good", IF ( U1 < U0, "bad", "neutral" ) ) )
+			VAR Pts   = "+0.0;-0.0;0.0"
+			VAR rPrem = "<tr><td class='metric'>Premium</td><td>" & FORMAT ( P0, Money ) & "</td><td class='pv'>" & FORMAT ( P2, Money ) & "</td><td class='sv'>" & FORMAT ( P1, Money ) & "</td><td class='chg " & IF ( P1 > P2, "good", IF ( P1 < P2, "bad", "neutral" ) ) & "'>" & FORMAT ( DIVIDE ( P1 - P2, P2 ), Pct ) & "</td></tr>"
+			VAR rClm  = "<tr><td class='metric'>Expected claims</td><td>" & FORMAT ( C0, Money ) & "</td><td class='pv'>" & FORMAT ( C2, Money ) & "</td><td class='sv'>" & FORMAT ( C1, Money ) & "</td><td class='chg " & IF ( C1 > C2, "bad", IF ( C1 < C2, "good", "neutral" ) ) & "'>" & FORMAT ( DIVIDE ( C1 - C2, C2 ), Pct ) & "</td></tr>"
+			VAR rExp  = "<tr><td class='metric'>Expenses</td><td>" & FORMAT ( E0, Money ) & "</td><td class='pv'>" & FORMAT ( E2, Money ) & "</td><td class='sv'>" & FORMAT ( E1, Money ) & "</td><td class='chg " & IF ( E1 > E2, "bad", IF ( E1 < E2, "good", "neutral" ) ) & "'>" & FORMAT ( DIVIDE ( E1 - E2, E2 ), Pct ) & "</td></tr>"
+			VAR rLR   = "<tr><td class='metric'>Loss ratio</td><td>" & FORMAT ( L0, "0.0%" ) & "</td><td class='pv'>" & FORMAT ( L2, "0.0%" ) & "</td><td class='sv'>" & FORMAT ( L1, "0.0%" ) & "</td><td class='chg " & IF ( L1 > L2, "bad", IF ( L1 < L2, "good", "neutral" ) ) & "'>" & FORMAT ( ( L1 - L2 ) * 100, Pts ) & " pts" & "</td></tr>"
+			VAR rCR   = "<tr><td class='metric'>Combined ratio</td><td>" & FORMAT ( R0, "0.0%" ) & "</td><td class='pv'>" & FORMAT ( R2, "0.0%" ) & "</td><td class='sv'>" & FORMAT ( R1, "0.0%" ) & "</td><td class='chg " & IF ( R1 > R2, "bad", IF ( R1 < R2, "good", "neutral" ) ) & "'>" & FORMAT ( ( R1 - R2 ) * 100, Pts ) & " pts" & "</td></tr>"
+			VAR rRet  = "<tr><td class='metric'>Renewers kept</td><td>" & FORMAT ( T0, "0.0%" ) & "</td><td class='pv'>" & FORMAT ( T2, "0.0%" ) & "</td><td class='sv'>" & FORMAT ( T1, "0.0%" ) & "</td><td class='chg " & IF ( T1 > T2, "good", IF ( T1 < T2, "bad", "neutral" ) ) & "'>" & FORMAT ( ( T1 - T2 ) * 100, Pts ) & " pts" & "</td></tr>"
+			VAR rPol  = "<tr><td class='metric'>Policies</td><td>" & FORMAT ( N0, "#,##0" ) & "</td><td class='pv'>" & FORMAT ( N2, "#,##0" ) & "</td><td class='sv'>" & FORMAT ( N1, "#,##0" ) & "</td><td class='chg " & IF ( N1 > N2, "good", IF ( N1 < N2, "bad", "neutral" ) ) & "'>" & FORMAT ( DIVIDE ( N1 - N2, N2 ), Pct ) & "</td></tr>"
+			VAR rUW   = "<tr class='hl'><td class='metric'>Underwriting profit</td><td>" & FORMAT ( U0, Money ) & "</td><td class='pv'>" & FORMAT ( U2, Money ) & "</td><td class='sv'>" & FORMAT ( U1, Money ) & "</td><td class='chg " & IF ( U1 > U2, "good", IF ( U1 < U2, "bad", "neutral" ) ) & "'>" & FORMAT ( U1 - U2, Delta ) & "</td></tr>"
 			
 			VAR RuleTpl = "<div class='rule {K}'><span class='ic'>{I}</span><span class='rt'>{T}</span><span class='rr'>{R}</span></div>"
 			VAR ruleRet  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RuleTpl, "{K}", IF ( fRet = 0, "ok", "no" ) ), "{I}", IF ( fRet = 0, "&#10003;", "&#10007;" ) ), "{T}", "Segment retention at least " & FORMAT ( segFloor, "0%" ) ), "{R}", IF ( fRet = 0, allSeg, fRet & " of " & nSeg & " below" ) )
@@ -1734,7 +1771,7 @@ table 'measures table'
 			VAR Badge =
 			    IF ( nBroken = 0, "<span class='badge ok-b'>PASSES ALL RULES</span>",
 			        "<span class='badge no-b'>BREAKS " & nBroken & IF ( nBroken = 1, " RULE", " RULES" ) & "</span>" )
-			    & IF ( U1 > U0, "<span class='badge ok-b'>PROFIT UP</span>", IF ( U1 < U0, "<span class='badge no-b'>PROFIT DOWN</span>", "" ) )
+			    & IF ( U1 > U2 + 0.5, "<span class='badge ok-b'>PROFIT UP</span>", IF ( U1 < U2 - 0.5, "<span class='badge no-b'>PROFIT DOWN</span>", "" ) )
 			
 			VAR RecLine =
 			    IF ( ISBLANK ( recP ), "",
@@ -1761,11 +1798,12 @@ table 'measures table'
 			.tw{border:1px solid #EAECF0;border-radius:8px;overflow:hidden}
 			table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
 			th{background:#F2F4F7;height:calc(22px*var(--f));padding:0 12px;text-align:right;font-size:calc(10.5px*var(--f));font-weight:700;color:#344054;border-bottom:1px solid #D0D5DD}
-			th.metric{width:34%;text-align:left}
-			th:nth-child(3){background:#E4E7EC;color:#101828}
+			th.metric{width:24%;text-align:left}
+			th:nth-child(4){background:#E4E7EC;color:#101828}
 			td{height:calc(21px*var(--f));padding:0 12px;border-top:1px solid #F2F4F7;text-align:right;font-size:calc(12px*var(--f));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 			td.metric{text-align:left;color:#344054}
 			td.sv{font-weight:600;background:#F9FAFB}
+			td.pv{color:#475467}
 			.chg{font-weight:600}.good{color:#067647}.bad{color:#B42318}.neutral{color:#667085}
 			tr.hl td{background:#F9FAFB;border-top:1px solid #D0D5DD;font-weight:700;color:#101828}
 			tr.hl td.sv{background:#EAECF0}
@@ -1785,7 +1823,7 @@ table 'measures table'
 			  <div class='meta'><b>" & segLabel & "</b> &middot; " & Assumptions & "</div>
 			  <div class='body'>
 			    <div class='left'><div class='tw'><table>
-			      <thead><tr><th class='metric'></th><th>No change</th><th>Scenario</th><th>Change</th></tr></thead>
+			      <thead><tr><th class='metric'></th><th>No change</th><th>Plan, no change</th><th>Scenario</th><th>vs plan</th></tr></thead>
 			      <tbody>" & rPrem & rClm & rExp & rUW & rLR & rCR & rRet & rPol & "</tbody>
 			    </table></div></div>
 			    <div class='right'>
@@ -1895,7 +1933,7 @@ table 'measures table'
 			VAR L0 = [WI Cur Loss Ratio]          VAR L1 = [SZ Loss Ratio]
 			VAR R0 = [Today Combined Ratio]         VAR R1 = [SZ Combined Ratio]
 			VAR T0 = [Cur Retention]              VAR T1 = [SZ Retention]
-			VAR N0 = [WI Cur Retained Policies]   VAR N1 = [SZ Retained Policies]
+			VAR N0 = [WI Cur Retained Policies]   VAR N1 = [SZ Book Policies]
 			
 			VAR target = [Target Combined Ratio Value]
 			VAR nSeg   = [WI Segments Checked]
@@ -1925,19 +1963,24 @@ table 'measures table'
 			VAR Pct   = "+0.0%;-0.0%;0.0%"
 			VAR Pts   = "+0.0;-0.0;0.0"
 			
+			-- room to break-even (100% combined ratio), in words so the sign can't be misread:
+			-- below 100% = pts to spare, above = pts past; the table row and the break-even rule use the same text
+			VAR beR0 = IF ( ISBLANK ( R0 ), "", IF ( R0 <= 1, FORMAT ( ( 1 - R0 ) * 100, "0.0" ) & " pts to spare", FORMAT ( ( R0 - 1 ) * 100, "0.0" ) & " pts past" ) )
+			VAR beR1 = IF ( ISBLANK ( R1 ), "", IF ( R1 <= 1, FORMAT ( ( 1 - R1 ) * 100, "0.0" ) & " pts to spare", FORMAT ( ( R1 - 1 ) * 100, "0.0" ) & " pts past" ) )
+			
 			VAR rPrem = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Premium" ), "{A}", FORMAT ( P0, Money ) ), "{B}", FORMAT ( P1, Money ) ), "{D}", FORMAT ( DIVIDE ( P1 - P0, P0 ), Pct ) ), "{K}", IF ( P1 > P0, "good", IF ( P1 < P0, "bad", "neutral" ) ) )
 			VAR rClm  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Expected claims" ), "{A}", FORMAT ( C0, Money ) ), "{B}", FORMAT ( C1, Money ) ), "{D}", FORMAT ( DIVIDE ( C1 - C0, C0 ), Pct ) ), "{K}", IF ( C1 > C0, "bad", IF ( C1 < C0, "good", "neutral" ) ) )
 			VAR rExp  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Expenses" ), "{A}", FORMAT ( E0, Money ) ), "{B}", FORMAT ( E1, Money ) ), "{D}", FORMAT ( DIVIDE ( E1 - E0, E0 ), Pct ) ), "{K}", IF ( E1 > E0, "bad", IF ( E1 < E0, "good", "neutral" ) ) )
 			VAR rUW   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "<tr>", "<tr class='hl'>" ), "{L}", "Underwriting profit" ), "{A}", FORMAT ( U0, Money ) ), "{B}", FORMAT ( U1, Money ) ), "{D}", FORMAT ( U1 - U0, Delta ) ), "{K}", IF ( U1 > U0, "good", IF ( U1 < U0, "bad", "neutral" ) ) )
 			VAR rLR   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Loss ratio" ), "{A}", FORMAT ( L0, "0.0%" ) ), "{B}", FORMAT ( L1, "0.0%" ) ), "{D}", FORMAT ( ( L1 - L0 ) * 100, Pts ) & " pts" ), "{K}", IF ( L1 > L0, "bad", IF ( L1 < L0, "good", "neutral" ) ) )
 			VAR rCR   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Combined ratio" ), "{A}", FORMAT ( R0, "0.0%" ) ), "{B}", FORMAT ( R1, "0.0%" ) ), "{D}", FORMAT ( ( R1 - R0 ) * 100, Pts ) & " pts" ), "{K}", IF ( R1 > R0, "bad", IF ( R1 < R0, "good", "neutral" ) ) )
-			VAR rBuf  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Buffer to break-even" ), "{A}", FORMAT ( ( 1 - R0 ) * 100, Pts ) & " pts" ), "{B}", FORMAT ( ( 1 - R1 ) * 100, Pts ) & " pts" ), "{D}", FORMAT ( ( R0 - R1 ) * 100, Pts ) & " pts" ), "{K}", IF ( R1 > R0, "bad", IF ( R1 < R0, "good", "neutral" ) ) )
-			VAR rRet  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Customers kept (exposure)" ), "{A}", FORMAT ( T0, "0.0%" ) ), "{B}", FORMAT ( T1, "0.0%" ) ), "{D}", FORMAT ( ( T1 - T0 ) * 100, Pts ) & " pts" ), "{K}", IF ( T1 < T0, "bad", IF ( T1 > T0, "good", "neutral" ) ) )
-			VAR rPol  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Policies kept" ), "{A}", FORMAT ( N0, "#,##0" ) ), "{B}", FORMAT ( N1, "#,##0" ) ), "{D}", FORMAT ( N1 - N0, Delta ) ), "{K}", IF ( N1 < N0, "bad", IF ( N1 > N0, "good", "neutral" ) ) )
+			VAR rBuf  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Room to break-even" ), "{A}", beR0 ), "{B}", beR1 ), "{D}", FORMAT ( ( R0 - R1 ) * 100, Pts ) & " pts" ), "{K}", IF ( R1 > R0, "bad", IF ( R1 < R0, "good", "neutral" ) ) )
+			VAR rRet  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Renewers kept" ), "{A}", FORMAT ( T0, "0.0%" ) ), "{B}", FORMAT ( T1, "0.0%" ) ), "{D}", FORMAT ( ( T1 - T0 ) * 100, Pts ) & " pts" ), "{K}", IF ( T1 < T0, "bad", IF ( T1 > T0, "good", "neutral" ) ) )
+			VAR rPol  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Policies" ), "{A}", FORMAT ( N0, "#,##0" ) ), "{B}", FORMAT ( N1, "#,##0" ) ), "{D}", FORMAT ( DIVIDE ( N1 - N0, N0 ), Pct ) ), "{K}", IF ( N1 < N0, "bad", IF ( N1 > N0, "good", "neutral" ) ) )
 			
 			VAR RuleTpl = "<div class='rule {K}'><span class='ic'>{I}</span><span class='rt'>{T}</span><span class='rr'>{R}</span></div>"
 			VAR ruleTgt  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RuleTpl, "{K}", IF ( R1 <= target, "ok", "no" ) ), "{I}", IF ( R1 <= target, "&#10003;", "&#10007;" ) ), "{T}", "Combined ratio within " & FORMAT ( target, "0%" ) & " target" ), "{R}", FORMAT ( R1, "0.0%" ) )
-			VAR ruleBE   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RuleTpl, "{K}", IF ( R1 <= 1, "ok", "no" ) ), "{I}", IF ( R1 <= 1, "&#10003;", "&#10007;" ) ), "{T}", "At or below break-even (100%)" ), "{R}", FORMAT ( ( 1 - R1 ) * 100, Pts ) & " pts" )
+			VAR ruleBE   = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RuleTpl, "{K}", IF ( R1 <= 1, "ok", "no" ) ), "{I}", IF ( R1 <= 1, "&#10003;", "&#10007;" ) ), "{T}", "At or below break-even (100%)" ), "{R}", beR1 )
 			VAR ruleRet  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RuleTpl, "{K}", IF ( fRet = 0, "ok", "no" ) ), "{I}", IF ( fRet = 0, "&#10003;", "&#10007;" ) ), "{T}", "Segment retention at least " & FORMAT ( segFloor, "0%" ) ), "{R}", IF ( fRet = 0, allSeg, fRet & " of " & nSeg & " below" ) )
 			VAR rulePort = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RuleTpl, "{K}", IF ( portFail, "no", "ok" ) ), "{I}", IF ( portFail, "&#10007;", "&#10003;" ) ), "{T}", "Portfolio retention at least " & FORMAT ( portFloor, "0%" ) ), "{R}", FORMAT ( T1, "0.0%" ) )
 			
@@ -2189,7 +2232,7 @@ table 'measures table'
 		displayFolder: 11 Price Recommendation\Current
 		lineageTag: a6eb7716-62f2-4741-ae42-b124e3497667
 
-	/// What-if impact panel. WI Mode = Replay last year: WI Replay HTML. Otherwise WI Impact HTML Body with the first column titled Today and the profit rule worded as the optimizer applies it (vs no price change).
+	/// What-if impact panel. WI Mode = Replay last year: WI Replay HTML. Otherwise WI Impact HTML Body: Today, Plan no change (next year with every slider at 0%), Scenario, and the change vs the plan; first column titled Today and the profit rule worded as the optimizer applies it (vs no price change).
 	measure 'WI Impact HTML' =
 			-- Replay last year: the latest actual year with the sliders (WI Replay HTML)
 			-- Next year plan: the first column is today's book (Cur measures), the same figures as the Profitability page
@@ -2202,12 +2245,24 @@ table 'measures table'
 	measure 'Safe Zone Card HTML' =
 			-- The first column is today's book (Cur measures), the same figures as the Profitability page.
 			-- Every map cell, 0% / 0% included, is next year's renewal book (base lapse and claims trend), so the second column says so.
+			-- Wrap: every text wraps onto more lines instead of being cut with "..." (title, scope line, table, rule results);
+			-- rows grow with their text and the card scrolls only if the wrapped text no longer fits.
+			VAR wrapCss =
+			    ".t,.meta,th,td,.rt,.rr{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}"
+			    & ".top,.badges{flex-wrap:wrap}.meta{line-height:1.3}"
+			    & "th{height:auto;padding-top:calc(4px*var(--f));padding-bottom:calc(4px*var(--f));line-height:1.25}"
+			    & "td{height:auto;padding-top:calc(3px*var(--f));padding-bottom:calc(3px*var(--f));line-height:1.25}"
+			    & ".rt{min-width:0}.rr{text-align:right;max-width:45%}.wi{overflow-y:auto}"
+			RETURN
 			SUBSTITUTE (
 			    SUBSTITUTE (
-			        SUBSTITUTE ( [Safe Zone Card HTML Body], "<th>No change</th>", "<th>Today</th>" ),
-			        "<th>Scenario</th>", "<th>Next year</th>"
+			        SUBSTITUTE (
+			            SUBSTITUTE ( [Safe Zone Card HTML Body], "<th>No change</th>", "<th>Today</th>" ),
+			            "<th>Scenario</th>", "<th>Next year</th>"
+			        ),
+			        "Today &middot; click a cell in the map to test it", "No price change (next year) &middot; click a cell to test it"
 			    ),
-			    "Today &middot; click a cell in the map to test it", "No price change (next year) &middot; click a cell to test it"
+			    "</style>", wrapCss & "</style>"
 			)
 		displayFolder: 05 Safe Zone
 		lineageTag: 1af338bd-eef4-46e3-8d9a-565728011b77
@@ -2401,7 +2456,7 @@ table 'measures table'
 		displayFolder: 11 Price Recommendation\Card
 		lineageTag: f2729a1d-6254-4bb5-8621-fa0852e68ea2
 
-	/// Optimal Price card, 580 x 775: segment label, customer reaction case, and Today (this year's book) / If we do nothing / Recommended (next year's book: renewals + new business) / Change vs doing nothing. Customers kept and policies kept count the renewing customers. Change compares Recommended with doing nothing: % for amounts and counts (underwriting profit divided by the size of the no-change result), pts for ratios, and customers kept as the share of no-change renewers kept.
+	/// Optimal Price card, 580 x 775: segment label, customer reaction case, and Today (this year's book) / If we do nothing / Recommended (next year's book: renewals + new business) / Change vs doing nothing. Policies count the whole book on the same basis as premium: renewing policies plus new-business policies (new-business premium at today's price divided by the segment's average no-change renewer premium, as WI Scn Book Policies). Renewal rate is the measured share of expiring cars that renew (exposure); Today and If we do nothing show the measured rate, Recommended the rate after the price reaction. Change compares Recommended with doing nothing: % for amounts and counts, SAR for underwriting profit (a % of a result near or below zero misleads; matches the curve tooltip's Curve Profit Delta), pts for ratios and the renewal rate.
 	measure 'Rec KPI Card HTML' =
 			VAR lineCard = IF ( [Rec Segments Priced] = 0, [Line Indication Card HTML] )
 			VAR textScale = "1.2"
@@ -2431,11 +2486,17 @@ table 'measures table'
 			VAR kept2 = CALCULATE ( DIVIDE ( SUM ( fact_optimal_scenarios[retained_exposure] ), SUM ( fact_optimal_scenarios[original_exposure] ) ), dim_case[sensitivity_case] = caseKey )
 			VAR kept1 = [Baseline Renewal]
 			VAR pol0 = [WI Cur Retained Policies]
-			VAR pol1 = CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ), dim_case[sensitivity_case] = caseKey, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] ) < 0.00001 ) )
+			-- policies on the same basis as premium: renewing policies + new-business policies (new-business premium at today's price / the segment's average no-change renewer premium)
+			VAR pol1 = SUMX ( CALCULATETABLE ( VALUES ( fact_scenario_results[segment_id] ), dim_case[sensitivity_case] = caseKey ),
+			    CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ) + DIVIDE ( SUM ( fact_scenario_results[nb_premium] ), DIVIDE ( SUM ( fact_scenario_results[renewal_premium] ), SUM ( fact_scenario_results[retained_policy_count] ) ) ),
+			        dim_case[sensitivity_case] = caseKey, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] ) < 0.00001 ) ) )
 			VAR pol2 = SUMX ( CALCULATETABLE ( SUMMARIZE ( fact_optimal_scenarios, fact_optimal_scenarios[segment_id], fact_optimal_scenarios[optimal_premium_change] ), dim_case[sensitivity_case] = caseKey ),
 			    VAR sid = fact_optimal_scenarios[segment_id]
 			    VAR ch = fact_optimal_scenarios[optimal_premium_change]
-			    RETURN CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ), dim_case[sensitivity_case] = caseKey, fact_scenario_results[segment_id] = sid, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - ch ) < 0.00001 ) ) )
+			    VAR avgPrem0 = CALCULATE ( DIVIDE ( SUM ( fact_scenario_results[renewal_premium] ), SUM ( fact_scenario_results[retained_policy_count] ) ), dim_case[sensitivity_case] = caseKey, fact_scenario_results[segment_id] = sid, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] ) < 0.00001 ) )
+			    VAR ren2 = CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ), dim_case[sensitivity_case] = caseKey, fact_scenario_results[segment_id] = sid, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - ch ) < 0.00001 ) )
+			    VAR nb2 = CALCULATE ( SUM ( fact_scenario_results[nb_premium] ), dim_case[sensitivity_case] = caseKey, fact_scenario_results[segment_id] = sid, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - ch ) < 0.00001 ) )
+			    RETURN ren2 + DIVIDE ( DIVIDE ( nb2, 1 + ch ), avgPrem0 ) )
 			VAR nSeg = COUNTROWS ( fact_alert_basis )
 			VAR zoneTxt = IF ( HASONEVALUE ( dim_zone_summary[ZONE] ), VALUES ( dim_zone_summary[ZONE] ), IF ( ISFILTERED ( dim_zone_summary ), COUNTROWS ( VALUES ( dim_zone_summary[ZONE] ) ) & " zones", "All zones" ) )
 			VAR classTxt = IF ( HASONEVALUE ( dim_business_class[CLASS_DESC] ), VALUES ( dim_business_class[CLASS_DESC] ), IF ( ISFILTERED ( dim_business_class ), COUNTROWS ( VALUES ( dim_business_class[CLASS_DESC] ) ) & " classes", "All classes" ) )
@@ -2451,16 +2512,15 @@ table 'measures table'
 			VAR Money = "#,##0;-#,##0;0"
 			VAR DPct = "+0.0%;-0.0%;0.0%"
 			VAR DPts = "+0.0 pts;-0.0 pts;0.0 pts"
-			VAR keptChg = DIVIDE ( kept2, kept1 ) - 1
 			VAR rPrem = "<tr><td class='m'>Premium</td><td>" & FORMAT ( p0, Money ) & "</td><td>" & FORMAT ( p1, Money ) & "</td><td class='s'>" & FORMAT ( p2, Money ) & "</td><td class='d'>" & FORMAT ( DIVIDE ( p2 - p1, p1 ), DPct ) & "</td></tr>"
 			VAR rClm = "<tr><td class='m'>Expected claims</td><td>" & FORMAT ( c0, Money ) & "</td><td>" & FORMAT ( c1, Money ) & "</td><td class='s'>" & FORMAT ( c2, Money ) & "</td><td class='d'>" & FORMAT ( DIVIDE ( c2 - c1, c1 ), DPct ) & "</td></tr>"
 			VAR rExp = "<tr><td class='m'>Expenses</td><td>" & FORMAT ( e0, Money ) & "</td><td>" & FORMAT ( e1, Money ) & "</td><td class='s'>" & FORMAT ( e2, Money ) & "</td><td class='d'>" & FORMAT ( DIVIDE ( e2 - e1, e1 ), DPct ) & "</td></tr>"
-			VAR rUW = "<tr class='hl'><td class='m'>Underwriting profit</td><td>" & FORMAT ( uw0, Money ) & "</td><td>" & FORMAT ( uw1, Money ) & "</td><td class='s'>" & FORMAT ( uw2, Money ) & "</td><td class='d " & IF ( uw2 > uw1, "g", IF ( uw2 < uw1, "r" ) ) & "'>" & FORMAT ( DIVIDE ( uw2 - uw1, ABS ( uw1 ) ), DPct ) & "</td></tr>"
+			VAR rUW = "<tr class='hl'><td class='m'>Underwriting profit</td><td>" & FORMAT ( uw0, Money ) & "</td><td>" & FORMAT ( uw1, Money ) & "</td><td class='s'>" & FORMAT ( uw2, Money ) & "</td><td class='d " & IF ( uw2 > uw1, "g", IF ( uw2 < uw1, "r" ) ) & "'>" & FORMAT ( uw2 - uw1, "+#,##0;-#,##0;0" ) & "</td></tr>"
 			VAR rLR = "<tr><td class='m'>Loss ratio</td><td>" & FORMAT ( lr0, "0.0%" ) & "</td><td>" & FORMAT ( lr1, "0.0%" ) & "</td><td class='s'>" & FORMAT ( lr2, "0.0%" ) & "</td><td class='d " & IF ( lr2 < lr1, "g", IF ( lr2 > lr1, "r" ) ) & "'>" & FORMAT ( ( lr2 - lr1 ) * 100, DPts ) & "</td></tr>"
 			VAR rCR = "<tr class='hl'><td class='m'>Combined ratio</td><td>" & FORMAT ( cr0, "0.0%" ) & "</td><td>" & FORMAT ( cr1, "0.0%" ) & "</td><td class='s'>" & FORMAT ( cr2, "0.0%" ) & "</td><td class='d " & IF ( cr2 < cr1, "g", IF ( cr2 > cr1, "r" ) ) & "'>" & FORMAT ( ( cr2 - cr1 ) * 100, DPts ) & "</td></tr>"
-			VAR rKept = "<tr><td class='m'>Renewing customers kept (exposure)</td><td>100.0%</td><td>" & FORMAT ( kept1, "0.0%" ) & "</td><td class='s'>" & FORMAT ( kept2, "0.0%" ) & "</td><td class='d " & IF ( keptChg < 0, "r", IF ( keptChg > 0, "g" ) ) & "'>" & FORMAT ( keptChg, DPct ) & "</td></tr>"
-			VAR rPol = "<tr><td class='m'>Renewing policies</td><td>" & FORMAT ( pol0, Money ) & "</td><td>" & FORMAT ( pol1, Money ) & "</td><td class='s'>" & FORMAT ( pol2, Money ) & "</td><td class='d " & IF ( pol2 < pol1, "r", IF ( pol2 > pol1, "g" ) ) & "'>" & FORMAT ( DIVIDE ( pol2 - pol1, pol1 ), DPct ) & "</td></tr>"
-			VAR basisNote = "<div class='bn'><b>Today</b> = this year's book. <b>If we do nothing</b> and <b>Recommended</b> = next year's book: the customers expected to renew (" & FORMAT ( kept1, "0%" ) & " of today's at an unchanged price, measured) plus next year's new business (forecast; assumed to react to price like renewers). <b>Change</b> compares Recommended with doing nothing.</div>"
+			VAR rKept = "<tr><td class='m'>Renewal rate</td><td>" & FORMAT ( kept1, "0.0%" ) & "</td><td>" & FORMAT ( kept1, "0.0%" ) & "</td><td class='s'>" & FORMAT ( kept2, "0.0%" ) & "</td><td class='d " & IF ( kept2 < kept1, "r", IF ( kept2 > kept1, "g" ) ) & "'>" & FORMAT ( ( kept2 - kept1 ) * 100, DPts ) & "</td></tr>"
+			VAR rPol = "<tr><td class='m'>Policies</td><td>" & FORMAT ( pol0, Money ) & "</td><td>" & FORMAT ( pol1, Money ) & "</td><td class='s'>" & FORMAT ( pol2, Money ) & "</td><td class='d " & IF ( pol2 < pol1, "r", IF ( pol2 > pol1, "g" ) ) & "'>" & FORMAT ( DIVIDE ( pol2 - pol1, pol1 ), DPct ) & "</td></tr>"
+			VAR basisNote = "<div class='bn'><div><b>Today</b> = this year's book.</div><div><b>If we do nothing</b> = next year's book with no price change: the customers expected to renew (" & FORMAT ( kept1, "0%" ) & " of today's, measured) plus next year's new business (forecast).</div><div><b>Recommended</b> = next year's book with the " & FORMAT ( chg, "+0%;-0%;0%" ) & " price change: the same renewals and new business after customers react to the new price (new business assumed to react like renewers).</div><div><b>Change</b> = Recommended compared with If we do nothing.</div></div>"
 			VAR reviewFlag = [Manager Review Flag]
 			RETURN IF ( NOT ISBLANK ( lineCard ), lineCard, IF ( ISBLANK ( p0 ), BLANK (),
 			"<style>*{box-sizing:border-box;margin:0}.c{--f:" & textScale & ";font-family:'Segoe UI',Arial,sans-serif;color:#101828;background:#fff;height:100%;padding:12px 14px;overflow:hidden;font-size:calc(11px*var(--f))}.sl{font-size:calc(8.5px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px}.sc{font-weight:600}.sn{font-weight:400;color:#667085}.nt{margin-top:4px;padding:3px 8px;border-radius:6px;background:#F2F4F7;color:#475467;font-size:calc(9.5px*var(--f))}.p{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:99px;font-size:calc(9px*var(--f));font-weight:700}.cr{background:#FEF3F2;color:#B42318}.wa{background:#FFFAEB;color:#B54708}.ok{background:#ECFDF3;color:#067647}.box{margin-top:8px;padding:8px 11px;border:1px solid #EAECF0;border-radius:8px}.lb{font-size:calc(9px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px}.big{font-size:calc(24px*var(--f));font-weight:700;line-height:1.15}.v{margin-top:3px}.good{color:#067647}.bad{color:#B42318}.st{margin-top:2px;color:#475467}.rx{margin-top:7px;color:#344054;font-size:calc(10px*var(--f))}table{width:100%;margin-top:7px;border-collapse:collapse;font-variant-numeric:tabular-nums}th{padding:5px 5px;background:#F2F4F7;font-size:calc(9px*var(--f));text-align:right;color:#344054}th:first-child{text-align:left}th:nth-child(4){background:#E4E7EC;color:#101828}td{padding:5px;border-top:1px solid #F2F4F7;text-align:right;white-space:nowrap}td.m{text-align:left;color:#344054;white-space:normal}td.s{font-weight:600;background:#F9FAFB}td.d{font-weight:600;color:#475467}td.g{color:#067647}td.r{color:#B42318}tr.hl td{font-weight:700;border-top:1px solid #D0D5DD;background:#F9FAFB}tr.hl td.s{background:#EAECF0}.bn{margin-top:6px;color:#667085;font-size:calc(9px*var(--f));line-height:1.35}.fl{margin-top:8px;padding:6px 9px;border-radius:6px;background:#FFFAEB;color:#B54708;font-size:calc(9.5px*var(--f));font-weight:600}</style><div class='c'>" & segLabel & noType & pill & "<div class='box'><div class='lb'>RECOMMENDED PRICE CHANGE</div><div class='big'>" & FORMAT ( chg, "+0%;-0%;0%" ) & "</div>" & verdict & "<div class='st'>" & [Rec Stopped By] & "</div></div>" & reaction & "<table><tr><th></th><th>Today</th><th>If we do nothing</th><th>Recommended</th><th>Change vs doing nothing</th></tr>" & rPrem & rClm & rExp & rUW & rLR & rCR & rKept & rPol & "</table>" & basisNote & IF ( NOT ISBLANK ( reviewFlag ), "<div class='fl'>" & reviewFlag & "</div>" ) & "</div>" ) )
@@ -2836,11 +2896,10 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 4364d252-487b-4779-ae05-00e88d56ef94
 
-	/// P10-P90 range for the Expected underwriting card. Motor: premium and claims misses paired by origin (fact_forecast_total_miss), each origin's result with the same expense ratio as FC UW Profit. Other lines: forecast premium less their claims P90 / P10 (claims are the uncertain part), added. Does not move with the growth slider, like the card.
+	/// P10-P90 range for the technical result card (premium − claims, no expenses). Motor: premium and claims misses paired by origin (fact_forecast_total_miss). Other lines: forecast premium less their claims P90 / P10. Does not move with the growth slider, like the card.
 	measure 'Underwriting Result Range' =
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
-			VAR ExpRatio = CALCULATE ( [Expense Ratio], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) )
 			VAR CardPrem = [FC Total Premium]
 			VAR MotorOn = NOT ISEMPTY ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) )
 			VAR Prem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
@@ -2848,10 +2907,10 @@ table 'measures table'
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
 			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
-			VAR LinesLow = LinesPrem * ( 1 - ExpRatio ) - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P90] )
-			VAR LinesHigh = LinesPrem * ( 1 - ExpRatio ) - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P10] )
-			VAR MotorLow = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] * ( 1 - ExpRatio ) - Claims * fact_forecast_total_miss[CLAIMS], 0.1 ) )
-			VAR MotorHigh = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] * ( 1 - ExpRatio ) - Claims * fact_forecast_total_miss[CLAIMS], 0.9 ) )
+			VAR LinesLow = LinesPrem - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P90] )
+			VAR LinesHigh = LinesPrem - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P10] )
+			VAR MotorLow = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS], 0.1 ) )
+			VAR MotorHigh = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS], 0.9 ) )
 			VAR Low = MotorLow + LinesLow
 			VAR High = MotorHigh + LinesHigh
 			VAR F = IF ( ABS ( Low ) < 1e7 && ABS ( High ) < 1e7, "+#,0.0;-#,0.0;0", "+#,0;-#,0;0" )
@@ -2899,11 +2958,12 @@ table 'measures table'
 			VAR ForecastPremium = SUMX ( Fc, fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR Ren = SUMX ( Fc, fact_forecast_seasonal[FORECAST_RENEWALS] )
 			RETURN
+			    -- e.g. "2025 premium forecast: -2.3% vs 2024 (56M renewals + 366M new). Move the sliders to test your plan."
 			    IF ( ISBLANK ( BasePremium ) || ISBLANK ( ForecastPremium ),
-			        "Change new sales or price to test a plan.",
-			        "Model forecast: " & FORMAT ( DIVIDE ( ForecastPremium, BasePremium ) - 1, "+0.0%;-0.0%;0.0%" ) & " on " & cy
-			            & IF ( NOT ISBLANK ( Ren ), " (renewals " & FORMAT ( Ren / 1e6, "#,0" ) & "M + new business " & FORMAT ( ( ForecastPremium - Ren ) / 1e6, "#,0" ) & "M)", "" )
-			            & ". Change new sales or price to test a plan." )
+			        "Move the sliders to test your plan.",
+			        [Forecast Year] & " premium forecast: " & FORMAT ( DIVIDE ( ForecastPremium, BasePremium ) - 1, "+0.0%;-0.0%;0.0%" ) & " vs " & cy
+			            & IF ( NOT ISBLANK ( Ren ), " (" & FORMAT ( Ren / 1e6, "#,0" ) & "M renewals + " & FORMAT ( ( ForecastPremium - Ren ) / 1e6, "#,0" ) & "M new)", "" )
+			            & ". Move the sliders to test your plan." )
 		displayFolder: 03 Forecast
 		lineageTag: c9549d96-b1e5-4495-8808-6cf33fb0f8c2
 
@@ -3289,6 +3349,115 @@ table 'measures table'
 		isHidden
 		displayFolder: 04 What-If
 		lineageTag: c7ac5e6e-328e-43e3-842f-68dc21ca2bf8
+
+	/// Slicer filter for the pricing pages (Optimal Price, What-If, Risk-Based, Bonus-Malus, UW, Path to Profitability): 1 when the Zone / Class / Policy Type item has a priced segment under the page's other filters (a drill-through, the other slicers), else blank. Put it on each slicer's "Filters on this visual" as "is 1", so a slicer lists only the items that lead to a segment.
+	measure 'Slicer Has Priced Segment' = IF ( NOT ISEMPTY ( fact_lever_allocation ), 1 )
+		formatString: 0
+		displayFolder: Scope
+		lineageTag: 1599abaf-9930-49e0-bc89-d40a6ad80f26
+
+	/// Slicer filter for the results pages (Profitability, Forecast): 1 when the item has underwriting results in the selected policy years (all report years when none is picked), else blank. Use as "is 1" on the slicer's visual filter.
+	measure 'Slicer Has Results' = IF ( NOT ISEMPTY ( fact_segment_performance ), 1 )
+		formatString: 0
+		displayFolder: Scope
+		lineageTag: f7861619-8786-4fb5-ad82-593e57f93126
+
+	/// Slicer filter for the Safe Zone page: 1 when the item has a safe-zone segment (motor) under the page's other filters, else blank. Use as "is 1" on the slicer's visual filter.
+	measure 'Slicer Has Safe Zone Segment' = IF ( NOT ISEMPTY ( fact_safe_zone ), 1 )
+		formatString: 0
+		displayFolder: Scope
+		lineageTag: 36cf1acb-2668-4651-8561-8808f53926a6
+
+	/// Next year's policies at the slider price, on the same basis as WI Scn Premium (renewals + new business): each segment's renewing policies at the price plus its new-business policies. New-business policies = the segment's new-business premium at the price, taken back to today's price, divided by the average premium of the segment's no-change renewers (the engine has new business as premium only). Compare with WI Cur Retained Policies (today's book), not WI Scn Retained Policies (renewers only).
+	measure 'WI Scn Book Policies' =
+			VAR c = [Rec Case]
+			VAR p = [WI Price Change Value]
+			RETURN SUMX (
+			    CALCULATETABLE ( VALUES ( fact_scenario_results[segment_id] ), dim_case[sensitivity_case] = c ),
+			    VAR at0 = FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] ) < 0.00001 )
+			    VAR atP = FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - p ) < 0.00001 )
+			    VAR avgPrem0 = CALCULATE ( DIVIDE ( SUM ( fact_scenario_results[renewal_premium] ), SUM ( fact_scenario_results[retained_policy_count] ) ), dim_case[sensitivity_case] = c, at0 )
+			    VAR ren1 = CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ), dim_case[sensitivity_case] = c, atP )
+			    VAR nb1 = CALCULATE ( SUM ( fact_scenario_results[nb_premium] ), dim_case[sensitivity_case] = c, atP )
+			    RETURN ren1 + DIVIDE ( DIVIDE ( nb1, 1 + p ), avgPrem0 ) )
+		formatString: #,##0
+		displayFolder: 04 What-If\Scenario
+		lineageTag: 6c1f2a7e-3b9d-4e55-a0c8-1d7f4b2e9a61
+
+	/// Next year's policies at the cell's price, renewals + new business (same method as WI Scn Book Policies).
+	measure 'SZ Book Policies' =
+			VAR c = [Rec Case]
+			VAR p = [SZ Price Value]
+			RETURN SUMX (
+			    CALCULATETABLE ( VALUES ( fact_scenario_results[segment_id] ), dim_case[sensitivity_case] = c ),
+			    VAR at0 = FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] ) < 0.00001 )
+			    VAR atP = FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - p ) < 0.00001 )
+			    VAR avgPrem0 = CALCULATE ( DIVIDE ( SUM ( fact_scenario_results[renewal_premium] ), SUM ( fact_scenario_results[retained_policy_count] ) ), dim_case[sensitivity_case] = c, at0 )
+			    VAR ren1 = CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ), dim_case[sensitivity_case] = c, atP )
+			    VAR nb1 = CALCULATE ( SUM ( fact_scenario_results[nb_premium] ), dim_case[sensitivity_case] = c, atP )
+			    RETURN ren1 + DIVIDE ( DIVIDE ( nb1, 1 + p ), avgPrem0 ) )
+		formatString: #,0
+		displayFolder: 05 Safe Zone
+		lineageTag: 2e8b5d40-7a1c-4f93-b6e2-9c0a3f8d1b74
+
+	/// Repricing's combined-ratio points when levers are stacked: first in the plan order, so it keeps its full on-its-own effect.
+	measure 'PTP Repricing Net' = [PTP Repricing Active Raw]
+		formatString: 0.0%
+		displayFolder: 10 Path to Profitability
+		lineageTag: 289a71bc-e913-4c99-ba43-040dd8cc2b15
+
+	/// Bonus-malus points after the levers before it in the plan order: it acts on the cost left once repricing has worked (the same policies), so its on-its-own points shrink by repricing's share of today's combined ratio.
+	measure 'PTP BonusMalus Net' =
+			VAR cr0 = [Today Combined Ratio]
+			RETURN [PTP BonusMalus Active Raw] * MAX ( 0, 1 - DIVIDE ( [PTP Repricing Active Raw], cr0 ) )
+		formatString: 0.0%
+		displayFolder: 10 Path to Profitability
+		lineageTag: ee566047-2d38-4c77-a08a-502d3c4f6965
+
+	/// UW controls points after repricing and bonus-malus (stacked on what is left, plan order).
+	measure 'PTP UW Controls Net' =
+			VAR cr0 = [Today Combined Ratio]
+			RETURN [PTP UW Controls Active Raw]
+			    * MAX ( 0, 1 - DIVIDE ( [PTP Repricing Active Raw], cr0 ) )
+			    * MAX ( 0, 1 - DIVIDE ( [PTP BonusMalus Active Raw], cr0 ) )
+		formatString: 0.0%
+		displayFolder: 10 Path to Profitability
+		lineageTag: ef0ced8c-0b67-4fe4-b5af-bc60c5752057
+
+	/// Claims management points after repricing, bonus-malus and UW controls (stacked on what is left, plan order).
+	measure 'PTP Claims Mgmt Net' =
+			VAR cr0 = [Today Combined Ratio]
+			RETURN [PTP Claims Mgmt Active Raw]
+			    * MAX ( 0, 1 - DIVIDE ( [PTP Repricing Active Raw], cr0 ) )
+			    * MAX ( 0, 1 - DIVIDE ( [PTP BonusMalus Active Raw], cr0 ) )
+			    * MAX ( 0, 1 - DIVIDE ( [PTP UW Controls Active Raw], cr0 ) )
+		formatString: 0.0%
+		displayFolder: 10 Path to Profitability
+		lineageTag: 73a3e702-fe72-4015-82c3-62365cd2802f
+
+	/// Distribution & mix points after the four other levers (stacked on what is left, plan order).
+	measure 'PTP Distribution Net' =
+			VAR cr0 = [Today Combined Ratio]
+			RETURN [PTP Distribution Active Raw]
+			    * MAX ( 0, 1 - DIVIDE ( [PTP Repricing Active Raw], cr0 ) )
+			    * MAX ( 0, 1 - DIVIDE ( [PTP BonusMalus Active Raw], cr0 ) )
+			    * MAX ( 0, 1 - DIVIDE ( [PTP UW Controls Active Raw], cr0 ) )
+			    * MAX ( 0, 1 - DIVIDE ( [PTP Claims Mgmt Active Raw], cr0 ) )
+		formatString: 0.0%
+		displayFolder: 10 Path to Profitability
+		lineageTag: 677ae920-a8dd-48e0-acc8-7bafba103bc5
+
+	/// Tooltip line for the Expected loss ratio card: the ratio in words and the SAR gap between claims and premium, before commission and admin.
+	measure 'FC Loss Ratio Explain' =
+			VAR P = [FC Total Premium]
+			VAR C = [FC Total Claims]
+			VAR Gap = C - P
+			VAR M = "#,0.0"
+			RETURN IF ( NOT ISBLANK ( P ),
+			    "Claims take " & FORMAT ( DIVIDE ( C, P ), "0.0%" ) & " of premium: " & FORMAT ( C / 1E6, M ) & "M claims on " & FORMAT ( P / 1E6, M ) & "M premium, "
+			    & FORMAT ( ABS ( Gap ) / 1E6, M ) & "M " & IF ( Gap > 0, "more", "less" ) & " than premium. Before commission and admin (see Expected profitability)." )
+		displayFolder: 03 Forecast\Cards
+		lineageTag: 6aa5d7e0-d212-439b-a25d-dbdaa63c048a
 
 	column Column
 		formatString: 0
