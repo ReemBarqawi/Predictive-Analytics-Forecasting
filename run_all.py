@@ -9,6 +9,11 @@ run_all.py — runs the Aman Prediction pipeline end to end, in dependency order
     python run_all.py --only 9 10              # run just these steps
     python run_all.py --source oracle --check-connection   # test the warehouse login only
     python run_all.py --only 18 16             # reload the paginated report's table, (re)send the alerts email
+    python run_all.py --scheduled              # Task Scheduler, hourly: the alerts and their email, when due
+
+--scheduled builds the alerts from the files the report already reads (no warehouse extract) and emails
+them, when the settings table asks for it (run_now, or the schedule) or when those files changed since the
+last run. When and to whom are in the settings tables (pipeline/settings_db.py), not in files.
 
 A full run ends with step 18 (results into SQL Server for the paginated report) and step 16 (the alerts
 email), but only when the reconcile gate (13) passed.
@@ -22,7 +27,7 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -57,6 +62,9 @@ GATE = (13, "13_reconcile.py")      # always closes a run: a failure means do no
 # report, then email the alerts (which may render that report).
 EMAIL = (16, "16_email_alerts.py")
 AFTER_GATE = [(18, "18_load_results_db.py"), EMAIL]
+# --scheduled: the alerts only, from the files the report reads (no warehouse extract, no models)
+ALERT_STEPS = [(15, "15_official_alerts.py"), GATE] + AFTER_GATE
+ALERT_INPUTS = ["fact_alert_basis.csv", "fact_segment_performance_by_year.csv", "fact_optimal_scenarios.csv"]
 STEPS = {
     "synthetic": [(1, "01_build_synthetic_data.py")] + MODEL_STEPS,
     # 23 checks the extract against the data contract before anything is built from it (stops a bad extract)
@@ -113,6 +121,99 @@ def write_run_log(source: str, steps: list, status: str, seconds: float) -> None
     print(f"Run recorded in {RUN_LOG}")
 
 
+def run_steps(steps: list, out=None, extra: dict | None = None) -> str:
+    """Runs the steps in order; stops at the first failure. Returns "ok" or "failed at step N".
+    extra: {step number: [arguments]} passed to that step."""
+    for num, script in steps:
+        print(f"\n{'=' * 70}\n[{num:>2}] {script}\n{'=' * 70}", flush=True)
+        t0 = time.time()
+        result = subprocess.run([sys.executable, str(PIPELINE / script)] + (extra or {}).get(num, []), cwd=ROOT,
+                                stdout=out, stderr=subprocess.STDOUT if out else None)
+        if result.returncode != 0:
+            print(f"\nFAILED at step {num}: {script} (exit code {result.returncode})", flush=True)
+            return f"failed at step {num}"
+        print(f"--- step {num} done in {time.time() - t0:.0f}s", flush=True)
+    return "ok"
+
+
+def last_due(s: dict, now: datetime) -> datetime | None:
+    """The latest scheduled moment at or before now (settings_db: schedule_*); None when manual."""
+    freq = s["schedule_frequency"].strip().lower()
+    if freq not in ("daily", "weekly", "monthly"):
+        return None
+    hh, mm = (int(x) for x in s["schedule_time"].split(":"))
+    at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if freq == "daily":
+        return at if at <= now else at - timedelta(days=1)
+    if freq == "weekly":
+        day = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].index(s["schedule_weekday"].strip().lower()[:3])
+        at -= timedelta(days=(at.weekday() - day) % 7)
+        return at if at <= now else at - timedelta(days=7)
+    day = min(max(int(s["schedule_monthday"]), 1), 28)   # 1-28: every month has the day
+    at = at.replace(day=day)
+    if at > now:
+        at = (at.replace(day=1) - timedelta(days=1)).replace(day=day)
+    return at
+
+
+def scheduled_run(source: str) -> int:
+    """Hourly from Task Scheduler. Builds and emails the alerts from the files the report reads (no
+    warehouse extract), when one of these holds: the manager set run_now, the schedule time has passed
+    since the last run, or the alert data files changed since the last run. Output goes to
+    data/scheduled_runs.log; each run is recorded in the RunLog table."""
+    import settings_db
+    from settings import S
+    if not settings_db.configured():
+        print("--scheduled needs [results_db] in config.local.toml (the settings tables)")
+        return 1
+    now = datetime.now()
+    with settings_db.connect() as conn:
+        s = settings_db.get_settings(conn)
+        last, last_status = settings_db.last_run(conn)
+    data_files = [S.facts_dir / f for f in ALERT_INPUTS]
+    changed = max((f.stat().st_mtime for f in data_files if f.exists()), default=0)
+    reason = None
+    if s["run_now"].strip() == "1":
+        reason = "run now requested"
+    elif last_status == "running" and last and (now - last) < timedelta(hours=6):
+        return 0                                   # the previous run is still going
+    elif last is None:
+        reason = "first scheduled run"
+    elif (due := last_due(s, now)) and last < due:
+        reason = f"{s['schedule_frequency']} schedule ({due:%Y-%m-%d %H:%M})"
+    elif datetime.fromtimestamp(changed) > last:
+        reason = "the report's data files changed"
+    check_log = ROOT / "data" / "scheduled_checks.log"
+    with open(check_log, "a", encoding="utf-8") as f:
+        f.write(f"{now:%Y-%m-%d %H:%M:%S}  {reason or 'not due'}  (python: {Path(sys.executable).name})\n")
+    if reason is None:
+        return 0
+
+    os.environ["PYTHONIOENCODING"] = "utf-8"
+    log_path = ROOT / "data" / "scheduled_runs.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(log_path, "a", encoding="utf-8") as log:
+        sys.stdout = sys.stderr = log
+        print(f"\n{'#' * 70}\n{now:%Y-%m-%d %H:%M:%S}  scheduled run: {reason}", flush=True)
+        steps = ALERT_STEPS
+        with settings_db.connect() as conn:
+            if s["run_now"].strip() == "1":
+                settings_db.set_setting(conn, "run_now", "0")
+            run_id = settings_db.start_run(conn, reason, " ".join(str(n) for n, _ in steps))
+        t0 = time.time()
+        # A run the manager asked for sends the email even if these alerts went out before (e.g. to reach
+        # a recipient just added); schedule and data-change runs never send the same alerts twice.
+        status = run_steps(steps, out=log, extra={EMAIL[0]: ["--force"]} if reason == "run now requested" else None)
+        if status != "ok":
+            subprocess.run([sys.executable, str(PIPELINE / EMAIL[1]), "--failure", status], cwd=ROOT,
+                           stdout=log, stderr=subprocess.STDOUT)
+        with settings_db.connect() as conn:
+            settings_db.finish_run(conn, run_id, status, f"see {log_path.name}")
+        print(f"\nScheduled run {status}: {time.time() - t0:.0f}s", flush=True)
+        write_run_log(source, steps, status, time.time() - t0)
+    return 0 if status == "ok" else 1
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run the Aman Prediction pipeline")
     parser.add_argument("--source", choices=sorted(STEPS), help="data source (default: config.toml)")
@@ -121,6 +222,8 @@ def main():
     parser.add_argument("--skip-extract", action="store_true", help="oracle: reuse data/raw/")
     parser.add_argument("--check-connection", action="store_true",
                         help="oracle: test the warehouse login and count rows, then stop")
+    parser.add_argument("--scheduled", action="store_true",
+                        help="Task Scheduler: if due, build and email the alerts from the report's files")
     args = parser.parse_args()
 
     if args.source:
@@ -128,6 +231,9 @@ def main():
     sys.path.insert(0, str(PIPELINE))
     from settings import get_settings
     source = get_settings().source
+
+    if args.scheduled:
+        sys.exit(scheduled_run(source))
 
     if args.check_connection:
         if source != "oracle":
@@ -147,16 +253,8 @@ def main():
     steps += [s for s in AFTER_GATE if full_run or (args.only and s[0] in args.only)]
     print(f"Source: {source}   steps: {' '.join(str(n) for n, _ in steps)}")
 
-    total_start, status = time.time(), "ok"
-    for num, script in steps:
-        print(f"\n{'=' * 70}\n[{num:>2}] {script}\n{'=' * 70}", flush=True)
-        t0 = time.time()
-        result = subprocess.run([sys.executable, str(PIPELINE / script)], cwd=ROOT)
-        if result.returncode != 0:
-            print(f"\nFAILED at step {num}: {script} (exit code {result.returncode})")
-            status = f"failed at step {num}"
-            break
-        print(f"--- step {num} done in {time.time() - t0:.0f}s", flush=True)
+    total_start = time.time()
+    status = run_steps(steps)
     if status != "ok" and EMAIL in steps:
         # No alerts email after a failed run; tell [email] admin_to instead (if configured).
         subprocess.run([sys.executable, str(PIPELINE / EMAIL[1]), "--failure", status], cwd=ROOT)

@@ -233,11 +233,18 @@ check("bridge", "Written - earned outside the year + other policies' earned in i
 # out with a reason, pricing uses only what was kept, and a line without claims has no loss ratio or price
 if (F / "fact_line_quality.csv").exists():
     lq = pd.read_csv(F / "fact_line_quality.csv")
-    lp = pd.read_parquet(F / "fact_line_policy.parquet", columns=["TOTAL_PREMIUM", "EXCLUDE_REASON"])
+    lp = pd.read_parquet(F / "fact_line_policy.parquet")
     lc = pd.read_parquet(F / "fact_line_claim.parquet", columns=["INCURRED", "EXCLUDE_REASON"])
     raw_p = pd.read_parquet(S.raw_dir / "lines_policies.parquet", columns=["TOTAL_PREMIUM"])
     raw_c = pd.read_parquet(S.raw_dir / "lines_claims.parquet", columns=["CLM_NO"])
-    check("other lines", "Premium extracted = quality table", float(raw_p["TOTAL_PREMIUM"].sum()), lq["PREMIUM"].sum())
+    # step 20 may add the reinsurance bordereau's policies to incomplete class-years (SOURCE_TABLE)
+    second = (lp["SOURCE_TABLE"] == "reinsurance bordereau") if "SOURCE_TABLE" in lp else pd.Series(False, index=lp.index)
+    added = float(lp.loc[second, "TOTAL_PREMIUM"].sum())
+    check("other lines", "Premium extracted + added from the bordereau = quality table",
+          float(raw_p["TOTAL_PREMIUM"].sum()) + added, lq["PREMIUM"].sum(),
+          f"{raw_p['TOTAL_PREMIUM'].sum():,.0f} + {added:,.0f}")
+    check("other lines", "Policies extracted + added from the bordereau = policy table",
+          float(len(raw_p) + second.sum()), float(len(lp)))
     check("other lines", "Claims extracted = quality table", float(len(raw_c)), lq["CLAIMS"].sum())
     check("other lines", "Premium kept = quality table's used premium",
           lp.loc[lp["EXCLUDE_REASON"] == "", "TOTAL_PREMIUM"].sum(), lq["PREMIUM_USED"].sum())

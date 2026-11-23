@@ -162,7 +162,8 @@ high = 8.0
 # Other lines of business (steps 20-21): credibility loss-ratio pricing; target and admin rate as [business].
 experience_years = 5          # policy years of experience, up to the current year (years left out by step 20 skipped)
 # A department's benchmark loss ratio from its market report, which thin classes lean on. Empty = none:
-# the department's own experience is the complement and the price is marked low-confidence.
+# each class's own long-run record (all its usable years) is the complement and the price is marked
+# low-confidence; with a benchmark the complement is the department blended with it.
 # benchmark_loss_ratio = { FGA = 0.55, Marine = 0.60 }
 benchmark_loss_ratio = {}
 # Path to Profitability lever sizes per department (plan F6). Empty = [levers] (set for motor: garage routing,
@@ -206,6 +207,8 @@ share_of_premium = 0.01       # share of No-change portfolio premium
 ratio_pts = 1.0               # points, for ratio lines
 
 [alerts_email]
+# Used ONLY when [results_db] is not set in config.local.toml. Otherwise the email rules and the
+# recipients come from the settings tables (pipeline/settings_db.py), edited without any code change.
 # Step 16 emails the management alerts after a full run that passed the reconcile gate.
 # [MANAGER DECISION, pending] who receives it, how often the pipeline runs, and when to send.
 # The alerts are decided at target_combined_ratio above, not at the report's slider.

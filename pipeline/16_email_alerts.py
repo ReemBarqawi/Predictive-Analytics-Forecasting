@@ -6,7 +6,9 @@ Sends the alerts to act on now (step 15, fact_alerts_official.csv, PRIORITY 1) a
 cards, with a link to the report for the rest. Every value on the cards comes from that file;
 recipients, when to send and how are settings, not code:
 
-    config.toml        [alerts_email]   company rules: enabled, recipients, send_when, subject
+    settings tables    AmanSettings (alerts_email_*), AlertRecipients (to / cc / admin): company rules
+                       and recipients, edited without any code change (settings_db.py). Used when
+                       [results_db] is set; otherwise config.toml [alerts_email].
     config.local.toml  [email]          this machine: method, Microsoft 365 app details, test address
 
 Body ([email] body):
@@ -50,6 +52,7 @@ from pathlib import Path
 
 import pandas as pd
 
+import settings_db
 from settings import S
 
 STATE_FILE = "alert_email_state.json"
@@ -67,13 +70,24 @@ ACCENT = {"Critical": ("#DB0032", "#DB0032"), "Warning": ("#F2A900", "#9A6A00")}
 # ---------------------------------------------------------------------
 
 def settings() -> tuple[dict, dict]:
-    rules = {"enabled": False, "to": [], "cc": [], "send_when": "if_any",
-             "subject": "Management alerts: {act_now} to act on now · data to {cutoff}"}
-    rules.update(S.config.get("alerts_email", {}))
+    """Company rules and recipients: from the settings tables when [results_db] is set (settings_db.py),
+    otherwise from config.toml [alerts_email]. How to send: config.local.toml [email]."""
     local = {"method": "preview", "report_url": ""}
     local.update(S.config.get("email", {}))
+    if settings_db.configured():
+        with settings_db.connect() as conn:
+            s, who = settings_db.get_settings(conn), settings_db.recipients(conn)
+        rules = {"enabled": s["alerts_email_enabled"] == "1", "to": who["to"], "cc": who["cc"],
+                 "send_when": s["alerts_email_send_when"], "subject": s["alerts_email_subject"],
+                 "source": "settings tables"}
+        local["admin_to"] = who["admin"] or local.get("admin_to", [])
+    else:
+        rules = {"enabled": False, "to": [], "cc": [], "send_when": "if_any",
+                 "subject": "Management alerts: {act_now} to act on now · data to {cutoff}"}
+        rules.update(S.config.get("alerts_email", {}))
+        rules["source"] = "config.toml [alerts_email]"
     if rules["send_when"] not in ("always", "if_any", "if_critical"):
-        sys.exit(f"[alerts_email] send_when must be always, if_any or if_critical, not '{rules['send_when']}'")
+        sys.exit(f"send_when ({rules['source']}) must be always, if_any or if_critical, not '{rules['send_when']}'")
     return rules, local
 
 
@@ -182,14 +196,14 @@ def build_email(alerts: pd.DataFrame, rules: dict, report_url: str = "") -> tupl
     summary = f"{n_act} to act on now · {n_all} open in the report"
     cards = "".join(card(i + 1, r) for i, (_, r) in enumerate(act.iterrows())) or (
         f'<p style="font:13px {FONT};color:#5C5C5C;text-align:center;">No segment needs action now.</p>')
-    link = (f'<a href="{_e(report_url)}" style="color:#1A1A1A;font-family:{SEMI};">Open the report</a>'
-            if report_url else "Open the report")
+    words = "View alerts with full details in the report."
+    more = (f'<a href="{_e(report_url)}" style="color:#1A1A1A;font-family:{SEMI};">{words}</a>'
+            if report_url else words)
     summary_lines = other_alerts(alerts)
     others = "".join(f'<p style="margin:0 0 8px 0;">{_e(s)}</p>' for s in summary_lines)
     if summary_lines:
         others = (f'<div style="font:12px {SEMI};color:#1A1A1A;margin:0 0 6px 0;">Also open in the report</div>'
                   + others)
-    more = f"{link} for every alert and the details."
 
     body = f"""<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -385,7 +399,7 @@ def main():
         print("  preview only: nothing sent")
         return
     if not rules["enabled"] and not args.to_me:
-        print("  [alerts_email] enabled = false: nothing sent")
+        print(f"  alerts email is switched off ({rules['source']}): nothing sent")
         return
 
     if rules["send_when"] == "if_critical" and c["critical"] == 0 and not args.to_me:
@@ -402,7 +416,7 @@ def main():
     else:
         to, cc = rules["to"], rules["cc"]
         if not to:
-            sys.exit("[alerts_email] to is empty: add the recipients in config.toml")
+            sys.exit(f"no active 'to' recipient ({rules['source']}): add one before switching the email on")
 
     state_path = reports / STATE_FILE
     key = {"data_cutoff": str(alerts.DATA_CUTOFF.iloc[0]) if len(alerts) else "",

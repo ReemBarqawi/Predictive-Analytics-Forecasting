@@ -331,6 +331,22 @@ def business_classes(p: pd.DataFrame) -> pd.DataFrame:
     return d.sort_values("CLASS_NO").reset_index(drop=True)
 
 
+def product_types(p: pd.DataFrame) -> pd.DataFrame:
+    """Every policy type: motor's from the policies, the other lines' from sql/lines_policies.sql when it was
+    extracted, so the Policy Type slicer offers the other lines' types too (as business_classes does for classes).
+    The report joins on POLICY_TYPE_DESC; that extract has no type number, so its types are numbered after
+    motor's, in name order (a name motor already has keeps motor's number)."""
+    d = p[["POLICY_TYPE_NO", "POLICY_TYPE_DESC"]].dropna(subset=["POLICY_TYPE_DESC"]).drop_duplicates("POLICY_TYPE_DESC")
+    lines = S.raw_dir / "lines_policies.parquet"
+    if lines.exists():
+        names = pd.read_parquet(lines, columns=["POLICY_TYPE_DESC"])["POLICY_TYPE_DESC"].dropna().unique()
+        new = sorted(set(names) - set(d["POLICY_TYPE_DESC"]))
+        start = int(pd.to_numeric(d["POLICY_TYPE_NO"], errors="coerce").max()) if len(d) else 0
+        d = pd.concat([d, pd.DataFrame({"POLICY_TYPE_NO": range(start + 1, start + 1 + len(new)),
+                                        "POLICY_TYPE_DESC": new})], ignore_index=True)
+    return d.reset_index(drop=True)
+
+
 def build_dims(p: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, pd.DataFrame]:
     if "OFFICE_NAME" not in p:
         p = p.assign(OFFICE_NAME=p["ZONE"])
@@ -340,7 +356,7 @@ def build_dims(p: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, pd.DataFrame]:
     return {
         "dim_zone": with_office_location(p[["OFFICE_NAME", "CITY", "REGION", "ZONE"]].drop_duplicates()),
         "dim_business_class": business_classes(p),
-        "dim_product": p[["POLICY_TYPE_NO", "POLICY_TYPE_DESC"]].drop_duplicates(),
+        "dim_product": product_types(p),
         "dim_date": pd.DataFrame({
             "DATE": dates, "YEAR": dates.year, "QUARTER": dates.quarter, "MONTH": dates.month,
             "MONTH_NAME": dates.strftime("%b"), "YEAR_MONTH": dates.strftime("%Y-%m"),

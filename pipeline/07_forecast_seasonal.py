@@ -112,6 +112,12 @@ CAPE_COD_QUARTERS = 12
 STEP_GROUPS = ((1, 3), (4, 6), (7, 12))
 CALIBRATION_TARGET = 0.80
 TAIL_GRID = tuple(round(t, 2) for t in np.arange(0.02, 0.255, 0.01))   # tail share below P10 (and above P90)
+# Plan B6: new business's loss ratio relative to renewals', for the Forecast page's growth input. Measured on the
+# NB_REL_YEARS written years before the current one (the current year's claims are still coming in), comparing
+# each group in the same segment and written month (so mix and development cannot make the difference), and
+# shrunk toward 1 (no difference) by how steady the yearly values are. Method constants.
+NB_REL_YEARS = 3
+NB_REL_MIN_RENEWAL_PREMIUM = 1e5        # a segment-month needs this much renewal premium to be a comparison
 
 SERIES = ["EARNED_PREMIUM", "CLAIM_COUNT", "CLAIMS_COST"]    # shown on the page and scored
 MODELLED = ["WRITTEN_PREMIUM", "CLAIM_RATE", "COST_RATE"]     # what the models forecast
@@ -124,6 +130,13 @@ def _log(msg: str) -> None:
 # =========================================================================
 # Monthly history
 # =========================================================================
+def large_loss_cap(cl: pd.DataFrame) -> float:
+    """Plan C4 large-loss cap: the LARGE_LOSS_QUANTILE of claim size over the last LARGE_LOSS_YEARS of accident
+    dates. One rule for the model (load_monthly) and the page's large-claims part (written_month_view)."""
+    recent = cl[cl["ACC_DATE"] > cl["ACC_DATE"].max() - pd.DateOffset(years=LARGE_LOSS_YEARS)]["ULTIMATE_CLAIM"]
+    return float(recent[recent > 0].quantile(LARGE_LOSS_QUANTILE))
+
+
 def load_monthly() -> tuple[pd.DataFrame, pd.Timestamp, pd.Timestamp]:
     """Monthly premium, claim count and claims cost; plus the claims data end."""
     ep = pd.read_csv(FACTS_DIR / "fact_earned_premium.csv",
@@ -135,8 +148,7 @@ def load_monthly() -> tuple[pd.DataFrame, pd.Timestamp, pd.Timestamp]:
     premium = ep.groupby(ep["MONTH_DATE"].dt.to_period("M"))["EARNED_PREMIUM"].sum()
     month = cl["ACC_DATE"].dt.to_period("M")
     # Plan C4: claims above the large-loss cap, kept apart so the model can learn a steadier rate
-    recent = cl[cl["ACC_DATE"] > cl["ACC_DATE"].max() - pd.DateOffset(years=LARGE_LOSS_YEARS)]["ULTIMATE_CLAIM"]
-    cap = float(recent[recent > 0].quantile(LARGE_LOSS_QUANTILE))
+    cap = large_loss_cap(cl)
     cl = cl.assign(EXCESS=(cl["ULTIMATE_CLAIM"] - cap).clip(lower=0.0))
     claims = cl.groupby(month).agg(CLAIM_COUNT=("CLM_NO", "nunique"),
                                    CLAIMS_COST=("ULTIMATE_CLAIM", "sum"), CLAIMS_EXCESS=("EXCESS", "sum"))
@@ -937,7 +949,10 @@ def _written_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
                       on=["POLICY_NO", "POLICY_YEAR"])
         basis = pd.read_csv(FACTS_DIR / "fact_segment_performance_by_year.csv",
                             usecols=["CLASS_DESC", "POLICY_YEAR", "CLAIMS_BASIS", "ULTIMATE_CLAIMS", "CLAIM_COUNT"])
-        _WRITTEN_INPUTS.update(pp=pp, cl=cl, basis=basis)
+        # the model's large-loss cap (same claims, same rule as load_monthly)
+        acc = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["ACC_DATE", "ULTIMATE_CLAIM"],
+                          parse_dates=["ACC_DATE"]).dropna(subset=["ACC_DATE"])
+        _WRITTEN_INPUTS.update(pp=pp, cl=cl, basis=basis, cap=large_loss_cap(acc))
     return _WRITTEN_INPUTS["pp"], _WRITTEN_INPUTS["cl"], _WRITTEN_INPUTS["basis"]
 
 
@@ -982,6 +997,11 @@ def written_month_view(history: pd.DataFrame, fc: pd.DataFrame,
                 # nothing still to come (ultimate = recorded): the months are what is recorded, not 0 / 0
                 share = rest / rest.sum() if rest.sum() > 0 else 0.0
                 h.loc[g.index, col] = known + share * max(year_total - known.sum(), 0.0)
+
+    # the recorded part of each claim above the large-loss cap, in the same written month, so the page
+    # can compare with last year without one-off large claims (kept as its own value; claims above stay whole)
+    large = (cl["ULTIMATE_CLAIM"] - _WRITTEN_INPUTS["cap"]).clip(lower=0.0)
+    h["CLAIMS_LARGE"] = large.groupby(cl["M"]).sum().reindex(h.index, fill_value=0.0)
 
     f = fc.copy()
     f["EARNED_PREMIUM"] = fc["WRITTEN_PREMIUM"]
@@ -1055,26 +1075,77 @@ def trend_factor(history: pd.DataFrame, fc: pd.DataFrame, bt: pd.DataFrame, mode
             "FREQUENCY_CHANGE": freq - 1, "SEVERITY_CHANGE": sev - 1}
 
 
+def nb_relativity(split) -> tuple[float, pd.DataFrame]:
+    """Plan B6: new business's loss ratio / renewals' loss ratio, from the data.
+
+    Each policy's premium and claims are split into renewal and new business by its renewal share (the chassis
+    link in premium_drivers). In every segment x written month with renewal premium, new business's claims are set
+    against what they would be at the renewals' loss ratio of that same segment and month; the yearly value is
+    actual / that, over the NB_REL_YEARS written years before the current one. The pooled value is shrunk toward
+    1 by its signal over its noise, Z = d^2 / (d^2 + se^2), d = pooled - 1, se = the yearly values' standard
+    error, so a difference that flips from year to year counts for little. Returns (relativity, yearly table);
+    1.0 when the split or the claims are missing."""
+    if split is None or not getattr(split, "available", False):
+        return 1.0, pd.DataFrame()
+    cy = current_year()[1]
+    years = list(range(cy - NB_REL_YEARS, cy))
+    p = split.p[split.p["POLICY_EFFECTIVE_DATE"].dt.year.isin(years) & (split.p["W"] >= split.first_classified)]
+    c = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "ULTIMATE_CLAIM"],
+                    low_memory=False)
+    c = c.groupby(["POLICY_NO", "POLICY_YEAR"])["ULTIMATE_CLAIM"].sum().rename("CLAIMS").reset_index()
+    p = p.merge(c, on=["POLICY_NO", "POLICY_YEAR"], how="left").fillna({"CLAIMS": 0.0})
+    s = p["RENEWAL_SHARE"]
+    p = p.assign(YEAR=p["POLICY_EFFECTIVE_DATE"].dt.year, R_PREM=p["TOTAL_PREMIUM"] * s,
+                 N_PREM=p["TOTAL_PREMIUM"] * (1 - s), R_CL=p["CLAIMS"] * s, N_CL=p["CLAIMS"] * (1 - s))
+    m = p.groupby(premium_drivers.SEG + ["W", "YEAR"])[["R_PREM", "N_PREM", "R_CL", "N_CL"]].sum()
+    m = m[(m["R_PREM"] >= NB_REL_MIN_RENEWAL_PREMIUM) & (m["N_PREM"] > 0)]
+    m = m.assign(EXPECTED=m["R_CL"] / m["R_PREM"] * m["N_PREM"])
+    yearly = m.groupby("YEAR")[["N_CL", "EXPECTED", "N_PREM", "R_PREM"]].sum()
+    yearly = yearly[yearly["EXPECTED"] > 0]
+    if len(yearly) < 2:
+        return 1.0, yearly.reset_index()
+    yearly["RELATIVITY"] = yearly["N_CL"] / yearly["EXPECTED"]
+    pooled = yearly["N_CL"].sum() / yearly["EXPECTED"].sum()
+    se = yearly["RELATIVITY"].std(ddof=1) / np.sqrt(len(yearly))
+    d = pooled - 1
+    z = d * d / (d * d + se * se) if (d * d + se * se) > 0 else 0.0
+    rel = 1 + z * d
+    yearly = yearly.reset_index().assign(POOLED=pooled, STD_ERROR=se, CREDIBILITY_Z=z, RELATIVITY_USED=rel)
+    return float(rel), yearly
+
+
 def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: float,
-               bands: dict, season: pd.Series) -> pd.DataFrame:
+               bands: dict, season: pd.Series, nb_rel: float = 1.0) -> pd.DataFrame:
     rows = []
+    # The forecast's large-claims part: the share of the last 12 months, which the page compares it with. One rule
+    # for the book and its classes, so the classes' parts add up to the book's.
+    last = history.tail(12)
+    part = next((c for c in ("CLAIMS_LARGE", "CLAIMS_EXCESS") if c in last), None)
+    large_share = (float(np.clip(last[part].sum() / last["CLAIMS_COST"].sum(), 0.0, 1.0))
+                   if part and last["CLAIMS_COST"].sum() > 0 else 0.0)
     for m, r in history.iterrows():
         rows.append({
             "MONTH_DATE": m.to_timestamp(), "FORECAST_HORIZON": "ACTUAL", "PERIOD_TYPE": "actual",
             "FORECAST_CLAIMS": r["CLAIMS_COST"], "FORECAST_PREMIUM": r["EARNED_PREMIUM"],
             "CLAIMS_P10": np.nan, "CLAIMS_P90": np.nan, "PREMIUM_P10": np.nan, "PREMIUM_P90": np.nan,
             "LOSS_RATIO_P10": np.nan, "LOSS_RATIO_P90": np.nan,
-            "FORECAST_RENEWALS": np.nan, "FORECAST_NEW_BUSINESS": np.nan,
+            "FORECAST_RENEWALS": np.nan, "FORECAST_NEW_BUSINESS": np.nan, "FORECAST_RENEWAL_CLAIMS": np.nan,
             "FORECAST_CLAIM_COUNT": r["CLAIM_COUNT"],
             "SEASONAL_INDEX": 1.0, "MODEL_TYPE": "actual", "MODEL_WAPE": np.nan, "BIAS_CORRECTION": np.nan,
+            # v2 P1-22: large-claims part (written view; the model's accident-month excess otherwise)
+            "CLAIMS_LARGE": r.get("CLAIMS_LARGE", r.get("CLAIMS_EXCESS", np.nan)),
         })
     for h in FORECAST_HORIZONS:
         for step, (m, r) in enumerate(fc.head(h).iterrows(), start=1):
             prem = r["EARNED_PREMIUM"]
             bc, bp, bl = (band_at(bands[s], step) for s in ("CLAIMS", "PREMIUM", "LOSS_RATIO"))   # H7: by months ahead
+            # B6: the renewals' part of the month's claims, new business at nb_rel x the renewals' loss ratio
+            rs = r["RENEWALS"] / r["WRITTEN_PREMIUM"] if "RENEWALS" in r and r["WRITTEN_PREMIUM"] > 0 else np.nan
+            renewal_claims = r["CLAIMS_COST"] * rs / (rs + nb_rel * (1 - rs)) if rs == rs else np.nan
             rows.append({
                 "MONTH_DATE": m.to_timestamp(), "FORECAST_HORIZON": f"{h}M", "PERIOD_TYPE": "forecast",
                 "FORECAST_CLAIMS": r["CLAIMS_COST"], "FORECAST_PREMIUM": prem,
+                "CLAIMS_LARGE": r["CLAIMS_COST"] * large_share,
                 "CLAIMS_P10": r["CLAIMS_COST"] * bc[0], "CLAIMS_P90": r["CLAIMS_COST"] * bc[1],
                 "PREMIUM_P10": prem * bp[0], "PREMIUM_P90": prem * bp[1],
                 "LOSS_RATIO_P10": r["CLAIMS_COST"] / prem * bl[0] if prem > 0 else np.nan,
@@ -1085,6 +1156,7 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
                                      if "RENEWALS" in r and r["WRITTEN_PREMIUM"] > 0 else np.nan,
                 "FORECAST_NEW_BUSINESS": prem * (1 - r["RENEWALS"] / r["WRITTEN_PREMIUM"])
                                          if "RENEWALS" in r and r["WRITTEN_PREMIUM"] > 0 else np.nan,
+                "FORECAST_RENEWAL_CLAIMS": renewal_claims,
                 "FORECAST_CLAIM_COUNT": r["CLAIM_COUNT"],
                 "SEASONAL_INDEX": season.get(m.month, 1.0), "MODEL_TYPE": model,
                 "MODEL_WAPE": model_wape, "BIAS_CORRECTION": 1.0,
@@ -1101,12 +1173,15 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
             "FORECAST_CLAIM_COUNT", "FORECAST_AVG_SEVERITY", "SEASONAL_INDEX", "MODEL_TYPE",
             "MODEL_WAPE", "BIAS_CORRECTION",
             "LOSS_RATIO_P10", "LOSS_RATIO_P90",     # added 2026-11-11: last, so older report queries still read the first 17
-            "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS"]   # added 2026-11-12 (plan B3)
+            "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS",   # added 2026-11-12 (plan B3)
+            "FORECAST_RENEWAL_CLAIMS",                      # added 2026-11-18 (plan B6)
+            "CLAIMS_LARGE"]                                 # added 2026-11-22: part of FORECAST_CLAIMS above the cap
     return out[cols]
 
 
 def class_rows(full_history: pd.DataFrame, shown_page: pd.DataFrame, shown_fc: pd.DataFrame, model: str,
-               model_wape: float, bands: dict, season: pd.Series, first_shown: int) -> pd.DataFrame:
+               model_wape: float, bands: dict, season: pd.Series, first_shown: int,
+               nb_rel: float = 1.0) -> pd.DataFrame:
     """
     Motor is forecast as one book (the models need its whole volume). So that a page showing part of it has
     figures, each class gets rows of its own (SEGMENT_ID = the class): its actual months built as the page's
@@ -1129,7 +1204,7 @@ def class_rows(full_history: pd.DataFrame, shown_page: pd.DataFrame, shown_fc: p
         f = shown_fc.copy()
         for col in cols:
             f[col] = f[col] * (parts[c][col] / totals[col] if totals[col] > 0 else 0.0)
-        rows = build_rows(h, f, model, model_wape, bands, season)
+        rows = build_rows(h, f, model, model_wape, bands, season, nb_rel)
         rows["SEGMENT_ID"] = c
         out.append(rows)
         _log(f"class {c}: last 12 months premium {parts[c]['EARNED_PREMIUM'] / 1e6:,.1f}M "
@@ -1463,7 +1538,23 @@ def main() -> None:
     else:
         nb_path.unlink(missing_ok=True)
 
-    out = build_rows(shown_page, shown_fc, model, monthly_wape, bands, seasonal_index(history["CLAIMS_COST"]))
+    # Plan B6: new business's loss ratio relative to renewals', for the page's growth input
+    nb_rel, nb_table = nb_relativity(split)
+    nb_table.to_csv(FACTS_DIR / "fact_forecast_nb_relativity.csv", index=False, encoding="utf-8")
+    if len(nb_table) and "RELATIVITY" in nb_table:
+        _log("new business loss ratio / renewals': " + ", ".join(
+            f"{int(r.YEAR)} {r.RELATIVITY:.3f}" for r in nb_table.itertuples())
+            + f"; pooled {nb_table['POOLED'].iloc[0]:.3f}, Z {nb_table['CREDIBILITY_Z'].iloc[0]:.2f} -> used {nb_rel:.3f}")
+    else:
+        _log("new business loss ratio / renewals': not measurable, 1.000 used")
+    checks = pd.concat([checks, pd.DataFrame([{
+        "CHECK_GROUP": "inputs", "CHECK": "New business loss ratio / renewals' (same segment and written month, "
+        f"{NB_REL_YEARS} years before the current one, shrunk toward 1 by its year-to-year spread)",
+        "MEASURE": "Claims cost", "HORIZON": "", "MODEL": LABEL[model], "VALUE": nb_rel, "BENCHMARK": 1.0,
+        "THRESHOLD": "shown, no rule", "STATUS": "INFO"}])], ignore_index=True)
+    checks.to_csv(FACTS_DIR / "fact_forecast_validation.csv", index=False, encoding="utf-8")
+
+    out = build_rows(shown_page, shown_fc, model, monthly_wape, bands, seasonal_index(history["CLAIMS_COST"]), nb_rel)
     path = FACTS_DIR / "fact_forecast_seasonal.csv"
     out.to_csv(path, index=False, encoding="utf-8")
     _log(f"wrote {path} ({len(out)} rows: {len(history)} actual months, forecast {fc.index[0]} to {fc.index[-1]})")
@@ -1472,7 +1563,7 @@ def main() -> None:
     class_path = FACTS_DIR / "fact_forecast_motor_class.csv"
     if year_basis() == "written_year":
         by_class = class_rows(full_history, shown_page, shown_fc, model, monthly_wape, bands,
-                              seasonal_index(history["CLAIMS_COST"]), first_shown)
+                              seasonal_index(history["CLAIMS_COST"]), first_shown, nb_rel)
         by_class.to_csv(class_path, index=False, encoding="utf-8")
         _log(f"wrote {class_path} ({by_class['SEGMENT_ID'].nunique()} classes)")
     else:

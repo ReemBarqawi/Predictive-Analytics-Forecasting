@@ -15,9 +15,13 @@ claims for GLMs, so each class's loss ratio is blended with its department's by 
                over all its usable years, comes back as a load on its loss ratio
   Basis        gross of reinsurance (premium and claims, plan F2); the reinsurance cost is not an expense here,
                so the change is a gross technical indication until the manager decides gross or net
-  Credibility  Z = min(1, sqrt(claims / [credibility] full_standard_claims)); class loss ratio blended with the
-               department's. The department leans on its [lines] benchmark_loss_ratio when one is set, else it
-               stands on its own experience and the price is marked low-confidence
+  Credibility  Z = min(1, sqrt(claims / [credibility] full_standard_claims)); the class's loss ratio over the
+               experience years is blended with a complement. With a [lines] benchmark_loss_ratio set for the
+               department, the complement is the department blended with that benchmark. Without one, it is the
+               class's own long-run loss ratio (all its usable years, same capping and large-claim load): a
+               class's own longer record is a closer guide than other classes of its department (Fire is not
+               Liabilities). A class with no long-run premium falls back to its department. Without a benchmark
+               the price is marked low-confidence
   Price        indicated change = (credible loss ratio + commission ratio + [business] admin_expense_rate)
                / target combined ratio (dim_report_window, the same target as motor) - 1
 
@@ -67,7 +71,8 @@ SEGMENT_COLUMNS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR",
 
 def kept() -> tuple[pd.DataFrame, pd.DataFrame]:
     """The policies and claims step 20 kept, with the zone of the policy's office (same mapping as motor); a kept
-    claim that matched no policy has no office, so it counts under "Unspecified" in its class and year."""
+    claim takes the zone of the policy step 20 matched it to (MATCHED_POLICY_NO, by either matching rule); one that
+    matched no policy has no office, so it counts under "Unspecified" in its class and year."""
     from zone_mapping import map_office_to_zone
     p = pd.read_parquet(S.facts_dir / "fact_line_policy.parquet")
     c = pd.read_parquet(S.facts_dir / "fact_line_claim.parquet")
@@ -75,9 +80,13 @@ def kept() -> tuple[pd.DataFrame, pd.DataFrame]:
     c = c[c["EXCLUDE_REASON"] == ""].copy()
     zones = {o: map_office_to_zone(o).get("ZONE") for o in p["OFFICE_NAME"].dropna().unique()}
     p["ZONE"] = p["OFFICE_NAME"].map(zones).fillna("Unspecified")
-    pz = p.drop_duplicates(["POLICY_NO", "POLICY_YEAR"])[["POLICY_NO", "POLICY_YEAR", "ZONE"]]
-    c = c.merge(pz, on=["POLICY_NO", "POLICY_YEAR"], how="left")
+    pz = (p.drop_duplicates(["POLICY_NO", "POLICY_YEAR"])[["POLICY_NO", "POLICY_YEAR", "ZONE", "POLICY_TYPE_DESC"]]
+          .rename(columns={"POLICY_NO": "MATCHED_POLICY_NO", "POLICY_TYPE_DESC": "POLICY_TYPE_POL"}))
+    c = c.merge(pz, on=["MATCHED_POLICY_NO", "POLICY_YEAR"], how="left")
     c["ZONE"] = c["ZONE"].fillna("Unspecified")
+    # A matched claim is filed under its policy's type (the claim's own copy can be misspelt in the warehouse,
+    # and a type no policy has would be missing from the report's Policy Type list); an unmatched one keeps its own.
+    c["POLICY_TYPE_DESC"] = c.pop("POLICY_TYPE_POL").fillna(c["POLICY_TYPE_DESC"])
     return p, c
 
 
@@ -162,7 +171,7 @@ def main() -> None:
     # (over its usable years), so the large-claim load is not counted twice
     capped_share = (used.groupby(CLASS)["CAPPED"].sum() / used.groupby(CLASS)["INCURRED"].sum().replace(0, np.nan)
                     ).fillna(1.0).rename("CAPPED_SHARE")
-    exp = (q[q["POLICY_YEAR"].between(first, cur)][k + ["YEAR_STATUS", "PREMIUM_USED", "COMMISSION_USED"]]
+    exp = (q[k + ["YEAR_STATUS", "PREMIUM_USED", "COMMISSION_USED"]]
            .merge(used.groupby(k).agg(CLAIMS=("CLM_NO", "size"), INCURRED=("INCURRED", "sum"),
                                       CAPPED=("CAPPED", "sum")).reset_index(), on=k, how="left")
            .fillna({"CLAIMS": 0, "INCURRED": 0.0, "CAPPED": 0.0}))
@@ -172,6 +181,14 @@ def main() -> None:
     exp["ULTIMATE"] = exp["INCURRED"] + exp["IBNR"]
     exp["CAPPED"] = exp["CAPPED"] + exp["IBNR"] * exp["CAPPED_SHARE"]          # capped and developed
     exp["LOSS_RATIO"] = np.where(exp["USED"] & (exp["PREMIUM_USED"] > 0), exp["ULTIMATE"] / exp["PREMIUM_USED"], np.nan)
+    # The class's own long run (every usable year, capped and developed, its large claims loaded back): the
+    # complement when its department has no benchmark
+    run = exp[exp["USED"]].groupby(CLASS).agg(L_PREMIUM=("PREMIUM_USED", "sum"), L_CAPPED=("CAPPED", "sum"),
+                                              L_CLAIMS=("CLAIMS", "sum"), L_FIRST=("POLICY_YEAR", "min"),
+                                              L_LAST=("POLICY_YEAR", "max"))
+    run["LONG_RUN_LR"] = (run["L_CAPPED"] / run["L_PREMIUM"].where(run["L_PREMIUM"] > 0)
+                          + load.reindex(run.index).fillna(0.0))
+    exp = exp[exp["POLICY_YEAR"].between(first, cur)].copy()
     codes = q.groupby(CLASS)["CLASS_NO"].first().reset_index()        # the warehouse's class code
     exp = exp.merge(codes, on=CLASS, how="left")
     exp[[c for c in exp.columns if c not in ("IBNR", "ULTIMATE", "CAPPED_SHARE")] + ["IBNR", "ULTIMATE"]].to_csv(
@@ -200,6 +217,13 @@ def main() -> None:
     dep["COMPLEMENT_SOURCE"] = np.where(dep["BENCHMARK"].notna(), "department blended with its benchmark",
                                         "department experience only (no benchmark set)")
     cls = cls.join(dep[["COMPLEMENT_LR", "COMPLEMENT_SOURCE"]], on="DEPARTMENT")
+    cls = cls.join(run[["LONG_RUN_LR", "L_CLAIMS", "L_FIRST", "L_LAST"]], on=CLASS)
+    own = cls["DEPARTMENT"].map(dep["BENCHMARK"]).isna() & cls["LONG_RUN_LR"].notna()
+    cls.loc[own, "COMPLEMENT_LR"] = cls.loc[own, "LONG_RUN_LR"]
+    cls.loc[own, "COMPLEMENT_SOURCE"] = ("class's own long run " + cls.loc[own, "L_FIRST"].astype(int).astype(str) + "-"
+                                         + cls.loc[own, "L_LAST"].astype(int).astype(str) + " ("
+                                         + cls.loc[own, "L_CLAIMS"].astype(int).astype(str) + " claims; no benchmark set)")
+    cls.loc[cls["COMPLEMENT_SOURCE"].str.startswith("department experience"), "COMPLEMENT_SOURCE"] =         "department experience only (no benchmark set, no long-run premium)"
     cls["CREDIBLE_LR"] = cls["CREDIBILITY_Z"] * cls["LOSS_RATIO"] + (1 - cls["CREDIBILITY_Z"]) * cls["COMPLEMENT_LR"]
     cls["COMMISSION_RATIO"] = cls["COMMISSION"] / cls["PREMIUM"].replace(0, np.nan)
     cls["ADMIN_RATIO"] = cfg["admin"]
@@ -207,7 +231,7 @@ def main() -> None:
     cls["TARGET_COMBINED_RATIO"] = cfg["target"]
     cls["INDICATED_CHANGE"] = cls["COMBINED_RATIO"] / cfg["target"] - 1
     cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= 1, "full credibility",
-                             np.where(cls["COMPLEMENT_SOURCE"].str.startswith("department experience"),
+                             np.where(cls["DEPARTMENT"].map(dep["BENCHMARK"]).isna(),
                                       "low confidence: no benchmark", "partly credible"))
     cls["DEVELOPMENT"] = cls["DEPARTMENT"].map(dev.groupby("DEPARTMENT")["BASIS"].first())
     cls["BASIS"] = BASIS
@@ -223,7 +247,7 @@ def main() -> None:
                                  + " (" + out["N_YEARS"].astype("Int64").astype(str) + " years)", "")
     cols = CLASS + ["STATUS", "YEARS_USED", "N_YEARS", "PREMIUM_ALL", "PREMIUM", "CLAIMS", "INCURRED", "IBNR", "CAPPED",
                     "CAP",
-                    "EXCESS_LOAD", "LOSS_RATIO", "CREDIBILITY_Z", "COMPLEMENT_LR", "COMPLEMENT_SOURCE", "CREDIBLE_LR",
+                    "EXCESS_LOAD", "LOSS_RATIO", "CREDIBILITY_Z", "LONG_RUN_LR", "COMPLEMENT_LR", "COMPLEMENT_SOURCE", "CREDIBLE_LR",
                     "COMMISSION_RATIO", "ADMIN_RATIO", "COMBINED_RATIO", "TARGET_COMBINED_RATIO", "INDICATED_CHANGE",
                     "DEVELOPMENT", "BASIS"]
     out = out.merge(codes, on=CLASS, how="left")

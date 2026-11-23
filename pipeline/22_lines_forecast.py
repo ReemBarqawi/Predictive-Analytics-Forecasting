@@ -52,12 +52,16 @@ PATTERN_YEARS = 3              # method constants
 MIN_ORIGINS = 3
 MIN_BAND_POINTS = 5
 MAX_BASE_AGE = 1
+LARGE_QUANTILE = 0.99          # a line's large claims: above this quantile of its own claims (the Forecast page leaves them out)
+MIN_CAP_CLAIMS = 50            # a class with fewer claims takes its department's quantile
 Z_80 = 1.2816                  # the normal's 90th percentile: P10-P90 = +/- Z_80 standard deviations
 CLASS = ["DEPARTMENT", "CLASS_DESC"]
 COLUMNS = ["SEGMENT_ID", "MONTH_DATE", "FORECAST_HORIZON", "PERIOD_TYPE", "FORECAST_CLAIMS", "FORECAST_PREMIUM",
            "FORECAST_LOSS_RATIO", "CLAIMS_P10", "CLAIMS_P90", "PREMIUM_P10", "PREMIUM_P90", "FORECAST_CLAIM_COUNT",
            "FORECAST_AVG_SEVERITY", "SEASONAL_INDEX", "MODEL_TYPE", "MODEL_WAPE", "BIAS_CORRECTION",
-           "LOSS_RATIO_P10", "LOSS_RATIO_P90", "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS", "DEPARTMENT", "CLASS_DESC"]
+           "LOSS_RATIO_P10", "LOSS_RATIO_P90", "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS", "DEPARTMENT", "CLASS_DESC",
+           "FORECAST_RENEWAL_CLAIMS",   # empty: no renewal split for these lines (motor plan B6)
+           "CLAIMS_LARGE"]              # part of FORECAST_CLAIMS above the class's large-claim cap
 
 
 def _log(m: str) -> None:
@@ -68,8 +72,9 @@ def monthly(p: pd.DataFrame, c: pd.DataFrame) -> pd.DataFrame:
     """Premium, developed claims and claim count by class x written month (policy effective month). A kept claim
     with no policy counts in its accident month."""
     p = p.assign(MONTH=p["POLICY_EFFECTIVE_DATE"].dt.to_period("M"))
-    pm = p.drop_duplicates(["POLICY_NO", "POLICY_YEAR"])[["POLICY_NO", "POLICY_YEAR", "MONTH"]]
-    c = c.merge(pm, on=["POLICY_NO", "POLICY_YEAR"], how="left")
+    pm = (p.drop_duplicates(["POLICY_NO", "POLICY_YEAR"])[["POLICY_NO", "POLICY_YEAR", "MONTH"]]
+          .rename(columns={"POLICY_NO": "MATCHED_POLICY_NO"}))     # the policy step 20 matched, by either rule
+    c = c.merge(pm, on=["MATCHED_POLICY_NO", "POLICY_YEAR"], how="left")
     c["MONTH"] = c["MONTH"].fillna(c["ACC_DATE"].dt.to_period("M"))
     lost = c["MONTH"].isna().sum()
     if lost:
@@ -84,9 +89,35 @@ def monthly(p: pd.DataFrame, c: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
+def large_caps(c: pd.DataFrame) -> pd.Series:
+    """Large-claim cap per class: LARGE_QUANTILE of its own claims with a cost, all usable years. Lines differ too much
+    for one cap (a typical Fire claim is many times a Liabilities claim). Page only: pricing keeps its own (step 21)."""
+    c = c[c["INCURRED"] > 0]
+    g = c.groupby(CLASS)["INCURRED"]
+    own, n = g.quantile(LARGE_QUANTILE), g.size()
+    dep = c.groupby("DEPARTMENT")["INCURRED"].quantile(LARGE_QUANTILE)
+    caps = own.where(n >= MIN_CAP_CLAIMS, dep.reindex(own.index.get_level_values("DEPARTMENT")).to_numpy())
+    for key, cap in caps.items():
+        _log(f"large claims: {' / '.join(key)} above {cap:,.0f} ({n[key]} claims"
+             + ("" if n[key] >= MIN_CAP_CLAIMS else ", department's") + ")")
+    return caps
+
+
+def large_part(m: pd.DataFrame, kp: pd.DataFrame, kc: pd.DataFrame, caps: pd.Series) -> pd.Series:
+    """The large-claims part of each month's developed claims: the claims as they are minus the same claims capped
+    at their class's large-claim cap (large_caps) and developed the same way. So a large claim's effect on
+    the still-to-come estimate goes with it, not only what is recorded."""
+    cap = pd.Series(caps.reindex(pd.MultiIndex.from_frame(kc[CLASS])).to_numpy(), index=kc.index)
+    capped = kc.assign(INCURRED=kc["INCURRED"].where(cap.isna() | (kc["INCURRED"] <= cap), cap))
+    _, pol = develop(kp, capped, policies=True)
+    k = CLASS + ["MONTH"]
+    ex = monthly(pol, capped).set_index(k)["CLAIMS"]
+    return (m["CLAIMS"] - ex.reindex(pd.MultiIndex.from_frame(m[k])).to_numpy()).clip(lower=0.0)
+
+
 def year_table(m: pd.DataFrame, used: pd.DataFrame) -> pd.DataFrame:
     """Class x year totals of the usable years only."""
-    y = m.groupby(CLASS + ["YEAR"])[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT"]].sum().reset_index()
+    y = m.groupby(CLASS + ["YEAR"])[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum().reset_index()
     return y.merge(used, on=CLASS + ["YEAR"], how="inner")
 
 
@@ -94,8 +125,8 @@ def loss_ratios(y: pd.DataFrame, origin: int, years: int, full: float, bench: di
     """Per class: credibility-weighted developed loss ratio and claims per riyal over its usable years in
     [origin - years + 1, origin], toward its department (and the department toward its benchmark, if set)."""
     w = y[y["YEAR"].between(origin - years + 1, origin)]
-    cls = w.groupby(CLASS)[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT"]].sum()
-    dep = w.groupby("DEPARTMENT")[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT"]].sum()
+    cls = w.groupby(CLASS)[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum()
+    dep = w.groupby("DEPARTMENT")[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum()
     d_lr = dep["CLAIMS"] / dep["PREMIUM"].where(dep["PREMIUM"] > 0)
     d_cr = dep["CLAIM_COUNT"] / dep["PREMIUM"].where(dep["PREMIUM"] > 0)
     d_z = np.minimum(1.0, np.sqrt(dep["COUNT"] / full))
@@ -104,10 +135,15 @@ def loss_ratios(y: pd.DataFrame, origin: int, years: int, full: float, bench: di
     z = np.minimum(1.0, np.sqrt(cls["COUNT"] / full))
     dl = d_lr.reindex(cls.index.get_level_values("DEPARTMENT")).to_numpy()
     dc = d_cr.reindex(cls.index.get_level_values("DEPARTMENT")).to_numpy()
+    # the large-claims part of LR, weighted the same way; a benchmark is taken to carry the department's large share
+    d_ll = d_lr * (dep["LARGE"] / dep["CLAIMS"].where(dep["CLAIMS"] > 0)).fillna(0.0)
+    dll = d_ll.reindex(cls.index.get_level_values("DEPARTMENT")).to_numpy()
+    own_ll = (cls["LARGE"] / cls["PREMIUM"].where(cls["PREMIUM"] > 0)).to_numpy()
     own_lr = (cls["CLAIMS"] / cls["PREMIUM"].where(cls["PREMIUM"] > 0)).to_numpy()
     own_cr = (cls["CLAIM_COUNT"] / cls["PREMIUM"].where(cls["PREMIUM"] > 0)).to_numpy()
     return pd.DataFrame({"LR": z * np.where(np.isnan(own_lr), dl, own_lr) + (1 - z) * dl,
-                         "CR": z * np.where(np.isnan(own_cr), dc, own_cr) + (1 - z) * dc, "Z": z}, index=cls.index)
+                         "CR": z * np.where(np.isnan(own_cr), dc, own_cr) + (1 - z) * dc, "Z": z,
+                         "LL": z * np.where(np.isnan(own_ll), dll, own_ll) + (1 - z) * dll}, index=cls.index)
 
 
 def paths(m: pd.DataFrame, years_used: list[int], origin: int, rates: pd.Series | None) -> dict[str, np.ndarray]:
@@ -120,9 +156,10 @@ def paths(m: pd.DataFrame, years_used: list[int], origin: int, rates: pd.Series 
     out = {"same months last year": last["PREMIUM"].to_numpy(),
            "level x month pattern": last["PREMIUM"].sum() * shares.to_numpy(),
            "CLAIMS last year": last["CLAIMS"].to_numpy(), "COUNT last year": last["CLAIM_COUNT"].to_numpy(),
+           "LARGE last year": last["LARGE"].to_numpy(),
            "SHARES": shares.to_numpy()}
     if rates is not None:
-        out["LR"], out["CR"] = float(rates["LR"]), float(rates["CR"])
+        out["LR"], out["CR"], out["LL"] = float(rates["LR"]), float(rates["CR"]), float(rates["LL"])
     return out
 
 
@@ -153,6 +190,7 @@ def main() -> None:
     kp, kc = pricing.kept()
     _, pol = develop(kp, kc, policies=True)
     m = monthly(pol, kc)
+    m["LARGE"] = large_part(m, kp, kc, large_caps(kc))
     q = pd.read_csv(qpath)
     used = q.loc[q["YEAR_STATUS"].isin(["used", "no claims data"]) & (q["POLICY_YEAR"] <= cur), CLASS + ["POLICY_YEAR"]].rename(
         columns={"POLICY_YEAR": "YEAR"})
@@ -229,11 +267,11 @@ def main() -> None:
         c = paths(mc, yrs, base, r)
         prem = c[pick["PREMIUM"][0]]
         if pick["CLAIMS"][0] == "credibility loss ratio":
-            claims, count = prem * c["LR"], prem * c["CR"]
+            claims, count, large = prem * c["LR"], prem * c["CR"], prem * c["LL"]
         elif pick["CLAIMS"][0] == "claims last year":
-            claims, count = c["CLAIMS last year"], c["COUNT last year"]
+            claims, count, large = c["CLAIMS last year"], c["COUNT last year"], c["LARGE last year"]
         else:
-            claims, count = np.full(12, np.nan), np.full(12, np.nan)
+            claims, count, large = (np.full(12, np.nan) for _ in range(3))
         info.update({"BASE_YEAR": base, "LOSS_RATIO": c.get("LR", np.nan), "CREDIBILITY_Z": float(r["Z"]) if r is not None else np.nan,
                      "PREMIUM_12M": prem.sum(), "CLAIMS_12M": np.nansum(claims) if not np.isnan(claims).all() else np.nan,
                      "STATUS": "forecast" if base == cur else f"forecast resting on {base}: {cur} not usable (step 20)"})
@@ -247,7 +285,7 @@ def main() -> None:
             for i in range(h):
                 rows.append({"MONTH_DATE": months[i].to_timestamp(), "FORECAST_HORIZON": f"{h}M", "PERIOD_TYPE": "forecast",
                              "FORECAST_PREMIUM": prem[i], "FORECAST_CLAIMS": claims[i], "FORECAST_CLAIM_COUNT": count[i],
-                             "SEASONAL_INDEX": c["SHARES"][months[i].month - 1] * 12, "MODEL_TYPE": label,
+                             "CLAIMS_LARGE": large[i], "SEASONAL_INDEX": c["SHARES"][months[i].month - 1] * 12, "MODEL_TYPE": label,
                              "MODEL_WAPE": info.get("PREMIUM_ERROR_12M", np.nan), "BIAS_CORRECTION": 1.0,
                              "H": h, **info})
     meth = pd.DataFrame(meth_rows)
@@ -296,9 +334,9 @@ def main() -> None:
     act = pd.DataFrame({"MONTH_DATE": act["MONTH"].dt.to_timestamp(), "FORECAST_HORIZON": "ACTUAL", "PERIOD_TYPE": "actual",
                         "FORECAST_PREMIUM": act["PREMIUM"], "FORECAST_CLAIMS": act["CLAIMS"],
                         "FORECAST_CLAIM_COUNT": act["CLAIM_COUNT"], "SEASONAL_INDEX": 1.0, "MODEL_TYPE": "actual",
-                        "DEPARTMENT": act["DEPARTMENT"], "CLASS_DESC": act["CLASS_DESC"]})
+                        "DEPARTMENT": act["DEPARTMENT"], "CLASS_DESC": act["CLASS_DESC"], "CLAIMS_LARGE": act["LARGE"]})
     no_claims = ~act.set_index(["DEPARTMENT", "CLASS_DESC"]).index.isin(list(has_claims))
-    act.loc[no_claims, ["FORECAST_CLAIMS", "FORECAST_CLAIM_COUNT"]] = np.nan
+    act.loc[no_claims, ["FORECAST_CLAIMS", "FORECAST_CLAIM_COUNT", "CLAIMS_LARGE"]] = np.nan
     out = pd.concat([act, fc], ignore_index=True)
     if len(out):
         out["SEGMENT_ID"] = out["CLASS_DESC"]
