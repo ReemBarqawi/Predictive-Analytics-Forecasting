@@ -55,6 +55,7 @@ MODEL_STEPS = [
     (10, "10_underwriting_pnl.py"),
     (12, "12_report_window.py"),
     (15, "15_official_alerts.py"),   # the alerts at the approved target: needs steps 5, 9, 11 and 12
+    (26, "26_claim_patterns.py"),    # report only: calendar patterns in motor claims
     (19, "19_data_breaks.py"),       # report only: changes in the data and the training windows chosen
 ]
 GATE = (13, "13_reconcile.py")      # always closes a run: a failure means do not refresh the report

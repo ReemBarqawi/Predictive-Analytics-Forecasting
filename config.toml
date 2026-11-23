@@ -225,3 +225,80 @@ subject   = "Management alerts: {act_now} to act on now · data to {cutoff}"
 # Step 13: two amounts agree within the larger of these
 tolerance_sar = 1.0
 tolerance_share = 0.00001     # 0.001% of the amount
+
+# Step 26 (patterns in claims). Company setting: the holidays to test, one entry per year, and periods to leave out
+# because they were not normal (a lockdown). Saudi dates; add each new year.
+[calendar]
+unusual_periods = [["2020-03-15", "2020-06-20"]]   # Covid lockdown
+[[calendar.holidays]]
+name = "Ramadan"
+start = "2019-05-06"
+end = "2019-06-03"
+[[calendar.holidays]]
+name = "Ramadan"
+start = "2020-04-24"
+end = "2020-05-23"
+[[calendar.holidays]]
+name = "Ramadan"
+start = "2021-04-13"
+end = "2021-05-12"
+[[calendar.holidays]]
+name = "Ramadan"
+start = "2022-04-02"
+end = "2022-05-01"
+[[calendar.holidays]]
+name = "Ramadan"
+start = "2023-03-23"
+end = "2023-04-20"
+[[calendar.holidays]]
+name = "Ramadan"
+start = "2024-03-11"
+end = "2024-04-09"
+[[calendar.holidays]]
+name = "Eid al-Fitr week"
+start = "2019-06-04"
+end = "2019-06-10"
+[[calendar.holidays]]
+name = "Eid al-Fitr week"
+start = "2020-05-24"
+end = "2020-05-30"
+[[calendar.holidays]]
+name = "Eid al-Fitr week"
+start = "2021-05-13"
+end = "2021-05-19"
+[[calendar.holidays]]
+name = "Eid al-Fitr week"
+start = "2022-05-02"
+end = "2022-05-08"
+[[calendar.holidays]]
+name = "Eid al-Fitr week"
+start = "2023-04-21"
+end = "2023-04-27"
+[[calendar.holidays]]
+name = "Eid al-Fitr week"
+start = "2024-04-10"
+end = "2024-04-16"
+[[calendar.holidays]]
+name = "Eid al-Adha week"
+start = "2019-08-10"
+end = "2019-08-16"
+[[calendar.holidays]]
+name = "Eid al-Adha week"
+start = "2020-07-30"
+end = "2020-08-05"
+[[calendar.holidays]]
+name = "Eid al-Adha week"
+start = "2021-07-19"
+end = "2021-07-25"
+[[calendar.holidays]]
+name = "Eid al-Adha week"
+start = "2022-07-08"
+end = "2022-07-14"
+[[calendar.holidays]]
+name = "Eid al-Adha week"
+start = "2023-06-27"
+end = "2023-07-03"
+[[calendar.holidays]]
+name = "Eid al-Adha week"
+start = "2024-06-15"
+end = "2024-06-21"
