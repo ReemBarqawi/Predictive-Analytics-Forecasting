@@ -1,0 +1,65 @@
+/// Other lines: past error of the chosen method and of repeating last year; claims without large claims (step 22).
+table fact_line_error
+	lineageTag: 3e080de8-9eba-401c-99d7-90df923a6307
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 5de4f239-9cc7-4a4f-90b0-3f36ee3002ff
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+	column SERIES
+		dataType: string
+		lineageTag: e6964b49-8b73-40a6-a42e-68fee861e454
+		summarizeBy: none
+		sourceColumn: SERIES
+
+	column HORIZON
+		dataType: string
+		lineageTag: 9dd738e0-bb22-4008-9d5e-3b8fdf677e9a
+		summarizeBy: none
+		sourceColumn: HORIZON
+
+	column ERROR
+		dataType: double
+		lineageTag: be030d9b-41fc-4c71-be63-c190badd3d7d
+		summarizeBy: none
+		sourceColumn: ERROR
+
+	column BENCHMARK
+		dataType: double
+		lineageTag: b164b0e7-dff5-49ef-b403-fb03cd39a2f0
+		summarizeBy: none
+		sourceColumn: BENCHMARK
+
+	column N_ORIGINS
+		dataType: double
+		lineageTag: 33e93a37-40f6-4046-96e9-790a009ad4bd
+		summarizeBy: none
+		sourceColumn: N_ORIGINS
+
+	column CLAIMS
+		dataType: double
+		lineageTag: d514b537-4046-479b-9b80-6e2b041e0b07
+		summarizeBy: none
+		sourceColumn: CLAIMS
+
+	column TESTED
+		dataType: boolean
+		lineageTag: d4376cb7-e91b-4511-a497-094baead4253
+		summarizeBy: none
+		sourceColumn: TESTED
+
+	partition fact_line_error = m
+		mode: import
+		source =
+				let
+				    Types = {{"CLASS_DESC", type text}, {"SERIES", type text}, {"HORIZON", type text}, {"ERROR", type number}, {"BENCHMARK", type number}, {"N_ORIGINS", type number}, {"CLAIMS", type number}, {"TESTED", type logical}},
+				    Names = List.Transform(Types, each _{0}),
+				    File = "02_facts\fact_line_error.csv",
+				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Typed = Table.TransformColumnTypes(Read, Types, "en-US")
+				in
+				    Typed
+

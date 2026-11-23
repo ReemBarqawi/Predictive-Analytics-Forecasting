@@ -1,0 +1,48 @@
+/// Ways to forecast motor premium, each one's backtest error, and the one chosen (step 07).
+table fact_forecast_premium_method
+	lineageTag: f9db1aff-ecc6-4830-bcec-b3261f0424ff
+
+	column METHOD
+		dataType: string
+		lineageTag: bc781203-62c4-490d-8290-d2891a77df21
+		summarizeBy: none
+		sourceColumn: METHOD
+
+	column ERROR
+		dataType: double
+		lineageTag: a75a4f88-5d2c-4b19-a637-619f9eed35c7
+		summarizeBy: none
+		sourceColumn: ERROR
+
+	column STD_ERROR
+		dataType: double
+		lineageTag: 5b885321-5e85-465e-87f0-5f3e0ce6f85f
+		summarizeBy: none
+		sourceColumn: STD_ERROR
+
+	column N_ORIGINS
+		dataType: double
+		lineageTag: 198d014d-4622-40a7-b7c0-a486a3c486ae
+		summarizeBy: none
+		sourceColumn: N_ORIGINS
+
+	column CHOSEN
+		dataType: boolean
+		lineageTag: d16b28c7-ea64-48e1-a63c-47c71ed84dbc
+		summarizeBy: none
+		sourceColumn: CHOSEN
+
+	partition fact_forecast_premium_method = m
+		mode: import
+		source =
+				let
+				    // Columns by name; empty when the step did not write the file
+				    Types = {{"METHOD", type text}, {"ERROR", type number}, {"STD_ERROR", type number}, {"N_ORIGINS", type number}, {"CHOSEN", type logical}},
+				    Names = List.Transform(Types, each _{0}),
+				    File = "02_facts\fact_forecast_premium_method.csv",
+				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Typed = Table.TransformColumnTypes(Read, Types, "en-US")
+				in
+				    Typed
+

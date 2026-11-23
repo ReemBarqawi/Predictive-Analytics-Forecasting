@@ -1,0 +1,66 @@
+/// Motor's loss ratio trend and its parts (step 07). One row.
+table fact_trend_factor
+	lineageTag: a8d2899a-613a-40de-822c-bf090da8a196
+
+	column TREND_FACTOR
+		dataType: double
+		lineageTag: 311bc7eb-b26e-4729-ba38-53a762081ca5
+		summarizeBy: none
+		sourceColumn: TREND_FACTOR
+
+	column TREND_FACTOR_RAW
+		dataType: double
+		lineageTag: 2ce8a2a4-f36d-490d-a6f5-c63725cea101
+		summarizeBy: none
+		sourceColumn: TREND_FACTOR_RAW
+
+	column BIAS_PTS
+		dataType: double
+		lineageTag: 24562576-2c4d-42e2-8c5a-4230ea05ff95
+		summarizeBy: none
+		sourceColumn: BIAS_PTS
+
+	column N_ORIGINS
+		dataType: double
+		lineageTag: dd12e5ca-5c23-43c4-94fb-91bc0a53a5dd
+		summarizeBy: none
+		sourceColumn: N_ORIGINS
+
+	column ERROR_CORRECTED_PTS
+		dataType: double
+		lineageTag: ea028189-5899-452f-971c-3bce993aa9a6
+		summarizeBy: none
+		sourceColumn: ERROR_CORRECTED_PTS
+
+	column ERROR_NO_CHANGE_PTS
+		dataType: double
+		lineageTag: 067d09bf-d8e4-4d9f-a197-c44946d6a5c3
+		summarizeBy: none
+		sourceColumn: ERROR_NO_CHANGE_PTS
+
+	column FREQUENCY_CHANGE
+		dataType: double
+		lineageTag: ab136905-f62d-432f-9ca2-fb448aa0fedb
+		summarizeBy: none
+		sourceColumn: FREQUENCY_CHANGE
+
+	column SEVERITY_CHANGE
+		dataType: double
+		lineageTag: 8a22041c-ace9-4ceb-854d-a23e61745e92
+		summarizeBy: none
+		sourceColumn: SEVERITY_CHANGE
+
+	partition fact_trend_factor = m
+		mode: import
+		source =
+				let
+				    // Columns by name; empty when the step did not write the file
+				    Types = {{"TREND_FACTOR", type number}, {"TREND_FACTOR_RAW", type number}, {"BIAS_PTS", type number}, {"N_ORIGINS", type number}, {"ERROR_CORRECTED_PTS", type number}, {"ERROR_NO_CHANGE_PTS", type number}, {"FREQUENCY_CHANGE", type number}, {"SEVERITY_CHANGE", type number}},
+				    Names = List.Transform(Types, each _{0}),
+				    File = "02_facts\fact_trend_factor.csv",
+				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Typed = Table.TransformColumnTypes(Read, Types, "en-US")
+				in
+				    Typed
+

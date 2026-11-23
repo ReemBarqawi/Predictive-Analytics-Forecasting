@@ -92,6 +92,14 @@ ref table fact_line_quality
 ref table fact_line_experience
 ref table 'WI Lever'
 ref table 'WI Mode'
+ref table fact_trend_factor
+ref table fact_forecast_premium_method
+ref table fact_forecast_claims_method
+ref table fact_line_forecast_method
+ref table fact_claim_patterns
+ref table 'MR Error Rows'
+ref table fact_line_error
+ref table 'MR Line'
 
 ref cultureInfo en-US
 

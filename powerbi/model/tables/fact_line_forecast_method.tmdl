@@ -1,0 +1,66 @@
+/// Other lines: method chosen per class and its backtest error for 12 months (step 22).
+table fact_line_forecast_method
+	lineageTag: 790718de-b876-458d-b1a0-1c865c14ec03
+
+	column DEPARTMENT
+		dataType: string
+		lineageTag: c5296b55-1159-487c-bd3b-87964b2397e9
+		summarizeBy: none
+		sourceColumn: DEPARTMENT
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 132dfa69-1b78-490a-a1bd-28e73e137163
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+	column PREMIUM_METHOD
+		dataType: string
+		lineageTag: fd5b6527-4737-4401-8cab-318d5a2f328e
+		summarizeBy: none
+		sourceColumn: PREMIUM_METHOD
+
+	column PREMIUM_ERROR_12M
+		dataType: double
+		lineageTag: 3cdb957a-f9e5-4e7f-b4b4-bcebac2b22e9
+		summarizeBy: none
+		sourceColumn: PREMIUM_ERROR_12M
+
+	column CLAIMS_METHOD
+		dataType: string
+		lineageTag: b8b9f110-d403-4edd-8ba0-9a670926e367
+		summarizeBy: none
+		sourceColumn: CLAIMS_METHOD
+
+	column CLAIMS_ERROR_12M
+		dataType: double
+		lineageTag: dda45c90-0a2c-4300-a2e1-5c0f97b27cd0
+		summarizeBy: none
+		sourceColumn: CLAIMS_ERROR_12M
+
+	column CLAIMS_ORIGINS
+		dataType: double
+		lineageTag: f0d40cc9-b099-4fbe-a907-4946851aeaab
+		summarizeBy: none
+		sourceColumn: CLAIMS_ORIGINS
+
+	column STATUS
+		dataType: string
+		lineageTag: 5a378e34-f9f1-46e2-9755-b466f762ee8e
+		summarizeBy: none
+		sourceColumn: STATUS
+
+	partition fact_line_forecast_method = m
+		mode: import
+		source =
+				let
+				    // Columns by name; empty when the step did not write the file
+				    Types = {{"DEPARTMENT", type text}, {"CLASS_DESC", type text}, {"PREMIUM_METHOD", type text}, {"PREMIUM_ERROR_12M", type number}, {"CLAIMS_METHOD", type text}, {"CLAIMS_ERROR_12M", type number}, {"CLAIMS_ORIGINS", type number}, {"STATUS", type text}},
+				    Names = List.Transform(Types, each _{0}),
+				    File = "02_facts\fact_line_forecast_method.csv",
+				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Typed = Table.TransformColumnTypes(Read, Types, "en-US")
+				in
+				    Typed
+

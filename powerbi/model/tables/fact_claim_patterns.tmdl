@@ -1,0 +1,107 @@
+/// Calendar patterns in motor claims (step 26). HOLDS = same direction every year, at least 3%, and passes the false-discovery check. No model reads these.
+table fact_claim_patterns
+	lineageTag: bc773de2-2147-4e19-977c-da3e23c90c19
+
+	column PATTERN_GROUP
+		dataType: string
+		lineageTag: 2f77ed7e-f20c-4289-b144-6e9b666fcdbe
+		summarizeBy: none
+		sourceColumn: PATTERN_GROUP
+
+	column PATTERN
+		dataType: string
+		lineageTag: 7d84e5c0-637c-4725-8046-150f59c062be
+		summarizeBy: none
+		sourceColumn: PATTERN
+		sortByColumn: ORDER
+
+	column SORT
+		dataType: double
+		lineageTag: 90d02106-4ea6-45c9-8f26-68673eda7c67
+		summarizeBy: none
+		sourceColumn: SORT
+
+	column MEASURE
+		dataType: string
+		lineageTag: ef6159b5-a784-4111-b260-b133a2ab4023
+		summarizeBy: none
+		sourceColumn: MEASURE
+
+	column EFFECT
+		dataType: double
+		lineageTag: 280a3760-7fc8-44dc-87ae-5a69ccd569b3
+		summarizeBy: none
+		sourceColumn: EFFECT
+
+	column LOWEST
+		dataType: double
+		lineageTag: 72bf2241-e114-414c-9004-4b40b8c7f293
+		summarizeBy: none
+		sourceColumn: LOWEST
+
+	column HIGHEST
+		dataType: double
+		lineageTag: 13e18cfb-cd95-490e-bc2b-5ca5177c3e07
+		summarizeBy: none
+		sourceColumn: HIGHEST
+
+	column YEARS
+		dataType: double
+		lineageTag: 812628e0-ba30-4648-b14d-32aa3da87e39
+		summarizeBy: none
+		sourceColumn: YEARS
+
+	column FIRST_YEAR
+		dataType: double
+		lineageTag: bc176349-b722-4d5f-9e8d-238f1f30052d
+		summarizeBy: none
+		sourceColumn: FIRST_YEAR
+
+	column LAST_YEAR
+		dataType: double
+		lineageTag: e58c84c2-4455-452f-9043-12e1ea4310e7
+		summarizeBy: none
+		sourceColumn: LAST_YEAR
+
+	column HOLDS
+		dataType: boolean
+		lineageTag: f524cc46-322e-4668-ae3f-7fdc77d340eb
+		summarizeBy: none
+		sourceColumn: HOLDS
+
+	column TEXT
+		dataType: string
+		lineageTag: 8259de81-17f8-4e05-a37f-db9a2f645871
+		summarizeBy: none
+		sourceColumn: TEXT
+
+	column ORDER
+		dataType: double
+		lineageTag: eb306c4e-b957-4687-bc12-82d4c68d8413
+		summarizeBy: none
+		sourceColumn: ORDER
+
+	column LINE
+		dataType: string
+		lineageTag: a6d00463-468d-45ce-9e68-24a6d59bdb41
+		summarizeBy: none
+		sourceColumn: LINE
+
+	partition fact_claim_patterns = m
+		mode: import
+		source =
+				let
+				    // Columns by name; empty when step 26 did not write the file (no vehicle data)
+				    Types = {{"LINE", type text}, {"PATTERN_GROUP", type text}, {"PATTERN", type text}, {"SORT", type number}, {"MEASURE", type text}, {"EFFECT", type number}, {"LOWEST", type number}, {"HIGHEST", type number}, {"YEARS", type number}, {"FIRST_YEAR", type number}, {"LAST_YEAR", type number}, {"HOLDS", type logical}, {"TEXT", type text}},
+				    Names = List.Transform(Types, each _{0}),
+				    File = "02_facts\fact_claim_patterns.csv",
+				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Typed = Table.TransformColumnTypes(Read, Types, "en-US"),
+				    Suffix = (m) => if m = "Cost per claim" then " (cost per claim)" else if Text.StartsWith(m, "Premium written") then " (premium)" else if m = "Claims" then " (claims)" else "",
+				    Step = (m) => if m = "Cost per claim" then 1000 else if m = "Premium written" then 2000 else if Text.StartsWith(m, "Premium written") then 2000 else if m = "Claims" then 3000 else 0,
+				    Labelled = Table.AddColumn(Typed, "ORDER", each Step([MEASURE]) + (if [PATTERN_GROUP] = "Holiday" then 100 else if [PATTERN_GROUP] = "Month" then 200 else 300) + [SORT], type number),
+				    Ordered = Table.FromRecords(Table.TransformRows(Labelled, (r) => Record.TransformFields(r, {"PATTERN", each _ & Suffix(r[MEASURE])})), Value.Type(Labelled))
+				in
+				    Ordered
+

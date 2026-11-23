@@ -242,18 +242,21 @@ table fact_forecast_seasonal
 	column CLAIMS_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[FORECAST_CLAIMS] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
 		dataType: double
 		isHidden
+		lineageTag: 95b37a4d-ca38-49ec-bc29-cceac2482c67
 		summarizeBy: none
 
 	/// FORECAST_RENEWAL_CLAIMS without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
 	column RENEWAL_CLAIMS_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[FORECAST_RENEWAL_CLAIMS] ), fact_forecast_seasonal[FORECAST_RENEWAL_CLAIMS] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
 		dataType: double
 		isHidden
+		lineageTag: 5e66ef91-b905-433b-b092-1d3acfbfbdd5
 		summarizeBy: none
 
 	/// Range without large claims, from the pipeline (other lines: backtest without large claims, step 22; motor: the book's monthly band on claims without large claims, step 07).
 	column CLAIMS_P10_EX_LARGE
 		dataType: double
 		isHidden
+		lineageTag: 01fb2899-9629-4876-b372-63b02cfabc66
 		summarizeBy: none
 		sourceColumn: CLAIMS_P10_EX_LARGE
 
@@ -261,6 +264,7 @@ table fact_forecast_seasonal
 	column CLAIMS_P90_EX_LARGE
 		dataType: double
 		isHidden
+		lineageTag: 1c86ac1d-8160-479e-a129-bd2ee23a3934
 		summarizeBy: none
 		sourceColumn: CLAIMS_P90_EX_LARGE
 
@@ -268,6 +272,7 @@ table fact_forecast_seasonal
 	column LOSS_RATIO_P10_EX_LARGE
 		dataType: double
 		isHidden
+		lineageTag: d6a77b32-1c10-4b6c-8c6e-ce2d4dee6965
 		summarizeBy: none
 		sourceColumn: LOSS_RATIO_P10_EX_LARGE
 
@@ -275,6 +280,7 @@ table fact_forecast_seasonal
 	column LOSS_RATIO_P90_EX_LARGE
 		dataType: double
 		isHidden
+		lineageTag: 2a0fc9dd-2fe6-408d-91bf-386c4b1734ca
 		summarizeBy: none
 		sourceColumn: LOSS_RATIO_P90_EX_LARGE
 

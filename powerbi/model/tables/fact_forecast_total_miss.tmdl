@@ -42,6 +42,7 @@ table fact_forecast_total_miss
 	column CLAIMS_EX
 		dataType: double
 		isHidden
+		lineageTag: f76749d0-8627-4279-b085-b504a62d7e91
 		summarizeBy: none
 		sourceColumn: CLAIMS_EX
 
@@ -49,6 +50,7 @@ table fact_forecast_total_miss
 	column LOSS_RATIO_EX
 		dataType: double
 		isHidden
+		lineageTag: d5155e3d-f706-4357-8d01-eafff90784d2
 		summarizeBy: none
 		sourceColumn: LOSS_RATIO_EX
 

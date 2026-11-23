@@ -1,0 +1,43 @@
+/// Line picker of the model result page: the motor book and every class with a forecast.
+table 'MR Line'
+	lineageTag: 8d038c8f-3e03-418a-bb57-e98214823cb7
+
+	column Line
+		dataType: string
+		lineageTag: a47fe42c-3c9d-44ee-9f24-826d12c648bb
+		summarizeBy: none
+		sourceColumn: [Line]
+		sortByColumn: Order
+
+	column Segment
+		dataType: string
+		isHidden
+		lineageTag: 794de9df-02c3-48f5-94af-f96e2e30ea92
+		summarizeBy: none
+		sourceColumn: [Segment]
+
+	column Motor
+		dataType: boolean
+		isHidden
+		lineageTag: 84bbbff3-a522-4d39-94ee-9cf44c859b31
+		summarizeBy: none
+		sourceColumn: [Motor]
+
+	column Order
+		dataType: int64
+		isHidden
+		lineageTag: f6b24f09-6e5b-4c31-aa7f-54818d82e17d
+		summarizeBy: none
+		sourceColumn: [Order]
+
+	partition 'MR Line' = calculated
+		source =
+				VAR mc = DISTINCT ( fact_earned_premium[CLASS_DESC] )
+				VAR b = ADDCOLUMNS ( CALCULATETABLE ( DISTINCT ( fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast" ), "@P", CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[FORECAST_HORIZON] = "12M", fact_forecast_seasonal[PERIOD_TYPE] = "forecast" ) )
+				VAR k = FILTER ( b, [@P] > 0 )
+				RETURN SELECTCOLUMNS ( k,
+				    "Line", IF ( fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", "All motor", fact_forecast_seasonal[SEGMENT_ID] ),
+				    "Segment", fact_forecast_seasonal[SEGMENT_ID],
+				    "Motor", fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO" || fact_forecast_seasonal[SEGMENT_ID] IN mc,
+				    "Order", IF ( fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", 1, IF ( fact_forecast_seasonal[SEGMENT_ID] IN mc, 100, 200 ) + RANKX ( k, [@P], , DESC, DENSE ) ) )
+
