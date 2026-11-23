@@ -906,13 +906,23 @@ def total_misses(bt: pd.DataFrame, model: str, shown: pd.DataFrame, written: boo
         "F_COUNT": (b["PRED_CLAIM_COUNT"] / b["PRED_EARNED_PREMIUM"]).to_numpy() * prem * claims_scale,
         "A_PREMIUM": actual["EARNED_PREMIUM"].to_numpy(), "A_CLAIMS": actual["CLAIMS_COST"].to_numpy(),
         "A_COUNT": actual["CLAIM_COUNT"].to_numpy()})
+    # Without large claims, as the page shows them: the actual without its large part, the forecast without the
+    # large share of the 12 months before its origin (the rule of build_rows)
+    part = next((c for c in ("CLAIMS_LARGE", "CLAIMS_EXCESS") if c in shown), None)
+    large = shown[part] if part else pd.Series(0.0, index=shown.index)
+    last12 = {o: shown.index[(shown.index <= o) & (shown.index > o - 12)] for o in months["ORIGIN"].unique()}
+    share = {o: (float(np.clip(large[i].sum() / shown.loc[i, "CLAIMS_COST"].sum(), 0.0, 1.0))
+                 if len(i) and shown.loc[i, "CLAIMS_COST"].sum() > 0 else 0.0) for o, i in last12.items()}
+    months["F_CLAIMS_EX"] = months["F_CLAIMS"] * (1 - months["ORIGIN"].map(share).astype(float))
+    months["A_CLAIMS_EX"] = months["A_CLAIMS"] - large.reindex(b["MONTH"]).to_numpy()
     rows = []
     for h in FORECAST_HORIZONS:
         full = months[months["STEP"] <= h].groupby("ORIGIN").filter(lambda g: len(g) == h)
         tot = full.drop(columns="STEP").groupby("ORIGIN").sum()
-        raw = pd.DataFrame({s: tot[f"A_{s}"] / tot[f"F_{s}"] for s in ("PREMIUM", "CLAIMS", "COUNT")})
+        raw = pd.DataFrame({s: tot[f"A_{s}"] / tot[f"F_{s}"] for s in ("PREMIUM", "CLAIMS", "COUNT", "CLAIMS_EX")})
         raw["LOSS_RATIO"] = raw["CLAIMS"] / raw["PREMIUM"]
         raw["SEVERITY"] = raw["CLAIMS"] / raw["COUNT"]
+        raw["LOSS_RATIO_EX"] = raw["CLAIMS_EX"] / raw["PREMIUM"]
         rows.append((raw / raw.median()).assign(HORIZON=f"{h}M", N_ORIGINS=len(raw),
                                                 **{f"RAW_MEDIAN_{c}": raw[c].median() for c in raw}).reset_index())
     out = pd.concat(rows, ignore_index=True)
@@ -1146,6 +1156,10 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
                 "MONTH_DATE": m.to_timestamp(), "FORECAST_HORIZON": f"{h}M", "PERIOD_TYPE": "forecast",
                 "FORECAST_CLAIMS": r["CLAIMS_COST"], "FORECAST_PREMIUM": prem,
                 "CLAIMS_LARGE": r["CLAIMS_COST"] * large_share,
+                "CLAIMS_P10_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) * bc[0],
+                "CLAIMS_P90_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) * bc[1],
+                "LOSS_RATIO_P10_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) / prem * bl[0] if prem > 0 else np.nan,
+                "LOSS_RATIO_P90_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) / prem * bl[1] if prem > 0 else np.nan,
                 "CLAIMS_P10": r["CLAIMS_COST"] * bc[0], "CLAIMS_P90": r["CLAIMS_COST"] * bc[1],
                 "PREMIUM_P10": prem * bp[0], "PREMIUM_P90": prem * bp[1],
                 "LOSS_RATIO_P10": r["CLAIMS_COST"] / prem * bl[0] if prem > 0 else np.nan,
@@ -1175,6 +1189,7 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
             "LOSS_RATIO_P10", "LOSS_RATIO_P90",     # added 2026-11-11: last, so older report queries still read the first 17
             "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS",   # added 2026-11-12 (plan B3)
             "FORECAST_RENEWAL_CLAIMS",                      # added 2026-11-18 (plan B6)
+            "CLAIMS_P10_EX_LARGE", "CLAIMS_P90_EX_LARGE", "LOSS_RATIO_P10_EX_LARGE", "LOSS_RATIO_P90_EX_LARGE",   # ranges without large claims
             "CLAIMS_LARGE"]                                 # added 2026-11-22: part of FORECAST_CLAIMS above the cap
     return out[cols]
 

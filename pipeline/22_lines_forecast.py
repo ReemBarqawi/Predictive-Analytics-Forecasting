@@ -61,6 +61,7 @@ COLUMNS = ["SEGMENT_ID", "MONTH_DATE", "FORECAST_HORIZON", "PERIOD_TYPE", "FOREC
            "FORECAST_AVG_SEVERITY", "SEASONAL_INDEX", "MODEL_TYPE", "MODEL_WAPE", "BIAS_CORRECTION",
            "LOSS_RATIO_P10", "LOSS_RATIO_P90", "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS", "DEPARTMENT", "CLASS_DESC",
            "FORECAST_RENEWAL_CLAIMS",   # empty: no renewal split for these lines (motor plan B6)
+           "CLAIMS_P10_EX_LARGE", "CLAIMS_P90_EX_LARGE", "LOSS_RATIO_P10_EX_LARGE", "LOSS_RATIO_P90_EX_LARGE",   # ranges without large claims
            "CLAIMS_LARGE"]              # part of FORECAST_CLAIMS above the class's large-claim cap
 
 
@@ -175,6 +176,37 @@ def wape(b: pd.DataFrame) -> float:
     return float((b["FORECAST"] - b["ACTUAL"]).abs().sum() / den) if len(b) and den > 0 else np.nan
 
 
+def make_bands(cb: pd.DataFrame, departments) -> dict:
+    """P10-P90 per department, horizon and series from the chosen methods' backtest (pooled when thin)."""
+    cb = cb[(cb["FORECAST"] >= 0) & (cb["ACTUAL"] >= 0)]
+    lr = (cb.pivot_table(index=CLASS + ["ORIGIN", "HORIZON"], columns="SERIES", values=["ACTUAL", "FORECAST"])
+          if len(cb) else pd.DataFrame())
+    bands = {}
+    for dept in departments:
+        for h in HORIZONS:
+            for series in ("PREMIUM", "CLAIMS", "LOSS_RATIO"):
+                if series == "LOSS_RATIO":       # actual loss ratio on the forecast premium vs the forecast claims
+                    if lr.empty or ("ACTUAL", "CLAIMS") not in lr.columns:
+                        continue
+                    t = lr.xs(h, level="HORIZON").dropna()
+                    t = t[t[("ACTUAL", "PREMIUM")] > 0]
+                    pairs = pd.DataFrame({"DEPARTMENT": t.index.get_level_values("DEPARTMENT"),
+                                          "ACTUAL": (t[("ACTUAL", "CLAIMS")] / t[("ACTUAL", "PREMIUM")]
+                                                     * t[("FORECAST", "PREMIUM")]).to_numpy(),
+                                          "FORECAST": t[("FORECAST", "CLAIMS")].to_numpy()})
+                else:
+                    pairs = cb[(cb["SERIES"] == series) & (cb["HORIZON"] == h)]
+                own = pairs[pairs["DEPARTMENT"] == dept]
+                pool = own if len(own) >= MIN_BAND_POINTS else pairs
+                if len(pool) >= 2 and (pool["FORECAST"] ** 2).sum() > 0:
+                    # relative root mean square miss, pooled so each origin weighs by its size: a year forecast at
+                    # almost nothing cannot blow the band up
+                    rel = np.sqrt(((pool["ACTUAL"] - pool["FORECAST"]) ** 2).sum() / (pool["FORECAST"] ** 2).sum())
+                    spread = Z_80 * float(rel)
+                    bands[(dept, h, series)] = (max(0.0, 1 - spread), 1 + spread)
+    return bands
+
+
 def main() -> None:
     qpath = S.facts_dir / "fact_line_quality.csv"
     out_path = S.facts_dir / "fact_line_forecast.csv"
@@ -198,7 +230,7 @@ def main() -> None:
     has_claims = set(map(tuple, q.loc[q["YEAR_STATUS"] != "no claims data", CLASS].drop_duplicates().to_numpy()))
 
     # Backtest at every origin with a usable next year
-    bt = []
+    bt, bt_ex = [], []
     for key, yrs in used.groupby(CLASS)["YEAR"]:
         yrs = sorted(yrs)
         mc = m[(m["DEPARTMENT"] == key[0]) & (m["CLASS_DESC"] == key[1])]
@@ -222,15 +254,25 @@ def main() -> None:
                         bt.append({"DEPARTMENT": key[0], "CLASS_DESC": key[1], "ORIGIN": origin, "HORIZON": h,
                                    "SERIES": "CLAIMS", "METHOD": meth, "FORECAST": f[:h].sum(),
                                    "ACTUAL": act["CLAIMS"].to_numpy()[:h].sum(), "ERROR": err(f, act["CLAIMS"].to_numpy(), h)})
+                    # the same forecasts without large claims, for the page's ranges (not for the choice of method)
+                    act_ex = (act["CLAIMS"] - act["LARGE"]).to_numpy()
+                    ex_rate = c["LR"] - c["LL"]
+                    for meth, f in (("claims last year", c["CLAIMS last year"] - c["LARGE last year"]),
+                                    ("credibility loss ratio|same months last year", c["same months last year"] * ex_rate),
+                                    ("credibility loss ratio|level x month pattern", c["level x month pattern"] * ex_rate)):
+                        bt_ex.append({"DEPARTMENT": key[0], "CLASS_DESC": key[1], "ORIGIN": origin, "HORIZON": h,
+                                      "SERIES": "CLAIMS", "METHOD": meth, "FORECAST": f[:h].sum(),
+                                      "ACTUAL": act_ex[:h].sum()})
     bt = pd.DataFrame(bt, columns=["DEPARTMENT", "CLASS_DESC", "ORIGIN", "HORIZON", "SERIES", "METHOD", "FORECAST",
                                    "ACTUAL", "ERROR"])
+    bt_ex = pd.DataFrame(bt_ex, columns=[c for c in bt.columns if c != "ERROR"])
     bt.to_csv(S.facts_dir / "fact_line_forecast_backtest.csv", index=False, encoding="utf-8")
 
     # Choice per class (12-month mean error), then the live forecast from the last usable year
     rates_now = loss_ratios(y, cur, years, full, bench)
     first_month = pd.Period(f"{cur + 1}-01", "M")
     months = pd.period_range(first_month, periods=max(HORIZONS), freq="M")
-    rows, meth_rows, chosen_bt = [], [], []
+    rows, meth_rows, chosen_bt, chosen_ex = [], [], [], []
     for key in sorted(set(map(tuple, q[CLASS].drop_duplicates().to_numpy()))):
         yrs = sorted(used.loc[(used["DEPARTMENT"] == key[0]) & (used["CLASS_DESC"] == key[1]), "YEAR"])
         info = {"DEPARTMENT": key[0], "CLASS_DESC": key[1]}
@@ -280,6 +322,9 @@ def main() -> None:
             if pick[series][0]:
                 chosen_bt.append(bt[(bt["DEPARTMENT"] == key[0]) & (bt["CLASS_DESC"] == key[1])
                                     & (bt["SERIES"] == series) & (bt["METHOD"] == pick[series][2])])
+                src = bt_ex if series == "CLAIMS" else bt
+                chosen_ex.append(src[(src["DEPARTMENT"] == key[0]) & (src["CLASS_DESC"] == key[1])
+                                     & (src["SERIES"] == series) & (src["METHOD"] == pick[series][2])])
         label = f"{pick['PREMIUM'][0]} / {pick['CLAIMS'][0] or 'no claims'} (base {base})"
         for h in HORIZONS:
             for i in range(h):
@@ -291,33 +336,9 @@ def main() -> None:
     meth = pd.DataFrame(meth_rows)
 
     # Bands by horizon from the chosen methods' backtest, per department (pooled when thin)
-    cb = pd.concat(chosen_bt) if chosen_bt else bt.iloc[0:0]
-    cb = cb[(cb["FORECAST"] >= 0) & (cb["ACTUAL"] >= 0)]
-    lr = (cb.pivot_table(index=CLASS + ["ORIGIN", "HORIZON"], columns="SERIES", values=["ACTUAL", "FORECAST"])
-          if len(cb) else pd.DataFrame())
-    bands = {}
-    for dept in meth["DEPARTMENT"].unique():
-        for h in HORIZONS:
-            for series in ("PREMIUM", "CLAIMS", "LOSS_RATIO"):
-                if series == "LOSS_RATIO":       # actual loss ratio on the forecast premium vs the forecast claims
-                    if lr.empty or ("ACTUAL", "CLAIMS") not in lr.columns:
-                        continue
-                    t = lr.xs(h, level="HORIZON").dropna()
-                    t = t[t[("ACTUAL", "PREMIUM")] > 0]
-                    pairs = pd.DataFrame({"DEPARTMENT": t.index.get_level_values("DEPARTMENT"),
-                                          "ACTUAL": (t[("ACTUAL", "CLAIMS")] / t[("ACTUAL", "PREMIUM")]
-                                                     * t[("FORECAST", "PREMIUM")]).to_numpy(),
-                                          "FORECAST": t[("FORECAST", "CLAIMS")].to_numpy()})
-                else:
-                    pairs = cb[(cb["SERIES"] == series) & (cb["HORIZON"] == h)]
-                own = pairs[pairs["DEPARTMENT"] == dept]
-                pool = own if len(own) >= MIN_BAND_POINTS else pairs
-                if len(pool) >= 2 and (pool["FORECAST"] ** 2).sum() > 0:
-                    # relative root mean square miss, pooled so each origin weighs by its size: a year forecast at
-                    # almost nothing cannot blow the band up
-                    rel = np.sqrt(((pool["ACTUAL"] - pool["FORECAST"]) ** 2).sum() / (pool["FORECAST"] ** 2).sum())
-                    spread = Z_80 * float(rel)
-                    bands[(dept, h, series)] = (max(0.0, 1 - spread), 1 + spread)
+    departments = meth["DEPARTMENT"].unique() if len(meth) else []
+    bands = make_bands(pd.concat(chosen_bt) if chosen_bt else bt.iloc[0:0], departments)
+    bands_ex = make_bands(pd.concat(chosen_ex) if chosen_ex else bt_ex.iloc[0:0], departments)
     fc = pd.DataFrame(rows)
     if len(fc):
         for series, col, (lo, hi) in (("PREMIUM", "FORECAST_PREMIUM", ("PREMIUM_P10", "PREMIUM_P90")),
@@ -327,6 +348,10 @@ def main() -> None:
         b = fc.apply(lambda r: bands.get((r["DEPARTMENT"], r["H"], "LOSS_RATIO"), (np.nan, np.nan)), axis=1)
         lr_f = fc["FORECAST_CLAIMS"] / fc["FORECAST_PREMIUM"].where(fc["FORECAST_PREMIUM"] > 0)
         fc["LOSS_RATIO_P10"], fc["LOSS_RATIO_P90"] = lr_f * b.str[0], lr_f * b.str[1]
+        ex = fc["FORECAST_CLAIMS"] - fc["CLAIMS_LARGE"]
+        for series, base in (("CLAIMS", ex), ("LOSS_RATIO", ex / fc["FORECAST_PREMIUM"].where(fc["FORECAST_PREMIUM"] > 0))):
+            b = fc.apply(lambda r: bands_ex.get((r["DEPARTMENT"], r["H"], series), (np.nan, np.nan)), axis=1)
+            fc[f"{series}_P10_EX_LARGE"], fc[f"{series}_P90_EX_LARGE"] = base * b.str[0], base * b.str[1]
 
     # Actual months: the usable years of the experience window; years left out stay blank
     act = m[m["YEAR"].between(cur - years + 1, cur)].merge(used, on=CLASS + ["YEAR"], how="inner")
