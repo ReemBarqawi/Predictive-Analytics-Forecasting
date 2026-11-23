@@ -36,7 +36,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from lines_development import develop
+from lines_development import capped_claims, develop, large_caps
 from settings import S, current_year
 
 LARGE_LOSS_QUANTILE = 0.95     # method constant: few claims, so a lower quantile than motor's 99.5%
@@ -254,6 +254,18 @@ def main() -> None:
     out = out[cols + ["CLASS_NO"]].rename(columns={"CAPPED": "INCURRED_CAPPED", "CAP": "LARGE_LOSS_CAP"}).sort_values(CLASS)
     out.to_csv(S.facts_dir / "fact_line_pricing.csv", index=False, encoding="utf-8")
     seg = segment_results(kp, kc, dev)
+    # The large-claims part of each segment, for the pages that leave it out (prices above do not use it)
+    caps = large_caps(kc)
+    cc = capped_claims(kc, caps)
+    ex = segment_results(kp, cc, develop(kp, cc))
+    k4 = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"]
+    f, e = seg.set_index(k4), ex.set_index(k4)
+    part = pd.DataFrame({"LARGE_CLAIMS": f["ULTIMATE_CLAIMS"] - e["ULTIMATE_CLAIMS"],
+                         "LARGE_REPORTED": f["ACTUAL_ULTIMATE_CLAIMS"] - e["ACTUAL_ULTIMATE_CLAIMS"]}).clip(lower=0.0)
+    paid = kc.assign(INCURRED=kc["TOTAL_PAID"])
+    over = (paid["INCURRED"] - capped_claims(paid, caps)["INCURRED"]).groupby([kc[x] for x in k4]).sum()
+    part["LARGE_PAID"] = over.reindex(part.index, fill_value=0.0)
+    part.reset_index().to_csv(S.facts_dir / "fact_line_claims_large.csv", index=False, encoding="utf-8")
     seg.to_csv(S.facts_dir / "fact_line_segment_performance_by_year.csv", index=False, encoding="utf-8")
     now = seg[seg["POLICY_YEAR"] == cur]
     _log(f"segment results: {len(seg):,} zone x class x type x year rows; {cur}: premium {now['EARNED_PREMIUM'].sum() / 1e6:,.1f}M, "

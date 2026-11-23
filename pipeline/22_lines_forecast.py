@@ -44,7 +44,7 @@ import importlib
 import numpy as np
 import pandas as pd
 
-from lines_development import develop
+from lines_development import MIN_CAP_CLAIMS, capped_claims, develop, large_caps
 from settings import S, current_year
 
 HORIZONS = [3, 6, 12]          # as motor's page
@@ -52,8 +52,6 @@ PATTERN_YEARS = 3              # method constants
 MIN_ORIGINS = 3
 MIN_BAND_POINTS = 5
 MAX_BASE_AGE = 1
-LARGE_QUANTILE = 0.99          # a line's large claims: above this quantile of its own claims (the Forecast page leaves them out)
-MIN_CAP_CLAIMS = 50            # a class with fewer claims takes its department's quantile
 Z_80 = 1.2816                  # the normal's 90th percentile: P10-P90 = +/- Z_80 standard deviations
 CLASS = ["DEPARTMENT", "CLASS_DESC"]
 COLUMNS = ["SEGMENT_ID", "MONTH_DATE", "FORECAST_HORIZON", "PERIOD_TYPE", "FORECAST_CLAIMS", "FORECAST_PREMIUM",
@@ -90,26 +88,11 @@ def monthly(p: pd.DataFrame, c: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
-def large_caps(c: pd.DataFrame) -> pd.Series:
-    """Large-claim cap per class: LARGE_QUANTILE of its own claims with a cost, all usable years. Lines differ too much
-    for one cap (a typical Fire claim is many times a Liabilities claim). Page only: pricing keeps its own (step 21)."""
-    c = c[c["INCURRED"] > 0]
-    g = c.groupby(CLASS)["INCURRED"]
-    own, n = g.quantile(LARGE_QUANTILE), g.size()
-    dep = c.groupby("DEPARTMENT")["INCURRED"].quantile(LARGE_QUANTILE)
-    caps = own.where(n >= MIN_CAP_CLAIMS, dep.reindex(own.index.get_level_values("DEPARTMENT")).to_numpy())
-    for key, cap in caps.items():
-        _log(f"large claims: {' / '.join(key)} above {cap:,.0f} ({n[key]} claims"
-             + ("" if n[key] >= MIN_CAP_CLAIMS else ", department's") + ")")
-    return caps
-
-
 def large_part(m: pd.DataFrame, kp: pd.DataFrame, kc: pd.DataFrame, caps: pd.Series) -> pd.Series:
     """The large-claims part of each month's developed claims: the claims as they are minus the same claims capped
     at their class's large-claim cap (large_caps) and developed the same way. So a large claim's effect on
     the still-to-come estimate goes with it, not only what is recorded."""
-    cap = pd.Series(caps.reindex(pd.MultiIndex.from_frame(kc[CLASS])).to_numpy(), index=kc.index)
-    capped = kc.assign(INCURRED=kc["INCURRED"].where(cap.isna() | (kc["INCURRED"] <= cap), cap))
+    capped = capped_claims(kc, caps)
     _, pol = develop(kp, capped, policies=True)
     k = CLASS + ["MONTH"]
     ex = monthly(pol, capped).set_index(k)["CLAIMS"]

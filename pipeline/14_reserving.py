@@ -36,8 +36,11 @@ Without claim triangles (the synthetic source, whose ULTIMATE_CLAIM already incl
 recorded figures are used as ultimate.
 
 Output: <facts>/fact_claims_ultimate.csv, one row per ZONE x CLASS_DESC x POLICY_TYPE_DESC x POLICY_YEAR
+        <facts>/fact_claims_large.csv, the part of it that is large claims (report pages only)
 """
 from __future__ import annotations
+
+import importlib
 
 import numpy as np
 import pandas as pd
@@ -58,7 +61,7 @@ def _log(m: str) -> None:
     print(f"[reserving] {m}", flush=True)
 
 
-def load(last_q: pd.Period | None):
+def load(last_q: pd.Period | None, cap: float | None = None):
     ep = pd.read_csv(S.facts_dir / "fact_earned_premium.csv",
                      usecols=KEYS + ["MONTH_DATE", "EARNED_PREMIUM"], parse_dates=["MONTH_DATE"])
     pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
@@ -66,6 +69,8 @@ def load(last_q: pd.Period | None):
     cl = pd.read_csv(S.facts_dir / "fact_claim.csv",
                      usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "ACC_DATE", "POLICY_MATCHED", "ULTIMATE_CLAIM"],
                      parse_dates=["ACC_DATE"], low_memory=False)
+    if cap is not None:
+        cl["ULTIMATE_CLAIM"] = cl["ULTIMATE_CLAIM"].clip(upper=cap)
     cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"].merge(pol, on=["POLICY_NO", "POLICY_YEAR"])
     to_val = (pd.Series(True, index=cl.index) if last_q is None
               else cl["ACC_DATE"].dt.to_period("Q") <= last_q)
@@ -110,15 +115,9 @@ def expected_rates(df: pd.DataFrame, cur_year: int) -> pd.DataFrame:
     return out
 
 
-def main() -> None:
-    cutoff, cur_year = current_year()
-    paths = {c: S.raw_dir / f"{n}.parquet" for c, (n, _) in TRIANGLES.items()} if S.raw_dir else {}
-    developed = bool(paths) and all(p.exists() for p in paths.values())
-    last_q = valuation_quarter(cutoff) if developed else None
-    ep, rec = load(last_q)
-
-    if developed:
-        shares = {c: reported_share(pd.read_parquet(paths[c]), TRIANGLES[c][1], last_q) for c in TRIANGLES}
+def ultimates(ep: pd.DataFrame, rec: pd.DataFrame, shares: dict | None, last_q, cur_year: int, cutoff) -> pd.DataFrame:
+    """Each segment x policy year's ultimate claims and counts from its recorded claims (see the module's text)."""
+    if shares is not None:
         df = expected_shares(ep, shares, last_q).join(rec, how="left").fillna(0.0).reset_index()
         rates = expected_rates(df, cur_year)
         df = df.merge(rates, on=GROUP, how="left")
@@ -145,6 +144,43 @@ def main() -> None:
         df["ULTIMATE_CLAIMS"], df["ULTIMATE_CLAIM_COUNT"] = df["REPORTED_CLAIMS"], df["REPORTED_CLAIM_COUNT"]
         df["ULTIMATE_CHAIN_LADDER"] = df["ULTIMATE_CLAIMS"]
         df["METHOD"] = "Recorded (no triangles)"
+    return df
+
+
+def large_part(full: pd.DataFrame, shares, last_q, cur_year: int, cutoff) -> None:
+    """The large-claims part of each segment x policy year, for the pages that leave it out: the reserving above minus the
+    same reserving with each claim capped at the large-claim cap (step 07's rule). Nothing above uses it."""
+    acc = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["ACC_DATE", "ULTIMATE_CLAIM"],
+                      parse_dates=["ACC_DATE"]).dropna(subset=["ACC_DATE"])
+    cap = importlib.import_module("07_forecast_seasonal").large_loss_cap(acc)
+    ep, rec = load(last_q, cap)
+    ex = ultimates(ep, rec, shares, last_q, cur_year, cutoff).set_index(KEYS)
+    out = full.set_index(KEYS)
+    part = pd.DataFrame({"LARGE_CLAIMS": out["ULTIMATE_CLAIMS"] - ex["ULTIMATE_CLAIMS"],
+                         "LARGE_REPORTED": out["REPORTED_CLAIMS"] - ex["REPORTED_CLAIMS"]}).clip(lower=0.0)
+    part["CAP"] = cap
+    # paid above the cap, so paid + outstanding still adds up without large claims
+    c = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_MATCHED", "TOTAL_PAID"], low_memory=False)
+    pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
+                      low_memory=False).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
+    c = c[c["POLICY_MATCHED"].astype(str).str.lower() == "true"].merge(pol, on=["POLICY_NO", "POLICY_YEAR"])
+    part["LARGE_PAID"] = (c["TOTAL_PAID"] - cap).clip(lower=0.0).groupby([c[k] for k in KEYS]).sum().reindex(part.index, fill_value=0.0)
+    part.reset_index().to_csv(S.facts_dir / "fact_claims_large.csv", index=False, encoding="utf-8")
+    y = part.groupby("POLICY_YEAR")[["LARGE_CLAIMS", "LARGE_REPORTED"]].sum() / 1e6
+    _log(f"large claims above {cap:,.0f}, with their share of still to come: "
+         + ", ".join(f"{k} {v.LARGE_CLAIMS:,.1f}M" for k, v in y.loc[cur_year - 4:cur_year].iterrows()))
+
+
+def main() -> None:
+    cutoff, cur_year = current_year()
+    paths = {c: S.raw_dir / f"{n}.parquet" for c, (n, _) in TRIANGLES.items()} if S.raw_dir else {}
+    developed = bool(paths) and all(p.exists() for p in paths.values())
+    last_q = valuation_quarter(cutoff) if developed else None
+    ep, rec = load(last_q)
+    shares = ({c: reported_share(pd.read_parquet(paths[c]), TRIANGLES[c][1], last_q) for c in TRIANGLES}
+              if developed else None)
+    df = ultimates(ep, rec, shares, last_q, cur_year, cutoff)
+    large_part(df, shares, last_q, cur_year, cutoff)
 
     df["STILL_TO_COME"] = df["ULTIMATE_CLAIMS"] - df["REPORTED_CLAIMS"]
     df["VALUATION_DATE"] = cutoff.date().isoformat()

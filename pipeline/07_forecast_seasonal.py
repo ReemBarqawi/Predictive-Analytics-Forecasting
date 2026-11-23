@@ -1050,6 +1050,18 @@ def written_month_view(history: pd.DataFrame, fc: pd.DataFrame,
     # can compare with last year without one-off large claims (kept as its own value; claims above stay whole)
     large = (cl["ULTIMATE_CLAIM"] - _WRITTEN_INPUTS["cap"]).clip(lower=0.0)
     h["CLAIMS_LARGE"] = large.groupby(cl["M"]).sum().reindex(h.index, fill_value=0.0)
+    # each year's months add up to its large part in reserving (step 14), which includes its share of still to come
+    lpath = FACTS_DIR / "fact_claims_large.csv"
+    if lpath.exists():
+        yl = pd.read_csv(lpath)
+        if classes is not None:
+            yl = yl[yl["CLASS_DESC"].isin(classes)]
+        yl = yl.groupby("POLICY_YEAR")["LARGE_CLAIMS"].sum()
+        for year, g in h.groupby(h.index.year):
+            rest = yl.get(year, 0.0) - g["CLAIMS_LARGE"].sum()
+            share = (g["CLAIMS_COST"] - g["CLAIMS_LARGE"]).clip(lower=0.0)
+            if rest > 0 and share.sum() > 0:
+                h.loc[g.index, "CLAIMS_LARGE"] = g["CLAIMS_LARGE"] + rest * share / share.sum()
 
     f = fc.copy()
     f["EARNED_PREMIUM"] = fc["WRITTEN_PREMIUM"]
