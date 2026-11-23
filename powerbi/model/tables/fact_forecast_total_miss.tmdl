@@ -38,12 +38,26 @@ table fact_forecast_total_miss
 		lineageTag: 904f9596-4d3b-4d1f-bd1d-c86162094777
 		sourceColumn: SEVERITY
 
+	/// As CLAIMS, without large claims in the forecast and the actual.
+	column CLAIMS_EX
+		dataType: double
+		isHidden
+		summarizeBy: none
+		sourceColumn: CLAIMS_EX
+
+	/// As LOSS_RATIO, without large claims in the forecast and the actual.
+	column LOSS_RATIO_EX
+		dataType: double
+		isHidden
+		summarizeBy: none
+		sourceColumn: LOSS_RATIO_EX
+
 	partition fact_forecast_total_miss = m
 		mode: import
 		source =
 				let
 				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
-				    Types = {{"ORIGIN", type text}, {"HORIZON", type text}, {"PREMIUM", type number}, {"CLAIMS", type number}, {"COUNT", type number}, {"LOSS_RATIO", type number}, {"SEVERITY", type number}},
+				    Types = {{"ORIGIN", type text}, {"HORIZON", type text}, {"PREMIUM", type number}, {"CLAIMS", type number}, {"CLAIMS_EX", type number}, {"LOSS_RATIO_EX", type number}, {"COUNT", type number}, {"LOSS_RATIO", type number}, {"SEVERITY", type number}},
 				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_forecast_total_miss.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),

@@ -2836,8 +2836,8 @@ table 'measures table'
 			VAR LinesLow = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P10_EX_LARGE] * fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR LinesHigh = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P90_EX_LARGE] * fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR MotorOk = ISBLANK ( MotorPrem ) || NOT ISEMPTY ( Miss )
-			VAR Low = DIVIDE ( MotorClaims * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO], 0.1 ) + LinesLow, MotorPrem + LinesPrem )
-			VAR High = DIVIDE ( MotorClaims * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO], 0.9 ) + LinesHigh, MotorPrem + LinesPrem )
+			VAR Low = DIVIDE ( MotorClaims * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO_EX], 0.1 ) + LinesLow, MotorPrem + LinesPrem )
+			VAR High = DIVIDE ( MotorClaims * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO_EX], 0.9 ) + LinesHigh, MotorPrem + LinesPrem )
 			RETURN IF ( NOT ISBLANK ( CardValue ) && MotorOk, FORMAT ( Low, "0.0%" ) & " to " & FORMAT ( High, "0.0%" ) )
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 8a8454d4-5992-4739-b9ca-618c934ba11a
@@ -2869,8 +2869,8 @@ table 'measures table'
 			VAR LinesLow = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR LinesHigh = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR MotorOk = ISBLANK ( MotorCard ) || NOT ISEMPTY ( Miss )
-			VAR Low = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS], 0.1 ) + LinesLow
-			VAR High = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS], 0.9 ) + LinesHigh
+			VAR Low = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS_EX], 0.1 ) + LinesLow
+			VAR High = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS_EX], 0.9 ) + LinesHigh
 			VAR F = IF ( High < 1e7, "#,0.0", "#,0" )
 			RETURN IF ( NOT ISBLANK ( CardValue ) && MotorOk, FORMAT ( Low / 1000000, F ) & "M to " & FORMAT ( High / 1000000, F ) & "M" )
 		displayFolder: 03 Forecast\Cards
@@ -2911,8 +2911,8 @@ table 'measures table'
 			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
 			VAR LinesLow = LinesPrem - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] )
 			VAR LinesHigh = LinesPrem - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] )
-			VAR MotorLow = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS], 0.1 ) )
-			VAR MotorHigh = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS], 0.9 ) )
+			VAR MotorLow = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS_EX], 0.1 ) )
+			VAR MotorHigh = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS_EX], 0.9 ) )
 			VAR Low = MotorLow + LinesLow
 			VAR High = MotorHigh + LinesHigh
 			VAR F = IF ( ABS ( Low ) < 1e7 && ABS ( High ) < 1e7, "+#,0.0;-#,0.0;0", "+#,0;-#,0;0" )
