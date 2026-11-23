@@ -34804,7 +34804,7 @@
          "width": 1069.9063927087918,
          "x": 748.3307579349156,
          "y": 26.427079878858418,
-         "z": 8000
+         "z": 5000
         }
        }
       ],
@@ -34834,7 +34834,7 @@
      "width": 1069.9063927087918,
      "x": 748.3307579349156,
      "y": 26.427079878858418,
-     "z": 8000
+     "z": 5000
     },
     {
      "config": {
@@ -38577,11 +38577,11 @@
         "id": 0,
         "position": {
          "height": 437.0257966616085,
-         "tabOrder": 17000,
+         "tabOrder": 13000,
          "width": 409.3474962063733,
          "x": 77.171678292816,
          "y": 465.76925053279444,
-         "z": 12000
+         "z": 9000
         }
        }
       ],
@@ -38608,11 +38608,11 @@
       }
      },
      "height": 437.0257966616085,
-     "tabOrder": 17000,
+     "tabOrder": 13000,
      "width": 409.3474962063733,
      "x": 77.171678292816,
      "y": 465.76925053279444,
-     "z": 12000
+     "z": 9000
     },
     {
      "config": {
@@ -39254,239 +39254,8 @@
        "visualType": "slicer"
       }
      },
-     "dataTransforms": {
-      "objects": {
-       "data": [
-        {
-         "properties": {
-          "mode": {
-           "expr": {
-            "Literal": {
-             "Value": "'Single'"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "general": [
-        {
-         "properties": {
-          "orientation": {
-           "expr": {
-            "Literal": {
-             "Value": "0D"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "header": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          },
-          "text": {
-           "expr": {
-            "Literal": {
-             "Value": "'New business growth'"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "numericInputStyle": [
-        {
-         "properties": {}
-        }
-       ],
-       "selection": [
-        {
-         "properties": {
-          "strictSingleSelect": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "slider": [
-        {
-         "properties": {
-          "color": {
-           "solid": {
-            "color": {
-             "expr": {
-              "Literal": {
-               "Value": "'#1B930D'"
-              }
-             }
-            }
-           }
-          },
-          "handleBorderColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 6,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          },
-          "handleFillColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 6,
-               "Percent": 0.6
-              }
-             }
-            }
-           }
-          },
-          "secondaryLineColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 2,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          }
-         }
-        }
-       ]
-      },
-      "projectionActiveItems": {
-       "Values": [
-        {
-         "queryRef": "Plan New Business Growth.New business growth",
-         "suppressConcat": false
-        }
-       ]
-      },
-      "projectionOrdering": {
-       "Values": [
-        0
-       ]
-      },
-      "queryMetadata": {
-       "Select": [
-        {
-         "Format": "+0%;-0%;0%",
-         "Name": "Plan New Business Growth.New business growth",
-         "Restatement": "New business growth",
-         "Type": 1
-        }
-       ]
-      },
-      "selects": [
-       {
-        "displayName": "New business growth",
-        "expr": {
-         "Column": {
-          "Expression": {
-           "SourceRef": {
-            "Entity": "Plan New Business Growth"
-           }
-          },
-          "Property": "New business growth"
-         }
-        },
-        "format": "+0%;-0%;0%",
-        "queryName": "Plan New Business Growth.New business growth",
-        "roles": {
-         "Values": true
-        },
-        "type": {
-         "category": null,
-         "underlyingType": 259
-        }
-       }
-      ],
-      "visualElements": [
-       {
-        "DataRoles": [
-         {
-          "Name": "Values",
-          "Projection": 0,
-          "isActive": true
-         }
-        ]
-       }
-      ]
-     },
      "filters": [],
      "height": 88.8619119878604,
-     "query": {
-      "Commands": [
-       {
-        "SemanticQueryDataShapeCommand": {
-         "Binding": {
-          "DataReduction": {
-           "DataVolume": 3,
-           "Primary": {
-            "Sample": {}
-           }
-          },
-          "IncludeEmptyGroups": true,
-          "Primary": {
-           "Groupings": [
-            {
-             "Projections": [
-              0
-             ]
-            }
-           ]
-          },
-          "Version": 1
-         },
-         "ExecutionMetricsKind": 1,
-         "Query": {
-          "From": [
-           {
-            "Entity": "Plan New Business Growth",
-            "Name": "p",
-            "Type": 0
-           }
-          ],
-          "Select": [
-           {
-            "Column": {
-             "Expression": {
-              "SourceRef": {
-               "Source": "p"
-              }
-             },
-             "Property": "New business growth"
-            },
-            "Name": "Plan New Business Growth.New business growth",
-            "NativeReferenceName": "New business growth"
-           }
-          ],
-          "Version": 2
-         }
-        }
-       }
-      ]
-     },
      "tabOrder": 1000,
      "width": 340.8801213960547,
      "x": 24.023601422653336,
@@ -39735,330 +39504,8 @@
        "visualType": "cardVisual"
       }
      },
-     "dataTransforms": {
-      "objects": {
-       "divider": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         },
-         "selector": {
-          "metadata": "measures table.Growth Label"
-         }
-        },
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         },
-         "selector": {
-          "id": "default"
-         }
-        }
-       ],
-       "fillCustom": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          }
-         }
-        },
-        {
-         "properties": {
-          "fillColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 3,
-               "Percent": 0.6
-              }
-             }
-            }
-           }
-          }
-         },
-         "selector": {
-          "metadata": "measures table.Growth Label"
-         }
-        }
-       ],
-       "label": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         },
-         "selector": {
-          "id": "default"
-         }
-        }
-       ],
-       "layout": [
-        {
-         "properties": {
-          "backgroundFillColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 7,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          },
-          "backgroundShow": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         },
-         "selector": {
-          "id": "default"
-         }
-        }
-       ],
-       "outline": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         },
-         "selector": {
-          "id": "default"
-         }
-        }
-       ],
-       "value": [
-        {
-         "properties": {
-          "fontSize": {
-           "expr": {
-            "Literal": {
-             "Value": "11D"
-            }
-           }
-          }
-         },
-         "selector": {
-          "id": "default"
-         }
-        },
-        {
-         "properties": {
-          "fontSize": {
-           "expr": {
-            "Literal": {
-             "Value": "10D"
-            }
-           }
-          },
-          "textWrap": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          }
-         },
-         "selector": {
-          "metadata": "measures table.Growth Label"
-         }
-        }
-       ]
-      },
-      "projectionOrdering": {
-       "Data": [
-        0
-       ]
-      },
-      "queryMetadata": {
-       "Select": [
-        {
-         "Name": "measures table.Growth Label",
-         "Restatement": "Growth Label",
-         "Type": 2048
-        }
-       ]
-      },
-      "selects": [
-       {
-        "displayName": "Growth Label",
-        "expr": {
-         "Measure": {
-          "Expression": {
-           "SourceRef": {
-            "Entity": "measures table"
-           }
-          },
-          "Property": "Growth Label"
-         }
-        },
-        "queryName": "measures table.Growth Label",
-        "roles": {
-         "Data": true
-        },
-        "type": {
-         "category": null,
-         "underlyingType": 1
-        }
-       }
-      ],
-      "visualElements": [
-       {
-        "DataRoles": [
-         {
-          "Name": "Data",
-          "Projection": 0,
-          "isActive": false
-         }
-        ]
-       }
-      ]
-     },
      "filters": [],
      "height": 91.571072319202,
-     "query": {
-      "Commands": [
-       {
-        "SemanticQueryDataShapeCommand": {
-         "Binding": {
-          "Primary": {
-           "Groupings": [
-            {
-             "Projections": [
-              0
-             ]
-            }
-           ]
-          },
-          "Version": 1
-         },
-         "ExecutionMetricsKind": 1,
-         "Query": {
-          "From": [
-           {
-            "Entity": "measures table",
-            "Name": "m",
-            "Type": 0
-           },
-           {
-            "Entity": "Chart View",
-            "Name": "c",
-            "Type": 0
-           },
-           {
-            "Entity": "fact_forecast_seasonal",
-            "Name": "f",
-            "Type": 0
-           }
-          ],
-          "Select": [
-           {
-            "Measure": {
-             "Expression": {
-              "SourceRef": {
-               "Source": "m"
-              }
-             },
-             "Property": "Growth Label"
-            },
-            "Name": "measures table.Growth Label",
-            "NativeReferenceName": "Growth Label"
-           }
-          ],
-          "Version": 2,
-          "Where": [
-           {
-            "Condition": {
-             "In": {
-              "Expressions": [
-               {
-                "Column": {
-                 "Expression": {
-                  "SourceRef": {
-                   "Source": "c"
-                  }
-                 },
-                 "Property": "Metric"
-                }
-               }
-              ],
-              "Values": [
-               [
-                {
-                 "Literal": {
-                  "Value": "'Loss Ratio'"
-                 }
-                }
-               ]
-              ]
-             }
-            }
-           },
-           {
-            "Condition": {
-             "In": {
-              "Expressions": [
-               {
-                "Column": {
-                 "Expression": {
-                  "SourceRef": {
-                   "Source": "f"
-                  }
-                 },
-                 "Property": "HORIZON_LABEL"
-                }
-               }
-              ],
-              "Values": [
-               [
-                {
-                 "Literal": {
-                  "Value": "'Full year'"
-                 }
-                }
-               ]
-              ]
-             }
-            }
-           }
-          ]
-         }
-        }
-       }
-      ]
-     },
      "tabOrder": 2000,
      "width": 370.32418952618457,
      "x": 22.661580353813868,
@@ -40580,234 +40027,8 @@
        "visualType": "slicer"
       }
      },
-     "dataTransforms": {
-      "objects": {
-       "data": [
-        {
-         "properties": {
-          "mode": {
-           "expr": {
-            "Literal": {
-             "Value": "'Single'"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "general": [
-        {
-         "properties": {
-          "orientation": {
-           "expr": {
-            "Literal": {
-             "Value": "0D"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "header": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          },
-          "text": {
-           "expr": {
-            "Literal": {
-             "Value": "'Price change (customers react)'"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "selection": [
-        {
-         "properties": {
-          "strictSingleSelect": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "slider": [
-        {
-         "properties": {
-          "color": {
-           "solid": {
-            "color": {
-             "expr": {
-              "Literal": {
-               "Value": "'#1B930D'"
-              }
-             }
-            }
-           }
-          },
-          "handleBorderColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 6,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          },
-          "handleFillColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 6,
-               "Percent": 0.6
-              }
-             }
-            }
-           }
-          },
-          "secondaryLineColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 2,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          }
-         }
-        }
-       ]
-      },
-      "projectionActiveItems": {
-       "Values": [
-        {
-         "queryRef": "Plan Price Change.Plan price change",
-         "suppressConcat": false
-        }
-       ]
-      },
-      "projectionOrdering": {
-       "Values": [
-        0
-       ]
-      },
-      "queryMetadata": {
-       "Select": [
-        {
-         "Format": "+0%;-0%;0%",
-         "Name": "Plan Price Change.Plan price change",
-         "Restatement": "Plan price change",
-         "Type": 1
-        }
-       ]
-      },
-      "selects": [
-       {
-        "displayName": "Plan price change",
-        "expr": {
-         "Column": {
-          "Expression": {
-           "SourceRef": {
-            "Entity": "Plan Price Change"
-           }
-          },
-          "Property": "Plan price change"
-         }
-        },
-        "format": "+0%;-0%;0%",
-        "queryName": "Plan Price Change.Plan price change",
-        "roles": {
-         "Values": true
-        },
-        "type": {
-         "category": null,
-         "underlyingType": 259
-        }
-       }
-      ],
-      "visualElements": [
-       {
-        "DataRoles": [
-         {
-          "Name": "Values",
-          "Projection": 0,
-          "isActive": true
-         }
-        ]
-       }
-      ]
-     },
      "filters": [],
      "height": 93.23216995447649,
-     "query": {
-      "Commands": [
-       {
-        "SemanticQueryDataShapeCommand": {
-         "Binding": {
-          "DataReduction": {
-           "DataVolume": 3,
-           "Primary": {
-            "Sample": {}
-           }
-          },
-          "IncludeEmptyGroups": true,
-          "Primary": {
-           "Groupings": [
-            {
-             "Projections": [
-              0
-             ]
-            }
-           ]
-          },
-          "Version": 1
-         },
-         "ExecutionMetricsKind": 1,
-         "Query": {
-          "From": [
-           {
-            "Entity": "Plan Price Change",
-            "Name": "p",
-            "Type": 0
-           }
-          ],
-          "Select": [
-           {
-            "Column": {
-             "Expression": {
-              "SourceRef": {
-               "Source": "p"
-              }
-             },
-             "Property": "Plan price change"
-            },
-            "Name": "Plan Price Change.Plan price change",
-            "NativeReferenceName": "Sum of Plan price change"
-           }
-          ],
-          "Version": 2
-         }
-        }
-       }
-      ]
-     },
      "tabOrder": 16000,
      "width": 343.79362670713203,
      "x": 20.430749628276573,
@@ -41219,291 +40440,8 @@
        "visualType": "cardVisual"
       }
      },
-     "dataTransforms": {
-      "objects": {
-       "fillCustom": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         }
-        }
-       ],
-       "label": [
-        {
-         "properties": {
-          "bold": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          },
-          "fontColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 2,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          },
-          "fontSize": {
-           "expr": {
-            "Literal": {
-             "Value": "10D"
-            }
-           }
-          },
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          },
-          "text": {
-           "expr": {
-            "Literal": {
-             "Value": "'What-if: test a plan'"
-            }
-           }
-          }
-         },
-         "selector": {
-          "metadata": "measures table.Growth Description"
-         }
-        }
-       ],
-       "outline": [
-        {
-         "properties": {
-          "show": {
-           "expr": {
-            "Literal": {
-             "Value": "false"
-            }
-           }
-          }
-         },
-         "selector": {
-          "id": "default"
-         }
-        }
-       ],
-       "value": [
-        {
-         "properties": {
-          "fontColor": {
-           "solid": {
-            "color": {
-             "expr": {
-              "ThemeDataColor": {
-               "ColorId": 5,
-               "Percent": 0
-              }
-             }
-            }
-           }
-          },
-          "fontFamily": {
-           "expr": {
-            "Literal": {
-             "Value": "'''Segoe UI'', wf_segoe-ui_normal, helvetica, arial, sans-serif'"
-            }
-           }
-          },
-          "fontSize": {
-           "expr": {
-            "Literal": {
-             "Value": "10D"
-            }
-           }
-          },
-          "textWrap": {
-           "expr": {
-            "Literal": {
-             "Value": "true"
-            }
-           }
-          }
-         },
-         "selector": {
-          "metadata": "measures table.Growth Description"
-         }
-        }
-       ]
-      },
-      "projectionOrdering": {
-       "Data": [
-        0
-       ]
-      },
-      "queryMetadata": {
-       "Select": [
-        {
-         "Name": "measures table.Growth Description",
-         "Restatement": "Growth Description",
-         "Type": 2048
-        }
-       ]
-      },
-      "selects": [
-       {
-        "displayName": "Growth Description",
-        "expr": {
-         "Measure": {
-          "Expression": {
-           "SourceRef": {
-            "Entity": "measures table"
-           }
-          },
-          "Property": "Growth Description"
-         }
-        },
-        "queryName": "measures table.Growth Description",
-        "roles": {
-         "Data": true
-        },
-        "type": {
-         "category": null,
-         "underlyingType": 1
-        }
-       }
-      ],
-      "visualElements": [
-       {
-        "DataRoles": [
-         {
-          "Name": "Data",
-          "Projection": 0,
-          "isActive": false
-         }
-        ]
-       }
-      ]
-     },
      "filters": [],
      "height": 111.66666666666667,
-     "query": {
-      "Commands": [
-       {
-        "SemanticQueryDataShapeCommand": {
-         "Binding": {
-          "Primary": {
-           "Groupings": [
-            {
-             "Projections": [
-              0
-             ]
-            }
-           ]
-          },
-          "Version": 1
-         },
-         "ExecutionMetricsKind": 1,
-         "Query": {
-          "From": [
-           {
-            "Entity": "measures table",
-            "Name": "m",
-            "Type": 0
-           },
-           {
-            "Entity": "Chart View",
-            "Name": "c",
-            "Type": 0
-           },
-           {
-            "Entity": "fact_forecast_seasonal",
-            "Name": "f",
-            "Type": 0
-           }
-          ],
-          "Select": [
-           {
-            "Measure": {
-             "Expression": {
-              "SourceRef": {
-               "Source": "m"
-              }
-             },
-             "Property": "Growth Description"
-            },
-            "Name": "measures table.Growth Description",
-            "NativeReferenceName": "Growth Description"
-           }
-          ],
-          "Version": 2,
-          "Where": [
-           {
-            "Condition": {
-             "In": {
-              "Expressions": [
-               {
-                "Column": {
-                 "Expression": {
-                  "SourceRef": {
-                   "Source": "c"
-                  }
-                 },
-                 "Property": "Metric"
-                }
-               }
-              ],
-              "Values": [
-               [
-                {
-                 "Literal": {
-                  "Value": "'Loss Ratio'"
-                 }
-                }
-               ]
-              ]
-             }
-            }
-           },
-           {
-            "Condition": {
-             "In": {
-              "Expressions": [
-               {
-                "Column": {
-                 "Expression": {
-                  "SourceRef": {
-                   "Source": "f"
-                  }
-                 },
-                 "Property": "HORIZON_LABEL"
-                }
-               }
-              ],
-              "Values": [
-               [
-                {
-                 "Literal": {
-                  "Value": "'Full year'"
-                 }
-                }
-               ]
-              ]
-             }
-            }
-           }
-          ]
-         }
-        }
-       }
-      ]
-     },
      "tabOrder": 4000,
      "width": 380.83333333333337,
      "x": 12.356934755986671,
@@ -41516,11 +40454,11 @@
        {
         "id": 0,
         "position": {
-         "height": 622.3343848580441,
-         "tabOrder": 10000,
-         "width": 1321.8927444794954,
-         "x": 64,
-         "y": 394,
+         "height": 622.2754491017964,
+         "tabOrder": 7000,
+         "width": 1330.7784431137725,
+         "x": 64.67065868263474,
+         "y": 393.77245508982037,
          "z": 0
         }
        }
@@ -44560,7 +43498,7 @@
       ]
      },
      "filters": [],
-     "height": 622.3343848580441,
+     "height": 622.2754491017964,
      "query": {
       "Commands": [
        {
@@ -44756,10 +43694,10 @@
        }
       ]
      },
-     "tabOrder": 10000,
-     "width": 1321.8927444794954,
-     "x": 64,
-     "y": 394,
+     "tabOrder": 7000,
+     "width": 1330.7784431137725,
+     "x": 64.67065868263474,
+     "y": 393.77245508982037,
      "z": 0
     },
     {
@@ -44782,6 +43720,9 @@
        "columnProperties": {
         "measures table.FC Loss Ratio": {
          "displayName": "Forecast Loss Ratio"
+        },
+        "measures table.FC Loss Ratio Explain": {
+         "displayName": "Loss Ratio Explain"
         }
        },
        "drillFilterOtherVisuals": true,
@@ -45351,7 +44292,7 @@
            "Property": "FC Loss Ratio Explain"
           },
           "Name": "measures table.FC Loss Ratio Explain",
-          "NativeReferenceName": "FC Loss Ratio Explain"
+          "NativeReferenceName": "Loss Ratio Explain"
          }
         ],
         "Version": 2
@@ -46310,7 +45251,7 @@
         },
         {
          "Name": "measures table.FC Loss Ratio Explain",
-         "Restatement": "FC Loss Ratio Explain",
+         "Restatement": "Loss Ratio Explain",
          "Type": 2048
         }
        ]
@@ -46339,7 +45280,7 @@
         }
        },
        {
-        "displayName": "FC Loss Ratio Explain",
+        "displayName": "Loss Ratio Explain",
         "expr": {
          "Measure": {
           "Expression": {
@@ -46637,7 +45578,7 @@
              "Property": "FC Loss Ratio Explain"
             },
             "Name": "measures table.FC Loss Ratio Explain",
-            "NativeReferenceName": "FC Loss Ratio Explain"
+            "NativeReferenceName": "Loss Ratio Explain"
            },
            {
             "Measure": {
@@ -46758,6 +45699,9 @@
       "name": "3da747e3bb50a5bc3994",
       "singleVisual": {
        "columnProperties": {
+        "measures table.FC Claims Explain": {
+         "displayName": "Claims Explain"
+        },
         "measures table.FC Total Claims": {
          "displayName": "Forecast Claims Cost"
         }
@@ -47197,6 +46141,11 @@
          {
           "queryRef": "measures table.FC Total Claims"
          }
+        ],
+        "Tooltips": [
+         {
+          "queryRef": "measures table.FC Claims Explain"
+         }
         ]
        },
        "prototypeQuery": {
@@ -47234,6 +46183,18 @@
           },
           "Name": "measures table.FC Total Claims",
           "NativeReferenceName": "Forecast Claims Cost"
+         },
+         {
+          "Measure": {
+           "Expression": {
+            "SourceRef": {
+             "Source": "m"
+            }
+           },
+           "Property": "FC Claims Explain"
+          },
+          "Name": "measures table.FC Claims Explain",
+          "NativeReferenceName": "Claims Explain"
          }
         ],
         "Version": 2
@@ -47485,6 +46446,19 @@
             "expr": {
              "Literal": {
               "Value": "false"
+             }
+            }
+           }
+          }
+         }
+        ],
+        "visualTooltip": [
+         {
+          "properties": {
+           "show": {
+            "expr": {
+             "Literal": {
+              "Value": "true"
              }
             }
            }
@@ -47941,6 +46915,9 @@
       "projectionOrdering": {
        "Data": [
         0
+       ],
+       "Tooltips": [
+        1
        ]
       },
       "queryMetadata": {
@@ -47965,6 +46942,11 @@
          "Name": "measures table.FC Total Claims",
          "Restatement": "Forecast Claims Cost",
          "Type": 1
+        },
+        {
+         "Name": "measures table.FC Claims Explain",
+         "Restatement": "Claims Explain",
+         "Type": 2048
         }
        ]
       },
@@ -47989,6 +46971,27 @@
         "type": {
          "category": null,
          "underlyingType": 259
+        }
+       },
+       {
+        "displayName": "Claims Explain",
+        "expr": {
+         "Measure": {
+          "Expression": {
+           "SourceRef": {
+            "Entity": "measures table"
+           }
+          },
+          "Property": "FC Claims Explain"
+         }
+        },
+        "queryName": "measures table.FC Claims Explain",
+        "roles": {
+         "Tooltips": true
+        },
+        "type": {
+         "category": null,
+         "underlyingType": 1
         }
        },
        {
@@ -48127,6 +47130,11 @@
           "Name": "Data",
           "Projection": 0,
           "isActive": false
+         },
+         {
+          "Name": "Tooltips",
+          "Projection": 1,
+          "isActive": false
          }
         ]
        }
@@ -48201,7 +47209,8 @@
               0,
               1,
               2,
-              3
+              3,
+              4
              ]
             }
            ]
@@ -48209,7 +47218,8 @@
           "SuppressedJoinPredicates": [
            1,
            2,
-           3
+           3,
+           4
           ],
           "Version": 1
          },
@@ -48244,6 +47254,18 @@
             },
             "Name": "measures table.FC Total Claims",
             "NativeReferenceName": "Forecast Claims Cost"
+           },
+           {
+            "Measure": {
+             "Expression": {
+              "SourceRef": {
+               "Source": "m"
+              }
+             },
+             "Property": "FC Claims Explain"
+            },
+            "Name": "measures table.FC Claims Explain",
+            "NativeReferenceName": "Claims Explain"
            },
            {
             "Measure": {
@@ -48365,6 +47387,9 @@
       "name": "151580c82869396bd613",
       "singleVisual": {
        "columnProperties": {
+        "measures table.FC Premium Explain": {
+         "displayName": "Premium Explain"
+        },
         "measures table.FC Total Premium": {
          "displayName": "Forecast Premium"
         }
@@ -48796,6 +47821,11 @@
          {
           "queryRef": "measures table.FC Total Premium"
          }
+        ],
+        "Tooltips": [
+         {
+          "queryRef": "measures table.FC Premium Explain"
+         }
         ]
        },
        "prototypeQuery": {
@@ -48833,6 +47863,18 @@
           },
           "Name": "measures table.FC Total Premium",
           "NativeReferenceName": "Forecast Premium"
+         },
+         {
+          "Measure": {
+           "Expression": {
+            "SourceRef": {
+             "Source": "m"
+            }
+           },
+           "Property": "FC Premium Explain"
+          },
+          "Name": "measures table.FC Premium Explain",
+          "NativeReferenceName": "Premium Explain"
          }
         ],
         "Version": 2
@@ -49084,6 +48126,19 @@
             "expr": {
              "Literal": {
               "Value": "false"
+             }
+            }
+           }
+          }
+         }
+        ],
+        "visualTooltip": [
+         {
+          "properties": {
+           "show": {
+            "expr": {
+             "Literal": {
+              "Value": "true"
              }
             }
            }
@@ -49532,6 +48587,9 @@
       "projectionOrdering": {
        "Data": [
         0
+       ],
+       "Tooltips": [
+        1
        ]
       },
       "queryMetadata": {
@@ -49556,6 +48614,11 @@
          "Name": "measures table.FC Total Premium",
          "Restatement": "Forecast Premium",
          "Type": 1
+        },
+        {
+         "Name": "measures table.FC Premium Explain",
+         "Restatement": "Premium Explain",
+         "Type": 2048
         }
        ]
       },
@@ -49580,6 +48643,27 @@
         "type": {
          "category": null,
          "underlyingType": 259
+        }
+       },
+       {
+        "displayName": "Premium Explain",
+        "expr": {
+         "Measure": {
+          "Expression": {
+           "SourceRef": {
+            "Entity": "measures table"
+           }
+          },
+          "Property": "FC Premium Explain"
+         }
+        },
+        "queryName": "measures table.FC Premium Explain",
+        "roles": {
+         "Tooltips": true
+        },
+        "type": {
+         "category": null,
+         "underlyingType": 1
         }
        },
        {
@@ -49718,6 +48802,11 @@
           "Name": "Data",
           "Projection": 0,
           "isActive": false
+         },
+         {
+          "Name": "Tooltips",
+          "Projection": 1,
+          "isActive": false
          }
         ]
        }
@@ -49792,7 +48881,8 @@
               0,
               1,
               2,
-              3
+              3,
+              4
              ]
             }
            ]
@@ -49800,7 +48890,8 @@
           "SuppressedJoinPredicates": [
            1,
            2,
-           3
+           3,
+           4
           ],
           "Version": 1
          },
@@ -49835,6 +48926,18 @@
             },
             "Name": "measures table.FC Total Premium",
             "NativeReferenceName": "Forecast Premium"
+           },
+           {
+            "Measure": {
+             "Expression": {
+              "SourceRef": {
+               "Source": "m"
+              }
+             },
+             "Property": "FC Premium Explain"
+            },
+            "Name": "measures table.FC Premium Explain",
+            "NativeReferenceName": "Premium Explain"
            },
            {
             "Measure": {
@@ -49945,11 +49048,11 @@
         "id": 0,
         "position": {
          "height": 59.99999999999999,
-         "tabOrder": 7000,
+         "tabOrder": 4000,
          "width": 334.5454545454545,
          "x": 1060.6113537117906,
          "y": 395.4585152838428,
-         "z": 7000
+         "z": 4000
         }
        }
       ],
@@ -50748,11 +49851,11 @@
        }
       ]
      },
-     "tabOrder": 7000,
+     "tabOrder": 4000,
      "width": 334.5454545454545,
      "x": 1060.6113537117906,
      "y": 395.4585152838428,
-     "z": 7000
+     "z": 4000
     },
     {
      "config": {
@@ -50761,11 +49864,11 @@
         "id": 0,
         "position": {
          "height": 60.736519771002534,
-         "tabOrder": 8000,
+         "tabOrder": 5000,
          "width": 288.9585940620424,
          "x": 64.63840399002494,
          "y": 13.46633416458853,
-         "z": 9000
+         "z": 6000
         }
        }
       ],
@@ -50815,11 +49918,11 @@
      },
      "filters": [],
      "height": 60.736519771002534,
-     "tabOrder": 8000,
+     "tabOrder": 5000,
      "width": 288.9585940620424,
      "x": 64.63840399002494,
      "y": 13.46633416458853,
-     "z": 9000
+     "z": 6000
     },
     {
      "config": {
@@ -50828,11 +49931,11 @@
         "id": 0,
         "position": {
          "height": 64.41752096924512,
-         "tabOrder": 9000,
+         "tabOrder": 6000,
          "width": 380.9836240181068,
          "x": 57.59535806556871,
          "y": 59.22840382977479,
-         "z": 10000
+         "z": 7000
         }
        }
       ],
@@ -50880,11 +49983,11 @@
      },
      "filters": [],
      "height": 64.41752096924512,
-     "tabOrder": 9000,
+     "tabOrder": 6000,
      "width": 380.9836240181068,
      "x": 57.59535806556871,
      "y": 59.22840382977479,
-     "z": 10000
+     "z": 7000
     },
     {
      "config": {
@@ -50894,11 +49997,11 @@
         "id": 0,
         "position": {
          "height": 59.45945945945946,
-         "tabOrder": 11000,
+         "tabOrder": 8000,
          "width": 63.513513513513516,
          "x": 72.5,
          "y": 395,
-         "z": 11000
+         "z": 8000
         }
        }
       ],
@@ -51038,11 +50141,11 @@
      },
      "filters": [],
      "height": 59.45945945945946,
-     "tabOrder": 11000,
+     "tabOrder": 8000,
      "width": 63.513513513513516,
      "x": 72.5,
      "y": 395,
-     "z": 11000
+     "z": 8000
     },
     {
      "config": {
@@ -51050,12 +50153,12 @@
        {
         "id": 0,
         "position": {
-         "height": 853.4880348078317,
-         "tabOrder": 12000,
-         "width": 441.3633067440174,
-         "x": 1421.5518491660623,
-         "y": 178.21609862218997,
-         "z": 13000
+         "height": 790.4738154613466,
+         "tabOrder": 9000,
+         "width": 440.34912718204487,
+         "x": 1422.0448877805486,
+         "y": 241.04738154613466,
+         "z": 10000
         }
        }
       ],
@@ -51142,14 +50245,14 @@
            "viewportHeight": {
             "expr": {
              "Literal": {
-              "Value": "823D"
+              "Value": "760D"
              }
             }
            },
            "viewportWidth": {
             "expr": {
              "Literal": {
-              "Value": "409D"
+              "Value": "408D"
              }
             }
            }
@@ -51560,14 +50663,14 @@
           "viewportHeight": {
            "expr": {
             "Literal": {
-             "Value": "823D"
+             "Value": "760D"
             }
            }
           },
           "viewportWidth": {
            "expr": {
             "Literal": {
-             "Value": "409D"
+             "Value": "408D"
             }
            }
           }
@@ -51998,7 +51101,7 @@
       ]
      },
      "filters": [],
-     "height": 853.4880348078317,
+     "height": 790.4738154613466,
      "query": {
       "Commands": [
        {
@@ -52265,11 +51368,11 @@
        }
       ]
      },
-     "tabOrder": 12000,
-     "width": 441.3633067440174,
-     "x": 1421.5518491660623,
-     "y": 178.21609862218997,
-     "z": 13000
+     "tabOrder": 9000,
+     "width": 440.34912718204487,
+     "x": 1422.0448877805486,
+     "y": 241.04738154613466,
+     "z": 10000
     },
     {
      "config": {
@@ -52279,11 +51382,11 @@
         "id": 0,
         "position": {
          "height": 122.91666666666667,
-         "tabOrder": 13000,
+         "tabOrder": 10000,
          "width": 75,
          "x": 1844.667905495089,
          "y": 0,
-         "z": 14000
+         "z": 11000
         }
        }
       ],
@@ -52407,11 +51510,11 @@
      },
      "filters": [],
      "height": 122.91666666666667,
-     "tabOrder": 13000,
+     "tabOrder": 10000,
      "width": 75,
      "x": 1844.667905495089,
      "y": 0,
-     "z": 14000
+     "z": 11000
     },
     {
      "config": {
@@ -52420,11 +51523,11 @@
         "id": 0,
         "position": {
          "height": 44.666666666666664,
-         "tabOrder": 14000,
+         "tabOrder": 11000,
          "width": 350,
          "x": 1570,
          "y": 90,
-         "z": 15000
+         "z": 12000
         }
        }
       ],
@@ -52866,11 +51969,11 @@
        }
       ]
      },
-     "tabOrder": 14000,
+     "tabOrder": 11000,
      "width": 350,
      "x": 1570,
      "y": 90,
-     "z": 15000
+     "z": 12000
     },
     {
      "config": {
@@ -52879,11 +51982,11 @@
         "id": 0,
         "position": {
          "height": 528.5867246419252,
-         "tabOrder": 15000,
+         "tabOrder": 12000,
          "width": 371.8181818181818,
          "x": 1548.181818181818,
          "y": 137.02479338842974,
-         "z": 16000
+         "z": 14500
         }
        }
       ],
@@ -52910,11 +52013,11 @@
       }
      },
      "height": 528.5867246419252,
-     "tabOrder": 15000,
+     "tabOrder": 12000,
      "width": 371.8181818181818,
      "x": 1548.181818181818,
      "y": 137.02479338842974,
-     "z": 16000
+     "z": 14500
     },
     {
      "config": {
@@ -55676,12 +54779,12 @@
        {
         "id": 0,
         "position": {
-         "height": 133.66207396664248,
-         "tabOrder": 17002,
-         "width": 40.37708484408992,
-         "x": 64.5,
-         "y": 589,
-         "z": 16002
+         "height": 45,
+         "tabOrder": 14000,
+         "width": 423.33333333333337,
+         "x": 1429.1666666666667,
+         "y": 182.5,
+         "z": 14000
         }
        }
       ],
@@ -55746,15 +54849,59 @@
           "selector": {
            "id": "selected"
           }
+         },
+         {
+          "properties": {
+           "show": {
+            "expr": {
+             "Literal": {
+              "Value": "false"
+             }
+            }
+           }
+          }
          }
         ],
         "icon": [
          {
           "properties": {
+           "horizontalAlignment": {
+            "expr": {
+             "Literal": {
+              "Value": "'right'"
+             }
+            }
+           },
+           "leftMargin": {
+            "expr": {
+             "Literal": {
+              "Value": "0L"
+             }
+            }
+           },
+           "lineColor": {
+            "solid": {
+             "color": {
+              "expr": {
+               "ThemeDataColor": {
+                "ColorId": 6,
+                "Percent": 0
+               }
+              }
+             }
+            }
+           },
+           "rightMargin": {
+            "expr": {
+             "Literal": {
+              "Value": "15L"
+             }
+            }
+           },
            "shapeType": {
             "expr": {
              "Literal": {
-              "Value": "'blank'"
+              "Value": "'rightArrow'"
              }
             }
            }
@@ -55770,7 +54917,7 @@
            "angle": {
             "expr": {
              "Literal": {
-              "Value": "90D"
+              "Value": "0D"
              }
             }
            }
@@ -55826,17 +54973,45 @@
              "color": {
               "expr": {
                "ThemeDataColor": {
-                "ColorId": 2,
+                "ColorId": 6,
                 "Percent": 0
                }
               }
              }
             }
            },
+           "horizontalAlignment": {
+            "expr": {
+             "Literal": {
+              "Value": "'center'"
+             }
+            }
+           },
+           "leftMargin": {
+            "expr": {
+             "Literal": {
+              "Value": "0L"
+             }
+            }
+           },
+           "rightMargin": {
+            "expr": {
+             "Literal": {
+              "Value": "15L"
+             }
+            }
+           },
            "text": {
             "expr": {
              "Literal": {
-              "Value": "'Model Output'"
+              "Value": "'Show how the model sees it'"
+             }
+            }
+           },
+           "verticalAlignment": {
+            "expr": {
+             "Literal": {
+              "Value": "'middle'"
              }
             }
            }
@@ -55852,8 +55027,8 @@
              "color": {
               "expr": {
                "ThemeDataColor": {
-                "ColorId": 2,
-                "Percent": 0
+                "ColorId": 6,
+                "Percent": -0.25
                }
               }
              }
@@ -55866,60 +55041,11 @@
          }
         ]
        },
-       "visualType": "actionButton"
-      }
-     },
-     "filters": [],
-     "height": 133.66207396664248,
-     "tabOrder": 17002,
-     "width": 40.37708484408992,
-     "x": 64.5,
-     "y": 589,
-     "z": 16002
-    },
-    {
-     "config": {
-      "howCreated": "InsertVisualButton",
-      "layouts": [
-       {
-        "id": 0,
-        "position": {
-         "height": 133.66207396664248,
-         "tabOrder": 17003,
-         "width": 40.37708484408992,
-         "x": 64.44444444444444,
-         "y": 471.1111111111111,
-         "z": 16003
-        }
-       }
-      ],
-      "name": "4ac5ae2a25cb7de23d7e",
-      "singleVisual": {
-       "drillFilterOtherVisuals": true,
-       "objects": {
-        "fill": [
+       "vcObjects": {
+        "background": [
          {
           "properties": {
-           "fillColor": {
-            "solid": {
-             "color": {
-              "expr": {
-               "ThemeDataColor": {
-                "ColorId": 0,
-                "Percent": -0.2
-               }
-              }
-             }
-            }
-           }
-          },
-          "selector": {
-           "id": "default"
-          }
-         },
-         {
-          "properties": {
-           "fillColor": {
+           "color": {
             "solid": {
              "color": {
               "expr": {
@@ -55930,94 +55056,7 @@
               }
              }
             }
-           }
-          },
-          "selector": {
-           "id": "hover"
-          }
-         },
-         {
-          "properties": {
-           "fillColor": {
-            "solid": {
-             "color": {
-              "expr": {
-               "ThemeDataColor": {
-                "ColorId": 0,
-                "Percent": -0.1
-               }
-              }
-             }
-            }
-           }
-          },
-          "selector": {
-           "id": "selected"
-          }
-         }
-        ],
-        "icon": [
-         {
-          "properties": {
-           "shapeType": {
-            "expr": {
-             "Literal": {
-              "Value": "'blank'"
-             }
-            }
-           }
-          },
-          "selector": {
-           "id": "default"
-          }
-         }
-        ],
-        "rotation": [
-         {
-          "properties": {
-           "angle": {
-            "expr": {
-             "Literal": {
-              "Value": "90D"
-             }
-            }
-           }
-          }
-         }
-        ],
-        "shape": [
-         {
-          "properties": {
-           "roundEdge": {
-            "expr": {
-             "Literal": {
-              "Value": "0L"
-             }
-            }
            },
-           "tabCutCornerSnipSizeTop": {
-            "expr": {
-             "Literal": {
-              "Value": "25L"
-             }
-            }
-           },
-           "tileShape": {
-            "expr": {
-             "Literal": {
-              "Value": "'tabRoundTopCorners'"
-             }
-            }
-           }
-          },
-          "selector": {
-           "id": "default"
-          }
-         }
-        ],
-        "text": [
-         {
-          "properties": {
            "show": {
             "expr": {
              "Literal": {
@@ -56026,64 +55065,43 @@
             }
            }
           }
-         },
+         }
+        ],
+        "border": [
          {
           "properties": {
-           "fontColor": {
+           "color": {
             "solid": {
              "color": {
               "expr": {
                "ThemeDataColor": {
-                "ColorId": 2,
-                "Percent": 0
+                "ColorId": 0,
+                "Percent": -0.1
                }
               }
              }
             }
            },
-           "text": {
+           "show": {
             "expr": {
              "Literal": {
-              "Value": "'Control Panel'"
+              "Value": "true"
              }
             }
            }
-          },
-          "selector": {
-           "id": "default"
           }
-         },
+         }
+        ],
+        "title": [
          {
           "properties": {
-           "fontColor": {
-            "solid": {
-             "color": {
-              "expr": {
-               "ThemeDataColor": {
-                "ColorId": 2,
-                "Percent": 0
-               }
-              }
-             }
-            }
-           }
-          },
-          "selector": {
-           "id": "hover"
-          }
-         },
-         {
-          "properties": {
-           "text": {
+           "show": {
             "expr": {
              "Literal": {
-              "Value": "'Control Panel'"
+              "Value": "false"
              }
             }
            }
-          },
-          "selector": {
-           "id": "selected"
           }
          }
         ]
@@ -56092,12 +55110,12 @@
       }
      },
      "filters": [],
-     "height": 133.66207396664248,
-     "tabOrder": 17003,
-     "width": 40.37708484408992,
-     "x": 64.44444444444444,
-     "y": 471.1111111111111,
-     "z": 16003
+     "height": 45,
+     "tabOrder": 14000,
+     "width": 423.33333333333337,
+     "x": 1429.1666666666667,
+     "y": 182.5,
+     "z": 14000
     }
    ],
    "width": 1920
@@ -141960,11 +140978,11 @@
         "id": 0,
         "position": {
          "height": 185,
-         "tabOrder": 1,
+         "tabOrder": 1000,
          "width": 269,
          "x": 1331.1033804377948,
          "y": 14.044056525353263,
-         "z": 1
+         "z": 1000
         }
        }
       ],
@@ -142758,11 +141776,11 @@
       }
      ],
      "height": 185,
-     "tabOrder": 1,
+     "tabOrder": 1000,
      "width": 269,
      "x": 1331.1033804377948,
      "y": 14.044056525353263,
-     "z": 1
+     "z": 1000
     },
     {
      "config": {
@@ -143588,11 +142606,11 @@
         "id": 0,
         "position": {
          "height": 185.78947368421055,
-         "tabOrder": 2,
+         "tabOrder": 2000,
          "width": 285.2631578947369,
          "x": 1007.281795511222,
          "y": 13.46633416458853,
-         "z": 2
+         "z": 2000
         }
        }
       ],
@@ -144407,11 +143425,11 @@
       }
      ],
      "height": 185.78947368421055,
-     "tabOrder": 2,
+     "tabOrder": 2000,
      "width": 285.2631578947369,
      "x": 1007.281795511222,
      "y": 13.46633416458853,
-     "z": 2
+     "z": 2000
     }
    ],
    "width": 1920

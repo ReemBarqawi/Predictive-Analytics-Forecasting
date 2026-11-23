@@ -230,12 +230,56 @@ table fact_forecast_seasonal
 		summarizeBy: none
 		sourceColumn: FORECAST_RENEWAL_CLAIMS
 
+	/// Part of FORECAST_CLAIMS above the line's large-claim cap, in actual and forecast months. Motor: recorded part of each claim above the cap; forecast at the last 12 months' share. Other lines: developed claims minus the same claims capped and developed the same way (step 22).
+	column CLAIMS_LARGE
+		dataType: double
+		isHidden
+		lineageTag: f017c60a-2954-450b-9e70-fbabe247aefe
+		summarizeBy: none
+		sourceColumn: CLAIMS_LARGE
+
+	/// FORECAST_CLAIMS without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
+	column CLAIMS_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[FORECAST_CLAIMS] ), fact_forecast_seasonal[FORECAST_CLAIMS] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
+		dataType: double
+		isHidden
+		summarizeBy: none
+
+	/// FORECAST_RENEWAL_CLAIMS without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
+	column RENEWAL_CLAIMS_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[FORECAST_RENEWAL_CLAIMS] ), fact_forecast_seasonal[FORECAST_RENEWAL_CLAIMS] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
+		dataType: double
+		isHidden
+		summarizeBy: none
+
+	/// CLAIMS_P10 without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
+	column CLAIMS_P10_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[CLAIMS_P10] ), fact_forecast_seasonal[CLAIMS_P10] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
+		dataType: double
+		isHidden
+		summarizeBy: none
+
+	/// CLAIMS_P90 without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
+	column CLAIMS_P90_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[CLAIMS_P90] ), fact_forecast_seasonal[CLAIMS_P90] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
+		dataType: double
+		isHidden
+		summarizeBy: none
+
+	/// LOSS_RATIO_P10 without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
+	column LOSS_RATIO_P10_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[LOSS_RATIO_P10] ), fact_forecast_seasonal[LOSS_RATIO_P10] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
+		dataType: double
+		isHidden
+		summarizeBy: none
+
+	/// LOSS_RATIO_P90 without the large-claims part (CLAIMS_LARGE), scaled by the row's share of claims that is not large.
+	column LOSS_RATIO_P90_EX_LARGE = IF ( NOT ISBLANK ( fact_forecast_seasonal[LOSS_RATIO_P90] ), fact_forecast_seasonal[LOSS_RATIO_P90] * ( DIVIDE ( fact_forecast_seasonal[FORECAST_CLAIMS] - fact_forecast_seasonal[CLAIMS_LARGE], fact_forecast_seasonal[FORECAST_CLAIMS], 1 ) ) )
+		dataType: double
+		isHidden
+		summarizeBy: none
+
 	partition fact_forecast_seasonal = m
 		mode: import
 		source =
 				let
 				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
-				    Types = {{"SEGMENT_ID", type text}, {"MONTH_DATE", type date}, {"FORECAST_HORIZON", type text}, {"PERIOD_TYPE", type text}, {"FORECAST_CLAIMS", type number}, {"FORECAST_PREMIUM", type number}, {"FORECAST_LOSS_RATIO", type number}, {"CLAIMS_P10", type number}, {"CLAIMS_P90", type number}, {"PREMIUM_P10", type number}, {"PREMIUM_P90", type number}, {"FORECAST_CLAIM_COUNT", type number}, {"FORECAST_AVG_SEVERITY", type number}, {"SEASONAL_INDEX", type number}, {"MODEL_TYPE", type text}, {"MODEL_WAPE", type number}, {"BIAS_CORRECTION", type number}, {"LOSS_RATIO_P10", type number}, {"LOSS_RATIO_P90", type number}, {"FORECAST_RENEWALS", type number}, {"FORECAST_NEW_BUSINESS", type number}, {"FORECAST_RENEWAL_CLAIMS", type number}},
+				    Types = {{"SEGMENT_ID", type text}, {"MONTH_DATE", type date}, {"FORECAST_HORIZON", type text}, {"PERIOD_TYPE", type text}, {"FORECAST_CLAIMS", type number}, {"FORECAST_PREMIUM", type number}, {"FORECAST_LOSS_RATIO", type number}, {"CLAIMS_P10", type number}, {"CLAIMS_P90", type number}, {"PREMIUM_P10", type number}, {"PREMIUM_P90", type number}, {"FORECAST_CLAIM_COUNT", type number}, {"FORECAST_AVG_SEVERITY", type number}, {"SEASONAL_INDEX", type number}, {"MODEL_TYPE", type text}, {"MODEL_WAPE", type number}, {"BIAS_CORRECTION", type number}, {"LOSS_RATIO_P10", type number}, {"LOSS_RATIO_P90", type number}, {"FORECAST_RENEWALS", type number}, {"FORECAST_NEW_BUSINESS", type number}, {"FORECAST_RENEWAL_CLAIMS", type number}, {"CLAIMS_LARGE", type number}},
 				    Names = List.Transform(Types, each _{0}),
 				    Read = (file as text) => Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error),
 				    Exists = (file as text) => not (try Binary.Length(File.Contents(DataFolder & file)))[HasError],

@@ -28,9 +28,9 @@ table UW_CostBuildUp
 				    "SortOrder", INTEGER,
 				    {
 				        {"Paid", 1},
-				        {"Case Reserve", 2},
+				        {"Outstanding", 2},
 				        {"Still to come", 3},
-				        {"Ultimate", 4}
+				        {"Expected final claims", 4}
 				    }
 				)
 
