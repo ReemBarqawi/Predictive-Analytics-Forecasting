@@ -176,6 +176,39 @@ def wape(b: pd.DataFrame) -> float:
     return float((b["FORECAST"] - b["ACTUAL"]).abs().sum() / den) if len(b) and den > 0 else np.nan
 
 
+def line_errors(bt: pd.DataFrame, bt_ex: pd.DataFrame, meth: pd.DataFrame, kc: pd.DataFrame) -> pd.DataFrame:
+    """Past error of each class's chosen method and of repeating last year, for the model result page: premium, and
+    claims without large claims (as the page shows them). "Other lines together": the classes added up at each origin.
+    TESTED is false for claims of a class with fewer than MIN_CAP_CLAIMS claims: its error says nothing."""
+    cols = ["CLASS_DESC", "SERIES", "HORIZON", "ERROR", "BENCHMARK", "N_ORIGINS", "CLAIMS", "TESTED"]
+    n = kc[kc["INCURRED"] > 0].groupby("CLASS_DESC").size()
+    rows, parts = [], []
+    for r in meth.to_dict("records"):
+        for series, src, naive in (("PREMIUM", bt, "same months last year"), ("CLAIMS", bt_ex, "claims last year")):
+            m = r.get(f"{series}_METHOD")
+            if not isinstance(m, str):
+                continue
+            if series == "CLAIMS" and m != naive:
+                m = f"{m}|{r['PREMIUM_METHOD']}"
+            e = src[(src["DEPARTMENT"] == r["DEPARTMENT"]) & (src["CLASS_DESC"] == r["CLASS_DESC"]) & (src["SERIES"] == series)]
+            a = e[e["METHOD"] == m].assign(KIND="ERROR")
+            b = e[e["METHOD"] == naive].assign(KIND="BENCHMARK")
+            parts.append(pd.concat([a, b]))
+            for h in HORIZONS:
+                ah, bh = a[a["HORIZON"] == h], b[b["HORIZON"] == h]
+                if len(ah):
+                    k = int(n.get(r["CLASS_DESC"], 0))
+                    rows.append((r["CLASS_DESC"], series, f"{h}M", wape(ah), wape(bh), len(ah), k,
+                                 series == "PREMIUM" or k >= MIN_CAP_CLAIMS))
+    if parts:
+        p = pd.concat(parts)
+        tot = p.groupby(["SERIES", "HORIZON", "KIND", "ORIGIN"])[["FORECAST", "ACTUAL"]].sum().reset_index()
+        for (series, h), g in tot.groupby(["SERIES", "HORIZON"]):
+            e, b = g[g["KIND"] == "ERROR"], g[g["KIND"] == "BENCHMARK"]
+            rows.append(("Other lines together", series, f"{h}M", wape(e), wape(b), len(e), int(n.sum()), True))
+    return pd.DataFrame(rows, columns=cols)
+
+
 def make_bands(cb: pd.DataFrame, departments) -> dict:
     """P10-P90 per department, horizon and series from the chosen methods' backtest (pooled when thin)."""
     cb = cb[(cb["FORECAST"] >= 0) & (cb["ACTUAL"] >= 0)]
@@ -334,6 +367,8 @@ def main() -> None:
                              "MODEL_WAPE": info.get("PREMIUM_ERROR_12M", np.nan), "BIAS_CORRECTION": 1.0,
                              "H": h, **info})
     meth = pd.DataFrame(meth_rows)
+
+    line_errors(bt, bt_ex, meth, kc).to_csv(S.facts_dir / "fact_line_error.csv", index=False, encoding="utf-8")
 
     # Bands by horizon from the chosen methods' backtest, per department (pooled when thin)
     departments = meth["DEPARTMENT"].unique() if len(meth) else []

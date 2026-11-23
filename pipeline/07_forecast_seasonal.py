@@ -57,6 +57,7 @@ import pandas as pd
 
 from settings import S, year_basis, expected_claims_basis, current_year
 from development import DEV_DIAGONALS, TRIANGLES, cdf, cumulative, valuation_quarter
+from holiday_effects import HolidayEffects
 import premium_drivers
 import timesfm_model
 import training_window
@@ -422,6 +423,8 @@ def theta(history: pd.Series, horizon: int) -> np.ndarray:
         return seasonal_naive(history, horizon)
 
 
+HOLIDAYS: dict = {"effects": None}     # set in main by [forecast] holidays; None = no holiday effect
+
 STAT_MODELS = {"seasonal_naive": seasonal_naive, "ets": ets, "theta": theta}
 
 
@@ -437,7 +440,15 @@ def forecast(model: str, history: pd.DataFrame, cohorts: pd.DataFrame, horizon: 
     "split" forecasts claims per riyal and the cost per claim, each on its own; "per_car" forecasts
     claims per car-year, the cost per claim and the premium per car-year; "book_cars" (plan C2) forecasts
     claims per car-year and the cost per claim, times the car-years the book will earn.
+    Holidays ([forecast] holidays): the moving holidays' effect known at the origin is taken out of the history's claims,
+    and put back on the forecast's accident months (CLAIM_COUNT, CLAIMS_COST). The rates per riyal, which the page puts on
+    written premium, carry the year's average effect instead: a policy's accidents are spread over its year.
     """
+    hol = HOLIDAYS["effects"]
+    if hol is not None:
+        known = history.index[-1].to_timestamp(how="end").normalize()
+        past = hol.factor(history.index, known)
+        history = history.assign(**{c: history[c] / past for c in ("CLAIM_COUNT", "CLAIMS_COST", "CLAIMS_EXCESS") if c in history})
     cost = history["CLAIMS_COST"]
     if large_loss and "CLAIMS_EXCESS" in history:
         # Plan C4: capped claims plus the large-loss excess spread evenly (its share of this history)
@@ -492,6 +503,11 @@ def forecast(model: str, history: pd.DataFrame, cohorts: pd.DataFrame, horizon: 
         fc["COST_RATE"] = fc["CLAIM_RATE"] * fc["COST_RATE"]          # COST_RATE holds the cost per claim here
     fc["CLAIM_COUNT"] = fc["CLAIM_RATE"] * fc["EARNED_PREMIUM"]
     fc["CLAIMS_COST"] = fc["COST_RATE"] * fc["EARNED_PREMIUM"]
+    if hol is not None:
+        ahead = hol.factor(index, known)
+        fc["CLAIM_COUNT"], fc["CLAIMS_COST"], fc["HOLIDAY_FACTOR"] = fc["CLAIM_COUNT"] * ahead, fc["CLAIMS_COST"] * ahead, ahead
+        year = hol.factor(pd.period_range(index[0], periods=12, freq="M"), known).mean()
+        fc["CLAIM_RATE"], fc["COST_RATE"] = fc["CLAIM_RATE"] * year, fc["COST_RATE"] * year
     return fc
 
 
@@ -813,6 +829,28 @@ def select_claims_method(full_history, cohorts, model, window_months, origins, d
     _log("claims method: " + ", ".join(f"{CLAIMS_METHODS[k]} {e.mean():.1%} ±{se[k]:.1%}" for k, e in errors.items())
          + f" over {len(origins)} origins -> {CLAIMS_METHODS[method]}")
     return method, table
+
+
+def holiday_check(full_history, cohorts, model, window_months, origins, drivers, large_loss, claims) -> pd.DataFrame:
+    """The forecast with and without the holidays, same origins and methods: error on the claims (claims_errors) and on the
+    3 / 6 / 12-month claims totals. PASSES_RULE: lower by more than its standard error, the rule of every other choice.
+    [forecast] holidays decides whether they are used; this table only shows what that decision rests on."""
+    used, rows, errs = HOLIDAYS["effects"], [], {}
+    for name, eff in (("without holidays", None), ("with holidays", HOLIDAYS["test"])):
+        HOLIDAYS["effects"] = eff
+        bt = rolling_backtest(full_history, cohorts, [model], window_months, origins, drivers, large_loss, claims)
+        errs[name] = claims_errors(bt)
+        row = {"METHOD": name, "ERROR": errs[name].mean(), "STD_ERROR": errs[name].std(ddof=1) / np.sqrt(len(errs[name])),
+               "N_ORIGINS": len(origins), "CHOSEN": (eff is not None) == (used is not None)}
+        for h in FORECAST_HORIZONS:
+            w = bt[bt["STEP"] <= h].groupby("ORIGIN").filter(lambda g: len(g) == h).groupby("ORIGIN")[
+                ["PRED_CLAIMS_COST", "ACT_CLAIMS_COST"]].sum()
+            row[f"ERROR_{h}M"] = float((w["PRED_CLAIMS_COST"] / w["ACT_CLAIMS_COST"] - 1).abs().mean()) if len(w) else np.nan
+        rows.append(row)
+    HOLIDAYS["effects"] = used
+    out = pd.DataFrame(rows)
+    out["PASSES_RULE"] = [np.nan, bool(out["ERROR"].iloc[1] < out["ERROR"].iloc[0] - out["STD_ERROR"].iloc[1])]
+    return out
 
 
 def score(bt: pd.DataFrame) -> pd.DataFrame:
@@ -1416,6 +1454,16 @@ def main() -> None:
     monthly["CAR_YEARS"] = CAR_COHORTS["cars"].sum().reindex(monthly.index)
     full_history = monthly.loc[start:end]
 
+    # Moving holidays (Ramadan, Eid): a company setting, see config.toml [forecast] holidays
+    use_holidays = bool(S.config.get("forecast", {}).get("holidays", False))
+    test = HolidayEffects(pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["ACC_DATE"], parse_dates=["ACC_DATE"])["ACC_DATE"])
+    known_at = full_history.index[-1].to_timestamp(how="end").normalize()
+    HOLIDAYS["test"] = test if test.effects(known_at) else None
+    HOLIDAYS["effects"] = HOLIDAYS["test"] if use_holidays else None
+    _log("holidays: " + ("not enough history to measure any" if HOLIDAYS["test"] is None else
+                         ", ".join(f"{k} {v[0]:+.1%} ({v[1]} years)" for k, v in test.effects(known_at).items())
+                         + ("; used" if use_holidays else "; not used")))
+
     models = (["timesfm"] if timesfm_model.available() else []) + ["ets", "theta", "seasonal_naive"]   # H8 challengers
     if "timesfm" in models:
         _log(timesfm_model.describe())            # plan H11: the version and checkpoint revision used
@@ -1479,7 +1527,21 @@ def main() -> None:
     if holdout.get("STATUS") != "ok":
         _log(f"holdout: {holdout['STATUS']}")
 
+    hol_path, acc_path = FACTS_DIR / "fact_forecast_holidays.csv", FACTS_DIR / "fact_forecast_accident_month.csv"
+    if HOLIDAYS["test"] is not None:
+        hol_table = holiday_check(full_history, cohorts, model, months, origins12, drivers, large_loss, claims_method)
+        hol_table.to_csv(hol_path, index=False, encoding="utf-8")
+        _log("holidays check: " + ", ".join(f"{r.METHOD} {r.ERROR:.2%} ±{r.STD_ERROR:.2%}" for r in hol_table.itertuples())
+             + f"; passes the rule: {hol_table['PASSES_RULE'].iloc[1]}; used: {use_holidays}")
+    else:
+        hol_path.unlink(missing_ok=True)
+
     fc = forecast(model, history, cohorts, max(FORECAST_HORIZONS), drivers, large_loss, claims_method)
+    # Claims by accident month (the model's own basis, not the page's written months): where holidays show
+    acc = pd.concat([full_history.iloc[-36:][["CLAIM_COUNT", "CLAIMS_COST"]].assign(PERIOD_TYPE="actual"),
+                     fc[["CLAIM_COUNT", "CLAIMS_COST"]].assign(PERIOD_TYPE="forecast")])
+    acc["HOLIDAY_FACTOR"] = HOLIDAYS["test"].factor(acc.index, known_at).to_numpy() if HOLIDAYS["test"] is not None else 1.0
+    acc.rename_axis("MONTH").reset_index().assign(MONTH=lambda d: d["MONTH"].astype(str)).to_csv(acc_path, index=False, encoding="utf-8")
     if drivers is not None:
         parts = [c for c in fc.columns if c.startswith("NB_")]
         _log(f"next 12 months written premium: renewals {fc['RENEWALS'].sum() / 1e6:,.1f}M + new business "
