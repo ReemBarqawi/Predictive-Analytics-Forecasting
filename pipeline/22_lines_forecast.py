@@ -156,15 +156,15 @@ def wape(b: pd.DataFrame) -> float:
     return float((b["FORECAST"] - b["ACTUAL"]).abs().sum() / den) if len(b) and den > 0 else np.nan
 
 
-def line_errors(bt: pd.DataFrame, bt_ex: pd.DataFrame, meth: pd.DataFrame, kc: pd.DataFrame) -> pd.DataFrame:
-    """Past error of each class's chosen method and of repeating last year, for the model result page: premium, and
-    claims without large claims (as the page shows them). "Other lines together": the classes added up at each origin.
+def line_errors(bt: pd.DataFrame, meth: pd.DataFrame, kc: pd.DataFrame) -> pd.DataFrame:
+    """Past error of each class's chosen method and of repeating last year, for the model result page: premium and
+    claims, large claims included (as the forecast on the page is). "Other lines together": the classes added up at each origin.
     TESTED is false for claims of a class with fewer than MIN_CAP_CLAIMS claims: its error says nothing."""
     cols = ["CLASS_DESC", "SERIES", "HORIZON", "ERROR", "BENCHMARK", "N_ORIGINS", "CLAIMS", "TESTED"]
     n = kc[kc["INCURRED"] > 0].groupby("CLASS_DESC").size()
     rows, parts = [], []
     for r in meth.to_dict("records"):
-        for series, src, naive in (("PREMIUM", bt, "same months last year"), ("CLAIMS", bt_ex, "claims last year")):
+        for series, src, naive in (("PREMIUM", bt, "same months last year"), ("CLAIMS", bt, "claims last year")):
             m = r.get(f"{series}_METHOD")
             if not isinstance(m, str):
                 continue
@@ -357,7 +357,7 @@ def main() -> None:
                              "H": h, **info})
     meth = pd.DataFrame(meth_rows)
 
-    line_errors(bt, bt_ex, meth, kc).to_csv(S.facts_dir / "fact_line_error.csv", index=False, encoding="utf-8")
+    line_errors(bt, meth, kc).to_csv(S.facts_dir / "fact_line_error.csv", index=False, encoding="utf-8")
 
     # Bands by horizon from the chosen methods' backtest, per department (pooled when thin)
     departments = meth["DEPARTMENT"].unique() if len(meth) else []
