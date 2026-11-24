@@ -335,6 +335,46 @@ table fact_segment_performance
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
+	/// Large-claims part (steps 14 and 21). Part of the full figure, not added to it.
+	column LARGE_CLAIMS
+		dataType: double
+		isHidden
+		lineageTag: 3d0083a4-137f-4006-b9d3-9dd7555c3a79
+		summarizeBy: none
+		sourceColumn: LARGE_CLAIMS
+
+	/// Large-claims part (steps 14 and 21). Part of the full figure, not added to it.
+	column LARGE_REPORTED
+		dataType: double
+		isHidden
+		lineageTag: fb2427a1-0022-4654-aa93-a38b8828cf47
+		summarizeBy: none
+		sourceColumn: LARGE_REPORTED
+
+	/// Large-claims part (steps 14 and 21). Part of the full figure, not added to it.
+	column LARGE_PAID
+		dataType: double
+		isHidden
+		lineageTag: ca0e27bb-1746-408f-894d-3d20903f412c
+		summarizeBy: none
+		sourceColumn: LARGE_PAID
+
+	/// What comes back of the line's large claims, spread by premium over the line's period (steps 14 and 21).
+	column LARGE_SPREAD
+		dataType: double
+		isHidden
+		lineageTag: 51a39492-55bc-4f40-ad42-b08cf5e65459
+		summarizeBy: none
+		sourceColumn: LARGE_SPREAD
+
+	/// Paid part of LARGE_SPREAD (steps 14 and 21).
+	column LARGE_SPREAD_PAID
+		dataType: double
+		isHidden
+		lineageTag: 85777454-f73c-4251-ab04-54bb12e84297
+		summarizeBy: none
+		sourceColumn: LARGE_SPREAD_PAID
+
 	partition fact_segment_performance = m
 		mode: import
 		source =
@@ -350,9 +390,18 @@ table fact_segment_performance
 				    Lines = if Exists(LinesFile) then Read(LinesFile) else #table(Names, {}),
 				    #"Changed Type" = Table.TransformColumnTypes(Table.Combine({Motor, Lines}), Types, "en-US"),
 				    Window = dim_report_window{0},
-				    #"Report Years" = Table.SelectRows(#"Changed Type", each [POLICY_YEAR] >= Window[FIRST_YEAR] and [POLICY_YEAR] <= Window[CURRENT_YEAR])
+				    #"Report Years" = Table.SelectRows(#"Changed Type", each [POLICY_YEAR] >= Window[FIRST_YEAR] and [POLICY_YEAR] <= Window[CURRENT_YEAR]),
+				    LargeKeys = {"ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"},
+				    // LARGE_SPREAD: what comes back of the line's large claims (steps 14 and 21); LARGE_SPREAD_PAID is its paid part
+				    LargeTypes = {{"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"POLICY_YEAR", Int64.Type}, {"LARGE_CLAIMS", type number}, {"LARGE_REPORTED", type number}, {"LARGE_PAID", type number}, {"LARGE_SPREAD", type number}, {"LARGE_SPREAD_PAID", type number}},
+				    LargeNames = List.Transform(LargeTypes, each _{0}),
+				    LargeValues = List.RemoveItems(LargeNames, LargeKeys),
+				    LargeRead = (file as text) => if Exists(file) then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & file), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), LargeNames, MissingField.Error) else #table(LargeNames, {}),
+				    Large = Table.TransformColumnTypes(Table.Combine({LargeRead("02_facts\fact_claims_large.csv"), LargeRead("02_facts\fact_line_claims_large.csv")}), LargeTypes, "en-US"),
+				    Joined = Table.ExpandTableColumn(Table.NestedJoin(#"Report Years", LargeKeys, Large, LargeKeys, "L", JoinKind.LeftOuter), "L", LargeValues),
+				    Filled = Table.ReplaceValue(Joined, null, 0, Replacer.ReplaceValue, LargeValues)
 				in
-				    #"Report Years"
+				    Filled
 
 	annotation PBI_NavigationStepName = Navigation
 

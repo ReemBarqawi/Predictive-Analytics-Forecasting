@@ -683,7 +683,7 @@ table 'measures table'
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
-	/// Without large claims.
+	/// Expected claims of the forecast window, all claims.
 	measure 'FC Total Claims' =
 			VAR h = [FC Horizon]
 			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
@@ -723,10 +723,10 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: a0890775-919d-4606-a40a-25de2df9962c
 
-	/// Top of the model's P10-P90 range (P90). Comes from the model only: the What-if slider moves the line, not this band. Without large claims.
+	/// Top of the model's P10-P90 range (P90), with large claims at their average level. Comes from the model only: the What-if slider moves the line, not this band.
 	measure 'Chart CI Upper' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] ) + SUM ( fact_forecast_seasonal[LARGE_SPREAD] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P90] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			RETURN SWITCH ( View,
 			    "Claims", BaseClaims,
@@ -735,10 +735,10 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: 7bfce3ce-6823-47f3-bb60-e95fb90385d8
 
-	/// Bottom of the model's P10-P90 range (P10). Comes from the model only: the What-if slider moves the line, not this band. Without large claims.
+	/// Bottom of the model's P10-P90 range (P10), with large claims at their average level. Comes from the model only: the What-if slider moves the line, not this band.
 	measure 'Chart CI Lower' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
-			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
+			VAR BaseClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] ) + SUM ( fact_forecast_seasonal[LARGE_SPREAD] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			VAR BasePremium = CALCULATE ( SUM ( fact_forecast_seasonal[PREMIUM_P10] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
 			RETURN SWITCH ( View,
 			    "Claims", BaseClaims,
@@ -771,7 +771,7 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: 3a351e9b-61dd-4c88-9fe2-75b267323751
 
-	/// Without large claims.
+	/// Actual months, large claims spread over their line's years.
 	measure 'Chart Actual' =
 			VAR View = SELECTEDVALUE ( 'Chart View'[Metric], "Claims" )
 			VAR c = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal[FORECAST_HORIZON], fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] ) ) )
@@ -1283,7 +1283,7 @@ table 'measures table'
 		displayFolder: 12 Management Alerts
 		lineageTag: 1326834d-91d1-4f23-bba4-cd4fbbc8629f
 
-	/// Actual claims cost of the same calendar months before the forecast window, per line (see Premium Last Year). The comparison base for the Expected Claims Cost card. Without large claims.
+	/// Actual claims cost of the same calendar months before the forecast window, per line (see Premium Last Year), with large claims spread over their line's years. The comparison base for the Expected Claims Cost card.
 	measure 'Claims Cost Last Year' =
 			VAR h = [FC Horizon]
 			VAR cy = [Current Year]
@@ -1345,7 +1345,7 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: e16cbcc3-d24d-4556-b825-6d0df696e82a
 
-	/// Expected claims cost vs the same months last year, both without large claims. Up is bad.
+	/// Expected claims cost vs the same months last year, last year with large claims spread. Up is bad.
 	measure 'Claims Cost vs Last Year %' = DIVIDE ( [FC Total Claims] - [Claims Cost Last Year], [Claims Cost Last Year] )
 		formatString: ▲ 0.0%;▼ 0.0%;0.0%
 		displayFolder: 03 Forecast\Cards
@@ -1369,7 +1369,7 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 7b016d48-4bbe-400f-9670-d4e51d559d57
 
-	/// Expected loss ratio minus last year's, both without large claims, in percentage points. Up is bad.
+	/// Expected loss ratio minus last year's, last year with large claims spread, in percentage points. Up is bad.
 	measure 'Loss Ratio vs Last Year pts' =
 			VAR Fc = [FC Loss Ratio]
 			VAR Ly = [Loss Ratio Last Year]
@@ -2536,7 +2536,7 @@ table 'measures table'
 		lineageTag: b2d05573-91f0-418a-925f-d76064de6d6f
 
 	/// One Today for every page: expected claims of each class's Today Year (see Today Premium). Same source as Profitability.
-	measure 'Today Claims' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Ultimate Claims], dim_policy_year[POLICY_YEAR] = y ) ) )
+	measure 'Today Claims' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Ultimate Claims With Large], dim_policy_year[POLICY_YEAR] = y ) ) )
 		formatString: #,0
 		displayFolder: 01 Base Measures\Today
 		lineageTag: a7b5aea9-78a3-40fd-b511-84d0463ecec9
@@ -2566,18 +2566,14 @@ table 'measures table'
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
-	/// Expected final claims: what the claims on those policies are expected to cost in the end = paid + outstanding (case reserve) + still to come (IBNR, Bornhuetter-Ferguson). Gross: recoveries not deducted. Selected year; when none is selected, each class's Today Year.
-	measure 'Ultimate Claims' =
-			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[ULTIMATE_CLAIMS] ),
-			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[ULTIMATE_CLAIMS] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+	/// Expected final claims: what the claims on those policies are expected to cost in the end = paid + outstanding (case reserve) + still to come (IBNR, Bornhuetter-Ferguson). Gross: recoveries not deducted. Selected year; when none is selected, each class's Today Year. All claims, unless the switch is set to large claims spread.
+	measure 'Ultimate Claims' = [Ultimate Claims With Large] - IF ( [Large Claims Out] = 1, [Large Part of Ultimate Claims] )
 		formatString: #,0
 		displayFolder: 01 Base Measures
 		lineageTag: 250b7354-6832-4cca-a070-4f3cf6642f8e
 
-	/// Paid + outstanding (case reserve) to date on those policies. Selected year; when none is selected, each class's Today Year.
-	measure 'Reported Claims' =
-			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[ACTUAL_ULTIMATE_CLAIMS] ),
-			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[ACTUAL_ULTIMATE_CLAIMS] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+	/// Paid + outstanding (case reserve) to date on those policies. Selected year; when none is selected, each class's Today Year. All claims, unless the switch is set to large claims spread.
+	measure 'Reported Claims' = [Reported Claims With Large] - IF ( [Large Claims Out] = 1, [Large Part of Reported Claims] )
 		formatString: #,0
 		displayFolder: 01 Base Measures
 		lineageTag: 0c29320e-508b-4a5a-82c5-7fea0b703508
@@ -2593,11 +2589,8 @@ table 'measures table'
 
 	/// Cash paid to date on those policies. The report loads claim detail for the current year only, so earlier years are blank.
 	measure 'Paid Claims' =
-			VAR cy = [Current Year]
-			RETURN IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ),
-			    CALCULATE ( SUM ( fact_claim[TOTAL_PAID] ), TREATAS ( VALUES ( dim_policy_year[POLICY_YEAR] ), fact_claim[POLICY_YEAR] ) ),
-			    -- no year chosen: each class at its own Today Year (FGA's latest usable year is the one before), else the current year
-			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = COALESCE ( [Today Year], cy ) RETURN CALCULATE ( SUM ( fact_claim[TOTAL_PAID] ), fact_claim[POLICY_YEAR] = y ) ) )
+			VAR p = [Paid Claims With Large]
+			RETURN IF ( NOT ISBLANK ( p ), p - IF ( [Large Claims Out] = 1, [Large Part of Paid Claims] ) )
 		formatString: #,0
 		displayFolder: 01 Base Measures
 		lineageTag: 6d2ca885-bf6c-46a2-91e4-612df7148fd4
@@ -2823,21 +2816,25 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: fc5fae42-8da5-429b-bdbf-ed14e9026355
 
-	/// P10-P90 range for the Expected loss ratio card. Motor: the card's figure times how far past forecast totals missed (fact_forecast_total_miss). Other lines: their own loss-ratio P10-P90 (step 22 backtest). Mixed: premium-weighted. Does not move with the growth slider, like the card. Without large claims.
+	/// P10-P90 range for the Expected loss ratio card, with large claims at their average level. Motor: the rest of the claims times how far past forecast totals missed (fact_forecast_total_miss). Other lines: their own loss-ratio P10-P90 without large claims (step 22 backtest) plus the average. Does not move with the growth slider, like the card.
 	measure 'Loss Ratio Range' =
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
 			VAR CardValue = [FC Loss Ratio]
-			VAR MotorPrem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
-			VAR MotorClaims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] )
+			VAR MotorRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( MotorSegs ) )
+			VAR MotorPrem = SUMX ( MotorRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
+			VAR MotorLarge = SUMX ( MotorRows, fact_forecast_seasonal[LARGE_SPREAD] )    -- large claims at their average level: the misses apply to the rest
+			VAR MotorRest = SUMX ( MotorRows, fact_forecast_seasonal[CLAIMS_EX_LARGE] ) - MotorLarge
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
 			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
 			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
-			VAR LinesLow = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P10_EX_LARGE] * fact_forecast_seasonal[FORECAST_PREMIUM] )
-			VAR LinesHigh = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P90_EX_LARGE] * fact_forecast_seasonal[FORECAST_PREMIUM] )
+			VAR LinesLarge = SUMX ( LineRows, fact_forecast_seasonal[LARGE_SPREAD] )
+			VAR LinesLow = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P10_EX_LARGE] * fact_forecast_seasonal[FORECAST_PREMIUM] ) + LinesLarge
+			VAR LinesHigh = SUMX ( LineRows, fact_forecast_seasonal[LOSS_RATIO_P90_EX_LARGE] * fact_forecast_seasonal[FORECAST_PREMIUM] ) + LinesLarge
 			VAR MotorOk = ISBLANK ( MotorPrem ) || NOT ISEMPTY ( Miss )
-			VAR Low = DIVIDE ( MotorClaims * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO_EX], 0.1 ) + LinesLow, MotorPrem + LinesPrem )
-			VAR High = DIVIDE ( MotorClaims * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO_EX], 0.9 ) + LinesHigh, MotorPrem + LinesPrem )
+			VAR Low = DIVIDE ( MotorRest * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO_EX], 0.1 ) + MotorLarge + LinesLow, MotorPrem + LinesPrem )
+			VAR High = DIVIDE ( MotorRest * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[LOSS_RATIO_EX], 0.9 ) + MotorLarge + LinesHigh, MotorPrem + LinesPrem )
 			RETURN IF ( NOT ISBLANK ( CardValue ) && MotorOk, FORMAT ( Low, "0.0%" ) & " to " & FORMAT ( High, "0.0%" ) )
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 8a8454d4-5992-4739-b9ca-618c934ba11a
@@ -2859,18 +2856,23 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: c4670add-01b6-4e94-bdda-f67725358792
 
-	/// P10-P90 range for the Expected claims cost card. Motor: the card's figure times how far past forecast totals missed (fact_forecast_total_miss). Other lines: their own P10-P90 (step 22 backtest), added. Does not move with the growth slider, like the card. Without large claims.
+	/// P10-P90 range for the Expected claims cost card, with large claims at their average level. Motor: the rest of the claims times how far past forecast totals missed (fact_forecast_total_miss). Other lines: their own P10-P90 without large claims (step 22 backtest) plus the average, added. Does not move with the growth slider, like the card.
 	measure 'Claims Cost Range' =
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
 			VAR CardValue = [FC Total Claims]
-			VAR MotorCard = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] )
+			VAR MotorRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( MotorSegs ) )
+			VAR MotorCard = SUMX ( MotorRows, fact_forecast_seasonal[CLAIMS_EX_LARGE] )
+			VAR MotorLarge = SUMX ( MotorRows, fact_forecast_seasonal[LARGE_SPREAD] )    -- large claims at their average level: the misses apply to the rest
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
-			VAR LinesLow = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
-			VAR LinesHigh = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
+			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
+			VAR LinesLarge = SUMX ( LineRows, fact_forecast_seasonal[LARGE_SPREAD] )
+			VAR LinesLow = SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] ) + LinesLarge
+			VAR LinesHigh = SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] ) + LinesLarge
 			VAR MotorOk = ISBLANK ( MotorCard ) || NOT ISEMPTY ( Miss )
-			VAR Low = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS_EX], 0.1 ) + LinesLow
-			VAR High = MotorCard * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS_EX], 0.9 ) + LinesHigh
+			VAR Low = ( MotorCard - MotorLarge ) * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS_EX], 0.1 ) + MotorLarge + LinesLow
+			VAR High = ( MotorCard - MotorLarge ) * PERCENTILEX.INC ( Miss, fact_forecast_total_miss[CLAIMS_EX], 0.9 ) + MotorLarge + LinesHigh
 			VAR F = IF ( High < 1e7, "#,0.0", "#,0" )
 			RETURN IF ( NOT ISBLANK ( CardValue ) && MotorOk, FORMAT ( Low / 1000000, F ) & "M to " & FORMAT ( High / 1000000, F ) & "M" )
 		displayFolder: 03 Forecast\Cards
@@ -2898,21 +2900,24 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 4364d252-487b-4779-ae05-00e88d56ef94
 
-	/// P10-P90 range for the technical result card (premium − claims, no expenses). Motor: premium and claims misses paired by origin (fact_forecast_total_miss). Other lines: forecast premium less their claims P90 / P10. Does not move with the growth slider, like the card. Without large claims.
+	/// P10-P90 range for the technical result card (premium − claims, no expenses), with large claims at their average level. Motor: premium and the rest of the claims, misses paired by origin (fact_forecast_total_miss). Other lines: forecast premium less their claims P90 / P10 without large claims, less the average. Does not move with the growth slider, like the card.
 	measure 'Underwriting Result Range' =
 			VAR h = [FC Horizon]
 			VAR Miss = FILTER ( fact_forecast_total_miss, fact_forecast_total_miss[HORIZON] = h )
 			VAR CardPrem = [FC Total Premium]
-			VAR MotorOn = NOT ISEMPTY ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) )
-			VAR Prem = CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
-			VAR Claims = CALCULATE ( SUM ( fact_forecast_seasonal[CLAIMS_EX_LARGE] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] ) ) )
+			VAR MotorSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Motor Segment] && [Forecast Segment In Scope] )
+			VAR MotorOn = NOT ISEMPTY ( MotorSegs )
+			VAR MotorRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( MotorSegs ) )
+			VAR Prem = SUMX ( MotorRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
+			VAR MotorLarge = SUMX ( MotorRows, fact_forecast_seasonal[LARGE_SPREAD] )    -- large claims at their average level: the misses apply to the rest
+			VAR Rest = SUMX ( MotorRows, fact_forecast_seasonal[CLAIMS_EX_LARGE] ) - MotorLarge
 			VAR LineSegs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), NOT [Forecast Motor Segment] && [Forecast Segment In Scope] )
 			VAR LineRows = CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = h, REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), KEEPFILTERS ( LineSegs ) )
-			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] )
+			VAR LinesPrem = SUMX ( LineRows, fact_forecast_seasonal[FORECAST_PREMIUM] ) - SUMX ( LineRows, fact_forecast_seasonal[LARGE_SPREAD] )
 			VAR LinesLow = LinesPrem - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P90_EX_LARGE] )
 			VAR LinesHigh = LinesPrem - SUMX ( LineRows, fact_forecast_seasonal[CLAIMS_P10_EX_LARGE] )
-			VAR MotorLow = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS_EX], 0.1 ) )
-			VAR MotorHigh = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Claims * fact_forecast_total_miss[CLAIMS_EX], 0.9 ) )
+			VAR MotorLow = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Rest * fact_forecast_total_miss[CLAIMS_EX], 0.1 ) - MotorLarge )
+			VAR MotorHigh = IF ( MotorOn, PERCENTILEX.INC ( Miss, Prem * fact_forecast_total_miss[PREMIUM] - Rest * fact_forecast_total_miss[CLAIMS_EX], 0.9 ) - MotorLarge )
 			VAR Low = MotorLow + LinesLow
 			VAR High = MotorHigh + LinesHigh
 			VAR F = IF ( ABS ( Low ) < 1e7 && ABS ( High ) < 1e7, "+#,0.0;-#,0.0;0", "+#,0;-#,0;0" )
@@ -3537,7 +3542,7 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: 8aa08354-0183-4a65-8068-9f79489ff4af
 
-	/// Large-claims part of Claims Cost Last Year With Large, same months and lines. Claims Cost Last Year does not include it.
+	/// Large-claims part of Claims Cost Last Year With Large, same months and lines. Claims Cost Last Year holds the spread amount instead.
 	measure 'Large Claims Last Year' =
 			VAR h = [FC Horizon]
 			VAR cy = [Current Year]
@@ -3566,7 +3571,7 @@ table 'measures table'
 			VAR LineRenewal =
 			    IF ( HasSplit,
 			        Dot & "Renewals: " & FORMAT ( R / 1E6, M ) & "M ("
-			            & FORMAT ( DIVIDE ( R, R + N, 0 ), "0%" ) & " of motor)" )
+			            & FORMAT ( DIVIDE ( R, R + N, 0 ), "0%" ) & " of motor, rough estimate)" )
 			VAR LineNew =
 			    IF ( HasSplit, NL & Dot & "New business: " & FORMAT ( N / 1E6, M ) & "M" )
 			VAR LineOther =
@@ -3631,20 +3636,26 @@ table 'measures table'
 		displayFolder: 03 Forecast\Cards
 		lineageTag: b63591e4-9c33-470a-a5b6-a05156c44bdf
 
-	/// Loss ratio of the picked line in the current year, without large claims.
+	/// Loss ratio of the picked line in the current year, all claims (the base the trend is applied to).
 	measure 'MR Motor LR Last Year' =
 			VAR s = [MR Segment]
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
 			VAR cy = [Current Year]
-			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), fact_forecast_seasonal[SEGMENT_ID] = s, fact_forecast_seasonal[PERIOD_TYPE] = "actual", YEAR ( fact_forecast_seasonal[MONTH_DATE] ) = cy )
-			RETURN DIVIDE ( SUMX ( T, fact_forecast_seasonal[CLAIMS_EX_LARGE] ), SUMX ( T, fact_forecast_seasonal[FORECAST_PREMIUM] ) )
+			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), TREATAS ( segs, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "actual", YEAR ( fact_forecast_seasonal[MONTH_DATE] ) = cy )
+			RETURN DIVIDE ( SUMX ( T, fact_forecast_seasonal[FORECAST_CLAIMS] ), SUMX ( T, fact_forecast_seasonal[FORECAST_PREMIUM] ) )
 		formatString: 0.0%
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 7c498c0b-d5ec-468c-90fd-ab18b0be976e
 
-	/// Loss ratio of the picked line in the forecast year, without large claims.
+	/// Loss ratio of the picked line in the forecast year, all claims.
 	measure 'MR Motor LR Forecast' =
 			VAR s = [MR Segment]
-			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), fact_forecast_seasonal[SEGMENT_ID] = s, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M" )
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
+			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), TREATAS ( segs, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M" )
 			RETURN DIVIDE ( SUMX ( T, fact_forecast_seasonal[CLAIMS_EX_LARGE] ), SUMX ( T, fact_forecast_seasonal[FORECAST_PREMIUM] ) )
 		formatString: 0.0%
 		displayFolder: 03 Forecast\Model result
@@ -3656,9 +3667,9 @@ table 'measures table'
 			VAR a = [MR Motor LR Last Year]
 			VAR t = [MR Trend]
 			VAR p = [MR Premium Forecast]
-			RETURN IF ( NOT ISBLANK ( b ), IF ( [MR Is Motor] = 1,
+			RETURN IF ( NOT ISBLANK ( b ), IF ( [MR Is Motor] = 2, [MR Line Name] & ": premium " & FORMAT ( p / 1E6, "#,0.0" ) & "M, claims " & FORMAT ( p * b / 1E6, "#,0.0" ) & "M, loss ratio " & FORMAT ( b, "0.0%" ) & " in " & [Forecast Year], IF ( [MR Is Motor] = 1,
 			    [MR Line Name] & " loss ratio: " & FORMAT ( a, "0.0%" ) & " in " & [Current Year] & IF ( [MR Segment] = "PORTFOLIO", " × trend " & FORMAT ( t, "0.000" ) & " = ", ", with the motor book's trend: " ) & FORMAT ( b, "0.0%" ) & " in " & [Forecast Year],
-			    [MR Line Name] & ": premium " & FORMAT ( p / 1E6, "#,0.0" ) & "M × loss ratio " & FORMAT ( b, "0.0%" ) & " (blended from past years) = claims " & FORMAT ( p * b / 1E6, "#,0.0" ) & "M in " & [Forecast Year] ) )
+			    [MR Line Name] & ": premium " & FORMAT ( p / 1E6, "#,0.0" ) & "M × loss ratio " & FORMAT ( b, "0.0%" ) & " (blended from past years) = claims " & FORMAT ( p * b / 1E6, "#,0.0" ) & "M in " & [Forecast Year] ) ) )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: f5cf0c00-b29c-417d-8e7c-66cbdc8dbdbe
 
@@ -3677,7 +3688,8 @@ table 'measures table'
 			VAR txt =
 			    VAR raw = MAX ( fact_trend_factor[TREND_FACTOR_RAW] )
 			RETURN IF ( NOT ISBLANK ( raw ), "Tested over " & MAX ( fact_trend_factor[N_ORIGINS] ) & " past forecasts: off by " & FORMAT ( MAX ( fact_trend_factor[ERROR_CORRECTED_PTS] ), "0.0" ) & " points on average, against " & FORMAT ( MAX ( fact_trend_factor[ERROR_NO_CHANGE_PTS] ), "0.0" ) & " if we assumed no change" )
-			RETURN IF ( [MR Is Motor] = 1, txt, [MR Line Test Text] )
+			VAR g = MAXX ( FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = "Other lines together" && fact_line_error[SERIES] = "CLAIMS" && fact_line_error[HORIZON] = "12M" ), fact_line_error[ERROR] )
+			RETURN SWITCH ( [MR Is Motor], 1, txt, 2, "Motor: " & LOWER ( LEFT ( txt, 1 ) ) & MID ( txt, 2, 500 ) & ". Other lines together: claims off by " & FORMAT ( g, "0%" ) & " over 12 months. Pick one line to see its own.", [MR Line Test Text] )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: cabe2d2f-8319-4c3b-97ea-690964fdb494
 
@@ -3686,9 +3698,9 @@ table 'measures table'
 			VAR line = [MR Line Name]
 			VAR m = CALCULATE ( MAX ( fact_forecast_premium_method[METHOD] ), fact_forecast_premium_method[CHOSEN] = TRUE () )
 			VAR q = MAXX ( FILTER ( fact_line_forecast_method, fact_line_forecast_method[CLASS_DESC] = line ), fact_line_forecast_method[PREMIUM_METHOD] )
-			RETURN IF ( [MR Is Motor] = 1,
+			RETURN IF ( [MR Is Motor] = 2, "Different for motor and the other lines: pick one line", IF ( [MR Is Motor] = 1,
 			    SWITCH ( m, "drivers", "Renewals + new business, forecast apart", "channels", "Renewals + new business by sales channel", "total", "Total premium in one series", m ),
-			    SWITCH ( q, "level x month pattern", "Last year's total × usual month pattern", "same months last year", "Same months as last year", q ) )
+			    SWITCH ( q, "level x month pattern", "Last year's total × usual month pattern", "same months last year", "Same months as last year", q ) ) )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: aacecdbd-5255-4c38-a203-f9384f90cb87
 
@@ -3696,8 +3708,8 @@ table 'measures table'
 	measure 'MR Claims Method' =
 			VAR line = [MR Line Name]
 			VAR q = MAXX ( FILTER ( fact_line_forecast_method, fact_line_forecast_method[CLASS_DESC] = line ), fact_line_forecast_method[CLAIMS_METHOD] )
-			RETURN IF ( [MR Is Motor] = 1, CALCULATE ( MAX ( fact_forecast_claims_method[METHOD] ), fact_forecast_claims_method[CHOSEN] = TRUE () ),
-			    SWITCH ( q, "credibility loss ratio", "Premium × loss ratio blended from past years", "claims last year", "Same claims as last year", q ) )
+			RETURN IF ( [MR Is Motor] = 2, "Different for motor and the other lines: pick one line", IF ( [MR Is Motor] = 1, CALCULATE ( MAX ( fact_forecast_claims_method[METHOD] ), fact_forecast_claims_method[CHOSEN] = TRUE () ),
+			    SWITCH ( q, "credibility loss ratio", "Premium × loss ratio blended from past years", "claims last year", "Same claims as last year", q ) ) )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 31c393c0-94de-4582-a49b-0c7928e14228
 
@@ -3735,7 +3747,7 @@ table 'measures table'
 
 	/// A pattern that holds for the picked line, against normal. Average over its years.
 	measure 'MR Pattern Effect' =
-			VAR n = [MR Line Name]
+			VAR n = IF ( [MR Is Motor] = 2, "All motor", IF ( [MR Segment] = "PORTFOLIO", "All motor", [MR Line Name] ) )
 			RETURN IF ( HASONEVALUE ( fact_claim_patterns[PATTERN] ), CALCULATE ( MAX ( fact_claim_patterns[EFFECT] ), fact_claim_patterns[HOLDS] = TRUE (), fact_claim_patterns[LINE] = n ) )
 		formatString: +0%;-0%;0%
 		displayFolder: 03 Forecast\Model result
@@ -3743,7 +3755,7 @@ table 'measures table'
 
 	/// Lowest and highest year of the pattern.
 	measure 'MR Pattern Range' =
-			VAR n = [MR Line Name]
+			VAR n = IF ( [MR Is Motor] = 2, "All motor", IF ( [MR Segment] = "PORTFOLIO", "All motor", [MR Line Name] ) )
 			VAR e = [MR Pattern Effect]
 			VAR lo = CALCULATE ( MAX ( fact_claim_patterns[LOWEST] ), fact_claim_patterns[HOLDS] = TRUE (), fact_claim_patterns[LINE] = n )
 			VAR hi = CALCULATE ( MAX ( fact_claim_patterns[HIGHEST] ), fact_claim_patterns[HOLDS] = TRUE (), fact_claim_patterns[LINE] = n )
@@ -3754,7 +3766,7 @@ table 'measures table'
 
 	/// Red: more or dearer claims. Green: fewer or cheaper. Grey: premium.
 	measure 'MR Pattern Color' =
-			VAR n = [MR Line Name]
+			VAR n = IF ( [MR Is Motor] = 2, "All motor", IF ( [MR Segment] = "PORTFOLIO", "All motor", [MR Line Name] ) )
 			VAR prem = CALCULATE ( COUNTROWS ( fact_claim_patterns ), fact_claim_patterns[HOLDS] = TRUE (), fact_claim_patterns[LINE] = n, fact_claim_patterns[MEASURE] = "Premium written" ) > 0
 			VAR e = [MR Pattern Effect]
 			RETURN IF ( prem, "#475467", IF ( e > 0, "#D9002F", "#0F6E56" ) )
@@ -3794,46 +3806,46 @@ table 'measures table'
 			    t > 1 && f > 0 && s <= 0, " More claims for each riyal of premium drive it, not dearer claims.",
 			    t > 1 && f <= 0 && s > 0, " Dearer claims drive it, not more claims.",
 			    t > 1 && f > 0 && s > 0, " Both more claims for each riyal of premium and dearer claims drive it.", "" )
-			RETURN IF ( NOT ISBLANK ( [MR How Text] ), [MR How Text] & "." & IF ( [MR Is Motor] = 1, why, " No trend is applied to this line." ) )
+			RETURN IF ( NOT ISBLANK ( [MR How Text] ), [MR How Text] & "." & SWITCH ( [MR Is Motor], 1, why, 0, " No trend is applied to this line." ) )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 0cb61d90-6ec7-46fc-b269-e3b0e1c6f116
 
-	/// Past error of the row's method. Motor (and its classes): the book's, with large claims. Other lines: the line's own, claims without large claims; blank when too few claims to test.
+	/// Past error of the row's method, large claims included. Motor and its classes: the book's. Other lines: the line's own; claims blank when too few to test.
 	measure 'MR Error 3 Months' =
 			VAR o = SELECTEDVALUE ( 'MR Error Rows'[Order] )
 			VAR line = [MR Line Name]
 			VAR m = IF ( o <= 2, "Earned premium", "Claims cost" )
 			VAR t = CALCULATETABLE ( fact_forecast_validation, ALL ( fact_forecast_validation ), fact_forecast_validation[CHECK_GROUP] = "accuracy", fact_forecast_validation[MEASURE] = m, fact_forecast_validation[HORIZON] = "3M", NOT ISBLANK ( fact_forecast_validation[BENCHMARK] ) )
 			VAR l = FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = line && fact_line_error[SERIES] = IF ( o <= 2, "PREMIUM", "CLAIMS" ) && fact_line_error[HORIZON] = "3M" && fact_line_error[TESTED] )
-			RETURN IF ( NOT ISBLANK ( o ), IF ( [MR Is Motor] = 1,
+			RETURN IF ( NOT ISBLANK ( o ) && [MR Is Motor] <> 2, IF ( [MR Is Motor] = 1,
 			    IF ( ISODD ( o ), MAXX ( t, fact_forecast_validation[VALUE] ), MAXX ( t, fact_forecast_validation[BENCHMARK] ) ),
 			    IF ( ISODD ( o ), MAXX ( l, fact_line_error[ERROR] ), MAXX ( l, fact_line_error[BENCHMARK] ) ) ) )
 		formatString: 0.0%
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 74c77eb6-7cf1-4270-9d0c-bbef396d855d
 
-	/// Past error of the row's method. Motor (and its classes): the book's, with large claims. Other lines: the line's own, claims without large claims; blank when too few claims to test.
+	/// Past error of the row's method, large claims included. Motor and its classes: the book's. Other lines: the line's own; claims blank when too few to test.
 	measure 'MR Error 6 Months' =
 			VAR o = SELECTEDVALUE ( 'MR Error Rows'[Order] )
 			VAR line = [MR Line Name]
 			VAR m = IF ( o <= 2, "Earned premium", "Claims cost" )
 			VAR t = CALCULATETABLE ( fact_forecast_validation, ALL ( fact_forecast_validation ), fact_forecast_validation[CHECK_GROUP] = "accuracy", fact_forecast_validation[MEASURE] = m, fact_forecast_validation[HORIZON] = "6M", NOT ISBLANK ( fact_forecast_validation[BENCHMARK] ) )
 			VAR l = FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = line && fact_line_error[SERIES] = IF ( o <= 2, "PREMIUM", "CLAIMS" ) && fact_line_error[HORIZON] = "6M" && fact_line_error[TESTED] )
-			RETURN IF ( NOT ISBLANK ( o ), IF ( [MR Is Motor] = 1,
+			RETURN IF ( NOT ISBLANK ( o ) && [MR Is Motor] <> 2, IF ( [MR Is Motor] = 1,
 			    IF ( ISODD ( o ), MAXX ( t, fact_forecast_validation[VALUE] ), MAXX ( t, fact_forecast_validation[BENCHMARK] ) ),
 			    IF ( ISODD ( o ), MAXX ( l, fact_line_error[ERROR] ), MAXX ( l, fact_line_error[BENCHMARK] ) ) ) )
 		formatString: 0.0%
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 2ee077bf-651d-4509-b986-b6d5ad43a884
 
-	/// Past error of the row's method. Motor (and its classes): the book's, with large claims. Other lines: the line's own, claims without large claims; blank when too few claims to test.
+	/// Past error of the row's method, large claims included. Motor and its classes: the book's. Other lines: the line's own; claims blank when too few to test.
 	measure 'MR Error 12 Months' =
 			VAR o = SELECTEDVALUE ( 'MR Error Rows'[Order] )
 			VAR line = [MR Line Name]
 			VAR m = IF ( o <= 2, "Earned premium", "Claims cost" )
 			VAR t = CALCULATETABLE ( fact_forecast_validation, ALL ( fact_forecast_validation ), fact_forecast_validation[CHECK_GROUP] = "accuracy", fact_forecast_validation[MEASURE] = m, fact_forecast_validation[HORIZON] = "12M", NOT ISBLANK ( fact_forecast_validation[BENCHMARK] ) )
 			VAR l = FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = line && fact_line_error[SERIES] = IF ( o <= 2, "PREMIUM", "CLAIMS" ) && fact_line_error[HORIZON] = "12M" && fact_line_error[TESTED] )
-			RETURN IF ( NOT ISBLANK ( o ), IF ( [MR Is Motor] = 1,
+			RETURN IF ( NOT ISBLANK ( o ) && [MR Is Motor] <> 2, IF ( [MR Is Motor] = 1,
 			    IF ( ISODD ( o ), MAXX ( t, fact_forecast_validation[VALUE] ), MAXX ( t, fact_forecast_validation[BENCHMARK] ) ),
 			    IF ( ISODD ( o ), MAXX ( l, fact_line_error[ERROR] ), MAXX ( l, fact_line_error[BENCHMARK] ) ) ) )
 		formatString: 0.0%
@@ -3845,18 +3857,27 @@ table 'measures table'
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 911ea7ce-46d5-49b8-8b00-4e46e6ad8d8e
 
-	/// Forecast segment of the picked line; the motor book when none is picked.
-	measure 'MR Segment' = COALESCE ( SELECTEDVALUE ( 'MR Line'[Segment] ), "PORTFOLIO" )
+	/// Forecast segment shown: the MR Line picker, else the one class picked in Class of Business, else ALL (every line, or the classes picked together).
+	measure 'MR Segment' =
+			VAR byLine = SELECTEDVALUE ( 'MR Line'[Segment] )
+			VAR byClass = IF ( ISFILTERED ( dim_business_class[CLASS_DESC] ), SELECTEDVALUE ( dim_business_class[CLASS_DESC] ) )
+			RETURN COALESCE ( byLine, byClass, "ALL" )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 404e6a49-b1c7-4b2b-8bea-166d165c19c0
 
-	/// The picked line.
-	measure 'MR Line Name' = COALESCE ( SELECTEDVALUE ( 'MR Line'[Line] ), "All motor" )
+	/// Name of what is shown.
+	measure 'MR Line Name' =
+			VAR byLine = SELECTEDVALUE ( 'MR Line'[Line] )
+			VAR k = COUNTROWS ( VALUES ( dim_business_class[CLASS_DESC] ) )
+			RETURN COALESCE ( byLine, IF ( ISFILTERED ( dim_business_class[CLASS_DESC] ), IF ( k <= 3, CONCATENATEX ( VALUES ( dim_business_class[CLASS_DESC] ), dim_business_class[CLASS_DESC], " + ", dim_business_class[CLASS_DESC] ), k & " lines together" ), "All lines" ) )
 		displayFolder: 03 Forecast\Model result
 		lineageTag: df7120a6-519c-42b4-b2cb-07778d5aa923
 
-	/// 1 when the picked line is motor.
-	measure 'MR Is Motor' = VAR s = [MR Segment] RETURN COALESCE ( MAXX ( FILTER ( ALL ( 'MR Line' ), 'MR Line'[Segment] = s ), IF ( 'MR Line'[Motor], 1, 0 ) ), 1 )
+	/// 1 motor, 0 another line, 2 several lines together.
+	measure 'MR Is Motor' =
+			VAR s = [MR Segment]
+			VAR m = MAXX ( FILTER ( ALL ( 'MR Line' ), 'MR Line'[Segment] = s ), IF ( 'MR Line'[Motor], 1, 0 ) )
+			RETURN IF ( s = "ALL", 2, COALESCE ( m, 0 ) )
 		formatString: 0
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 297c54ba-bfd7-4dd0-b7f4-9166521818ca
@@ -3864,7 +3885,10 @@ table 'measures table'
 	/// Forecast premium of the picked line, 12 months.
 	measure 'MR Premium Forecast' =
 			VAR s = [MR Segment]
-			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), fact_forecast_seasonal[SEGMENT_ID] = s, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M" )
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
+			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), TREATAS ( segs, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M" )
 			RETURN SUMX ( T, fact_forecast_seasonal[FORECAST_PREMIUM] )
 		formatString: #,0
 		displayFolder: 03 Forecast\Model result
@@ -3876,7 +3900,7 @@ table 'measures table'
 			VAR r = FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = line && fact_line_error[SERIES] = "CLAIMS" && fact_line_error[HORIZON] = "12M" )
 			VAR g = FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = "Other lines together" && fact_line_error[SERIES] = "CLAIMS" && fact_line_error[HORIZON] = "12M" )
 			RETURN IF ( [MR Is Motor] = 0 && NOT ISEMPTY ( r ), IF ( MAXX ( r, IF ( fact_line_error[TESTED], 1, 0 ) ) = 1,
-			    "Claims tested from " & MAXX ( r, fact_line_error[N_ORIGINS] ) & " past years, without large claims: off by " & FORMAT ( MAXX ( r, fact_line_error[ERROR] ), "0%" ) & ", against " & FORMAT ( MAXX ( r, fact_line_error[BENCHMARK] ), "0%" ) & " when repeating last year.",
+			    "Claims tested from " & MAXX ( r, fact_line_error[N_ORIGINS] ) & " past years: off by " & FORMAT ( MAXX ( r, fact_line_error[ERROR] ), "0%" ) & ", against " & FORMAT ( MAXX ( r, fact_line_error[BENCHMARK] ), "0%" ) & " when repeating last year.",
 			    "Only " & MAXX ( r, fact_line_error[CLAIMS] ) & " claims: too few to test the claims forecast." )
 			    & " Other lines together: " & FORMAT ( MAXX ( g, fact_line_error[ERROR] ), "0%" ) & ", against " & FORMAT ( MAXX ( g, fact_line_error[BENCHMARK] ), "0%" ) & "." )
 		displayFolder: 03 Forecast\Model result
@@ -3884,7 +3908,7 @@ table 'measures table'
 
 	/// Title of the patterns chart: says so when none holds.
 	measure 'MR Pattern Message' =
-			VAR n = [MR Line Name]
+			VAR n = IF ( [MR Is Motor] = 2, "All motor", IF ( [MR Segment] = "PORTFOLIO", "All motor", [MR Line Name] ) )
 			VAR k = CALCULATE ( COUNTROWS ( fact_claim_patterns ), ALL ( fact_claim_patterns ), fact_claim_patterns[HOLDS] = TRUE (), fact_claim_patterns[LINE] = n ) + 0
 			RETURN IF ( k = 0, "No calendar pattern holds every year for " & n, "Patterns that went the same way every year: " & n )
 		displayFolder: 03 Forecast\Model result
@@ -3893,7 +3917,11 @@ table 'measures table'
 	/// Renewal premium of the picked line by month (motor only).
 	measure 'MR Month Renewals' =
 			VAR s = [MR Segment]
-			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), fact_forecast_seasonal[SEGMENT_ID] = s, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
+			VAR seg2 = FILTER ( segs, TRUE () )
+			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_RENEWALS] ), TREATAS ( seg2, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 		formatString: #,0
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 33b3ea0f-c70e-4f1e-8ee4-159f4ff2cb47
@@ -3901,7 +3929,11 @@ table 'measures table'
 	/// New business premium of the picked line by month (motor only).
 	measure 'MR Month New Business' =
 			VAR s = [MR Segment]
-			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_NEW_BUSINESS] ), fact_forecast_seasonal[SEGMENT_ID] = s, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
+			VAR seg2 = FILTER ( segs, TRUE () )
+			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_NEW_BUSINESS] ), TREATAS ( seg2, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 		formatString: #,0
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 5e50bf36-6e17-4c89-abe0-58084245266f
@@ -3909,10 +3941,228 @@ table 'measures table'
 	/// Premium by month of a line without a renewal split.
 	measure 'MR Month Premium Not Split' =
 			VAR s = [MR Segment]
-			RETURN IF ( [MR Is Motor] = 0, CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[SEGMENT_ID] = s, fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) ) )
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
+			VAR seg2 = FILTER ( segs, [s] IN SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), NOT 'MR Line'[Motor] ), "x", 'MR Line'[Segment] ) )
+			RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), TREATAS ( seg2, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ) )
 		formatString: #,0
 		displayFolder: 03 Forecast\Model result
 		lineageTag: 91dedaa2-f35b-4506-a5e1-786a1eed30f8
+
+	/// 1 when large claims are spread over their line's years, 0 when all claims are shown as they happened (the default).
+	measure 'Large Claims Out' = IF ( SELECTEDVALUE ( 'Large Claims'[Order], 2 ) = 1, 1, 0 )
+		formatString: 0
+		displayFolder: 01 Base Measures
+		lineageTag: ec82bdf3-0281-42f2-9764-3a8d81ddd421
+
+	/// Reported Claims with large claims, whatever the switch says.
+	measure 'Reported Claims With Large' =
+			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[ACTUAL_ULTIMATE_CLAIMS] ),
+			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[ACTUAL_ULTIMATE_CLAIMS] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+		formatString: #,0
+		displayFolder: 01 Base Measures
+		lineageTag: 55e353d9-df2d-44b3-90be-01bc3a1af86e
+
+	/// What spreading takes off Reported Claims (see Large Part of Ultimate Claims).
+	measure 'Large Part of Reported Claims' =
+			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[LARGE_REPORTED] ) - SUM ( fact_segment_performance[LARGE_SPREAD] ),
+			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[LARGE_REPORTED] ) - SUM ( fact_segment_performance[LARGE_SPREAD] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+		formatString: #,0
+		displayFolder: 01 Base Measures
+		lineageTag: 3212f57c-7aa5-4c98-9354-f5d856c013cf
+
+	/// Ultimate Claims with large claims, whatever the switch says.
+	measure 'Ultimate Claims With Large' =
+			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[ULTIMATE_CLAIMS] ),
+			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[ULTIMATE_CLAIMS] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+		formatString: #,0
+		displayFolder: 01 Base Measures
+		lineageTag: 03af5423-9950-49d8-bbb1-2be9cadfd204
+
+	/// What spreading takes off Ultimate Claims: the large claims of the year less what comes back of its line's large claims (negative in a year that receives more than it gives).
+	measure 'Large Part of Ultimate Claims' =
+			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[LARGE_CLAIMS] ) - SUM ( fact_segment_performance[LARGE_SPREAD] ),
+			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[LARGE_CLAIMS] ) - SUM ( fact_segment_performance[LARGE_SPREAD] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+		formatString: #,0
+		displayFolder: 01 Base Measures
+		lineageTag: 3fc6c098-20e1-4563-b77a-de8007ee8dcc
+
+	/// Paid claims with large claims, whatever the switch says.
+	measure 'Paid Claims With Large' =
+			VAR cy = [Current Year]
+			RETURN IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ),
+			    CALCULATE ( SUM ( fact_claim[TOTAL_PAID] ), TREATAS ( VALUES ( dim_policy_year[POLICY_YEAR] ), fact_claim[POLICY_YEAR] ) ),
+			    -- no year chosen: each class at its own Today Year (FGA's latest usable year is the one before), else the current year
+			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = COALESCE ( [Today Year], cy ) RETURN CALCULATE ( SUM ( fact_claim[TOTAL_PAID] ), fact_claim[POLICY_YEAR] = y ) ) )
+		formatString: #,0
+		displayFolder: 01 Base Measures
+		lineageTag: 84b77515-c1ba-4510-9dde-0e436b6976b6
+
+	/// What spreading takes off Paid Claims (see Large Part of Ultimate Claims).
+	measure 'Large Part of Paid Claims' =
+			IF ( ISFILTERED ( dim_policy_year[POLICY_YEAR] ) || ISFILTERED ( dim_policy_year[YEAR_ROLE] ), SUM ( fact_segment_performance[LARGE_PAID] ) - SUM ( fact_segment_performance[LARGE_SPREAD_PAID] ),
+			    SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR yc = [Today Year] RETURN IF ( NOT ISBLANK ( yc ), CALCULATE ( SUM ( fact_segment_performance[LARGE_PAID] ) - SUM ( fact_segment_performance[LARGE_SPREAD_PAID] ), dim_policy_year[POLICY_YEAR] = yc ) ) ) )
+		formatString: #,0
+		displayFolder: 01 Base Measures
+		lineageTag: 8766fb79-e612-40c8-b2f6-b744aa88e2e9
+
+	/// Note under the Forecast cards: last year is shown with large claims spread; last year as it happened. Follows the window and slicers. Blank when it makes no difference.
+	measure 'FC Large Claims Note' =
+			VAR L = [Claims Cost Last Year With Large]
+			VAR PL = [Premium Last Year]
+			RETURN IF ( NOT ISBLANK ( L ) && ABS ( L - [Claims Cost Last Year] ) >= 5E4,
+			    "Last year is shown with large claims spread over several years. As it happened: claims " & FORMAT ( L / 1E6, IF ( L < 1E7, "#,0.0", "#,0" ) ) & "M, loss ratio " & FORMAT ( DIVIDE ( L, PL ), "0.0%" ) & "." )
+		displayFolder: 03 Forecast\Cards
+		lineageTag: 867f94dd-8839-4ad3-9f4e-b9abc53866be
+
+	/// Box 'How we get to next year' of the model result page, for the HTML visual. Motor: loss ratio last year x claims per riyal x cost per claim x correction = loss ratio next year. Other lines: premium x loss ratio = claims. Follows the MR Line picker; all claims.
+	measure 'MR How Card HTML' =
+			VAR n = [MR Line Name]
+			VAR a = [MR Motor LR Last Year]
+			VAR b = [MR Motor LR Forecast]
+			VAR f = [MR Trend Claims per Premium]
+			VAR s = [MR Trend Cost per Claim]
+			VAR c = [MR Trend Correction]
+			VAR t = [MR Trend]
+			VAR p = [MR Premium Forecast]
+			VAR Pct = "+0.0%;-0.0%;0.0%"
+			VAR Bad = "#D9002F"
+			VAR Good = "#0F6E56"
+			VAR Ink = "#1A1A1A"
+			VAR Box = "<div style='text-align:center;min-width:110px'><div style='font-size:26px;font-weight:600;color:{K};line-height:1.2'>{V}</div><div style='font-size:13px;color:#667085'>{L}</div></div>"
+			VAR Times = "<div style='font-size:22px;color:#98A2B3'>&times;</div>"
+			VAR Equals = "<div style='font-size:22px;color:#98A2B3'>=</div>"
+			VAR Cell1 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( a, "0.0%" ) ), "{L}", "loss ratio " & [Current Year] & ", as it happened" )
+			VAR Cell2 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", IF ( f > 0, Bad, Good ) ), "{V}", FORMAT ( f, Pct ) ), "{L}", "claims per SAR of premium" )
+			VAR Cell3 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", IF ( s > 0, Bad, Good ) ), "{V}", FORMAT ( s, Pct ) ), "{L}", "cost per claim" )
+			VAR Cell4 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( c, Pct ) ), "{L}", "correction for past misses" )
+			VAR Cell5 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( b, "0.0%" ) ), "{L}", "loss ratio " & [Forecast Year] )
+			VAR LineP = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( p / 1E6, "#,0.0" ) & "M" ), "{L}", "premium " & [Forecast Year] )
+			VAR LineR = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( b, "0.0%" ) ), "{L}", "loss ratio, blended from past years" )
+			VAR LineC = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( p * b / 1E6, "#,0.0" ) & "M" ), "{L}", "claims " & [Forecast Year] )
+			VAR Why = SWITCH ( TRUE (),
+			    t > 1 && f > 0 && s <= 0, "More claims for each riyal of premium drive it, not dearer claims. ",
+			    t > 1 && f <= 0 && s > 0, "Dearer claims drive it, not more claims. ",
+			    t > 1 && f > 0 && s > 0, "Both more claims for each riyal of premium and dearer claims drive it. ",
+			    "" )
+			VAR IsMotor = [MR Is Motor] = 1
+			VAR Several = [MR Is Motor] = 2
+			VAR mcl = [MR Motor Claims Part]
+			VAR ocl = p * b - mcl
+			VAR AllM = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( mcl / 1E6, "#,0.0" ) & "M" ), "{L}", "motor claims (trend &times;" & FORMAT ( MAX ( fact_trend_factor[TREND_FACTOR] ), "0.000" ) & ")" )
+			VAR AllO = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( ocl / 1E6, "#,0.0" ) & "M" ), "{L}", "other lines' claims (blended loss ratios)" )
+			VAR AllD = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Box, "{K}", Ink ), "{V}", FORMAT ( p / 1E6, "#,0.0" ) & "M" ), "{L}", "premium " & [Forecast Year] )
+			VAR Plus = "<div style='font-size:22px;color:#98A2B3'>+</div>"
+			VAR Div = "<div style='font-size:22px;color:#98A2B3'>&divide;</div>"
+			VAR AllSteps = IF ( mcl > 0, AllM ) & IF ( mcl > 0 && ocl >= 1, Plus ) & IF ( ocl >= 1, AllO ) & Div & AllD & Equals & Cell5
+			VAR Steps = IF ( Several, AllSteps, IF ( IsMotor, Cell1 & Times & Cell2 & Times & Cell3 & Times & Cell4 & Equals & Cell5, LineP & Times & LineR & Equals & LineC ) )
+			VAR Foot = IF ( Several, "Last year as it happened " & FORMAT ( a, "0.0%" ) & ". All claims, large ones included. Pick one line to see its own steps.", IF ( IsMotor, Why & "The three steps together are the trend, &times;" & FORMAT ( t, "0.000" ) & IF ( [MR Segment] <> "PORTFOLIO", ", measured on all motor", "" ) & ". All claims, large ones included.",
+			    "No trend is applied to this line. All claims, large ones included." ) )
+			RETURN IF ( NOT ISBLANK ( b ),
+			    "<div style='font-family:Segoe UI,sans-serif;background:#fff;padding:4px 8px'>"
+			    & "<div style='font-size:16px;font-weight:600;color:#1A1A1A'>How we get to next year: " & n & "</div>"
+			    & "<div style='display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin:14px 0 12px'>" & Steps & "</div>"
+			    & "<div style='font-size:13px;color:#475467'>" & Foot & "</div></div>",
+			    "<div style='font-family:Segoe UI,sans-serif;font-size:14px;color:#667085;padding:8px'>No forecast for " & n & ".</div>" )
+		displayFolder: 03 Forecast\Model result
+		lineageTag: 8731ac30-7a43-425a-a78e-70204eec4231
+
+	/// Motor's part of the forecast claims shown, all claims.
+	measure 'MR Motor Claims Part' =
+			VAR s = [MR Segment]
+			VAR byClass = ISFILTERED ( dim_business_class[CLASS_DESC] ) && NOT ISFILTERED ( 'MR Line' )
+			VAR pick = VALUES ( dim_business_class[CLASS_DESC] )
+			VAR segs = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), IF ( s <> "ALL", 'MR Line'[Segment] = s, IF ( byClass, 'MR Line'[Segment] IN pick, 'MR Line'[Segment] = "PORTFOLIO" || NOT 'MR Line'[Motor] ) ) ), "s", 'MR Line'[Segment] )
+			VAR T = CALCULATETABLE ( fact_forecast_seasonal, ALL ( fact_forecast_seasonal ), TREATAS ( segs, fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M" )
+			VAR mc = SELECTCOLUMNS ( FILTER ( ALL ( 'MR Line' ), 'MR Line'[Motor] ), "s", 'MR Line'[Segment] )
+			RETURN SUMX ( FILTER ( T, fact_forecast_seasonal[SEGMENT_ID] IN mc ), fact_forecast_seasonal[CLAIMS_EX_LARGE] )
+		formatString: #,0
+		displayFolder: 03 Forecast\Model result
+
+	/// Forecast claims of what is shown, 12 months, all claims.
+	measure 'MR Claims Forecast' = [MR Premium Forecast] * [MR Motor LR Forecast]
+		formatString: #,0
+		displayFolder: 03 Forecast\Model result
+		lineageTag: 0a19da37-2a48-4063-94af-d377127923bd
+
+	/// How a line's loss ratio is forecast, in a few words.
+	measure 'MR Basis' = IF ( NOT ISBLANK ( [MR Motor LR Forecast] ), SWITCH ( [MR Is Motor], 1, "Last year × motor trend " & FORMAT ( MAX ( fact_trend_factor[TREND_FACTOR] ), "0.000" ), 0, "Blended from past years", "All lines added up" ) )
+		displayFolder: 03 Forecast\Model result
+		lineageTag: 973c6009-b089-43cf-b2b3-e7426e9c07d5
+
+	/// Average miss of past 12-month claims forecasts, in words, large claims included. Motor and its classes: the motor book's.
+	measure 'MR Claims Miss' =
+			VAR line = [MR Line Name]
+			VAR k = [MR Is Motor]
+			VAR mot = MAXX ( CALCULATETABLE ( fact_forecast_validation, ALL ( fact_forecast_validation ), fact_forecast_validation[CHECK_GROUP] = "accuracy", fact_forecast_validation[MEASURE] = "Claims cost", fact_forecast_validation[HORIZON] = "12M", NOT ISBLANK ( fact_forecast_validation[BENCHMARK] ) ), fact_forecast_validation[VALUE] )
+			VAR r = FILTER ( fact_line_error, fact_line_error[CLASS_DESC] = line && fact_line_error[SERIES] = "CLAIMS" && fact_line_error[HORIZON] = "12M" )
+			RETURN SWITCH ( TRUE (), k = 1 && [MR Segment] = "PORTFOLIO", FORMAT ( mot, "0%" ), k = 1, FORMAT ( mot, "0%" ) & " (all motor)", k = 0 && NOT ISEMPTY ( r ), IF ( MAXX ( r, IF ( fact_line_error[TESTED], 1, 0 ) ) = 1, FORMAT ( MAXX ( r, fact_line_error[ERROR] ), "0%" ), "too few claims" ) )
+		displayFolder: 03 Forecast\Model result
+		lineageTag: 59423781-f39b-4804-8caf-2feba78e7d15
+
+	/// Box 'How far off was it before?' for the HTML visual: average miss of past forecasts, our method against repeating last year, 3 / 6 / 12 months, large claims included. Follows the line picked; several lines: motor and the other lines together.
+	measure 'MR Far Off HTML' =
+			VAR k = [MR Is Motor]
+			VAR n = [MR Line Name]
+			VAR Mot = SELECTCOLUMNS ( FILTER ( ALL ( fact_forecast_validation ), k >= 1 && fact_forecast_validation[CHECK_GROUP] = "accuracy" && fact_forecast_validation[MEASURE] IN { "Claims cost", "Earned premium" } && fact_forecast_validation[HORIZON] IN { "3M", "6M", "12M" } && NOT ISBLANK ( fact_forecast_validation[BENCHMARK] ) ),
+			    "g", IF ( k = 2, "Motor ", "" ) & IF ( fact_forecast_validation[MEASURE] = "Claims cost", "claims", "premium" ),
+			    "o", IF ( fact_forecast_validation[MEASURE] = "Claims cost", 1, 2 ), "h", fact_forecast_validation[HORIZON], "v", fact_forecast_validation[VALUE], "b", fact_forecast_validation[BENCHMARK] )
+			VAR who = IF ( k = 2, "Other lines together", n )
+			VAR Oth = SELECTCOLUMNS ( FILTER ( ALL ( fact_line_error ), k <> 1 && fact_line_error[CLASS_DESC] = who && fact_line_error[TESTED] ),
+			    "g", IF ( k = 2, "Other lines: ", "" ) & IF ( fact_line_error[SERIES] = "CLAIMS", "claims", "premium" ),
+			    "o", IF ( fact_line_error[SERIES] = "CLAIMS", 3, 4 ), "h", fact_line_error[HORIZON], "v", fact_line_error[ERROR], "b", fact_line_error[BENCHMARK] )
+			VAR Tab = UNION ( Mot, Oth )
+			VAR Top1 = MAXX ( Tab, MAX ( [v], [b] ) )
+			VAR Few = IF ( k = 0, MAXX ( FILTER ( ALL ( fact_line_error ), fact_line_error[CLASS_DESC] = n && fact_line_error[SERIES] = "CLAIMS" && NOT fact_line_error[TESTED] ), fact_line_error[CLAIMS] ) )
+			VAR Bar = "<div style='display:flex;align-items:center;height:17px'><div style='width:74px;color:#667085;font-size:12px'>{H}</div><div style='flex:1'><div style='width:{W}%;height:12px;background:{K};border-radius:0 3px 3px 0'></div></div><div style='width:54px;text-align:right;font-size:12px;color:#1A1A1A'>{V}</div></div>"
+			VAR Groups = DISTINCT ( SELECTCOLUMNS ( Tab, "g", [g], "o", [o] ) )
+			VAR Body = CONCATENATEX ( Groups,
+			    VAR gg = [g]
+			    RETURN "<div style='flex:1 1 44%;min-width:260px'><div style='font-size:13px;font-weight:600;color:#1A1A1A;margin-bottom:4px'>" & UPPER ( LEFT ( gg, 1 ) ) & MID ( gg, 2, 60 ) & "</div>"
+			        & CONCATENATEX ( FILTER ( Tab, [g] = gg ),
+			            SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Bar, "{H}", SWITCH ( [h], "3M", "3 months", "6M", "6 months", "Full year" ) ), "{W}", FORMAT ( DIVIDE ( [v], Top1 ) * 100, "0" ) ), "{K}", "#D9002F" ), "{V}", FORMAT ( [v], "0.0%" ) )
+			            & SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Bar, "{H}", "" ), "{W}", FORMAT ( DIVIDE ( [b], Top1 ) * 100, "0" ) ), "{K}", "#B4B2A9" ), "{V}", FORMAT ( [b], "0.0%" ) ) & "<div style='height:4px'></div>",
+			            "", SWITCH ( [h], "3M", 1, "6M", 2, 3 ), ASC ) & "</div>",
+			    "", [o], ASC )
+			VAR Foot = IF ( NOT ISBLANK ( Few ), "Only " & Few & " claims: too few to test the claims forecast. " )
+			    & IF ( k = 1 && [MR Segment] <> "PORTFOLIO", "Measured on all motor. " ) & IF ( k >= 1, "Large claims included.", IF ( k = 0 && ISBLANK ( Few ), "Large claims included." ) )
+			RETURN "<div style='font-family:Segoe UI,sans-serif;background:#fff;padding:4px 8px'><div style='font-size:16px;font-weight:600;color:#1A1A1A'>How far off was it before?</div>"
+			    & IF ( COUNTROWS ( Tab ) > 0,
+			        "<div style='font-size:12px;color:#667085;margin:2px 0 10px'>Average miss of past forecasts, lower is better &nbsp; <span style='color:#D9002F'>&#9632;</span> our method &nbsp; <span style='color:#B4B2A9'>&#9632;</span> repeating last year</div><div style='display:flex;flex-wrap:wrap;gap:12px 32px'>" & Body & "</div>",
+			        "<div style='font-size:13px;color:#667085;margin:8px 0'>No tested forecast for " & n & ".</div>" )
+			    & "<div style='font-size:12px;color:#667085;margin-top:8px'>" & Foot & "</div></div>"
+		displayFolder: 03 Forecast\Model result
+		lineageTag: a79b02fc-78ba-41e0-ad1b-344995efa887
+
+	/// Box 'Method used' for the HTML visual: premium and claims method of the line picked (several lines: motor and the other lines), the backtest sentence and the run's checks.
+	measure 'MR Method HTML' =
+			VAR k = [MR Is Motor]
+			VAR n = [MR Line Name]
+			VAR mp = CALCULATE ( MAX ( fact_forecast_premium_method[METHOD] ), fact_forecast_premium_method[CHOSEN] = TRUE () )
+			VAR mpt = SWITCH ( mp, "drivers", "Renewals + new business, forecast apart", "channels", "Renewals + new business by sales channel", "total", "Total premium in one series", mp )
+			VAR mc = CALCULATE ( MAX ( fact_forecast_claims_method[METHOD] ), fact_forecast_claims_method[CHOSEN] = TRUE () )
+			VAR mct = "Last year's loss ratio &times; trend (" & SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( mc, "car-year", "car" ), " x ", " &times; " ), " / ", " &divide; " ) & ")"
+			VAR Lin = FILTER ( ALL ( fact_line_forecast_method ), NOT ISBLANK ( fact_line_forecast_method[PREMIUM_METHOD] ) && fact_line_forecast_method[PREMIUM_METHOD] <> "" && ( k = 2 || fact_line_forecast_method[CLASS_DESC] = n ) )
+			VAR lp = CONCATENATEX ( DISTINCT ( SELECTCOLUMNS ( Lin, "m", fact_line_forecast_method[PREMIUM_METHOD] ) ), SWITCH ( [m], "level x month pattern", "Last year's total &times; usual month pattern", "same months last year", "Same months as last year", [m] ), " or ", [m], ASC )
+			VAR lc = CONCATENATEX ( DISTINCT ( SELECTCOLUMNS ( Lin, "m", fact_line_forecast_method[CLAIMS_METHOD] ) ), SWITCH ( [m], "credibility loss ratio", "Premium &times; loss ratio blended from past years", "claims last year", "Same claims as last year", [m] ), " or ", [m], ASC )
+			VAR Tpl = "<div style='display:flex;gap:14px;border-top:1px solid #EAECF0;padding:6px 0;font-size:13px;color:#1A1A1A'><div style='width:110px;font-weight:600'>{A}</div><div style='flex:1'><span style='color:#667085'>Premium: </span>{B}<br><span style='color:#667085'>Claims: </span>{C}</div></div>"
+			VAR MotRow = IF ( k >= 1 && NOT ISBLANK ( mp ), SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Tpl, "{A}", IF ( k = 2, "Motor", n ) ), "{B}", mpt ), "{C}", mct ) )
+			VAR LinRow = IF ( k <> 1 && COUNTROWS ( Lin ) > 0, SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( Tpl, "{A}", IF ( k = 2, "Other lines", n ) ), "{B}", lp ), "{C}", lc ) )
+			VAR Chk = IF ( k >= 1, "Motor checks this run: " & [Forecast Checks Passed] & " pass, " & [Forecast Checks To Review] & " to review." )
+			RETURN "<div style='font-family:Segoe UI,sans-serif;background:#fff;padding:4px 8px'><div style='font-size:16px;font-weight:600;color:#1A1A1A;margin-bottom:6px'>Method used</div>"
+			    & IF ( ISBLANK ( MotRow ) && ISBLANK ( LinRow ), "<div style='font-size:13px;color:#667085'>No forecast for " & n & ".</div>", MotRow & LinRow & "<div style='border-top:1px solid #EAECF0;padding-top:6px;font-size:12px;color:#667085'>Methods are compared by how far each missed on past years. " & Chk & "</div>" ) & "</div>"
+		displayFolder: 03 Forecast\Model result
+		lineageTag: 75cf6fea-9e6a-48ce-a3ad-7ce2f9ec5bef
+
+	/// Subtitle of the patterns chart: what the bars are, and which patterns the forecast uses (read from step 07's setting and step 26's holidays).
+	measure 'MR Pattern Subtitle' =
+			VAR used = CALCULATE ( COUNTROWS ( fact_forecast_holidays ), fact_forecast_holidays[CHOSEN] = TRUE (), fact_forecast_holidays[METHOD] = "with holidays" ) > 0
+			VAR names = CONCATENATEX ( CALCULATETABLE ( DISTINCT ( fact_claim_patterns[PATTERN] ), ALL ( fact_claim_patterns ), fact_claim_patterns[PATTERN_GROUP] = "Holiday", fact_claim_patterns[MEASURE] = "Claims per car" ), fact_claim_patterns[PATTERN], ", ", fact_claim_patterns[PATTERN], ASC )
+			VAR k = [MR Is Motor]
+			RETURN IF ( k = 2, "Motor's patterns. " ) & "Against normal days or months. "
+			    & IF ( k >= 1, IF ( used, "The motor forecast uses " & names & "; the rest is for information.", "Not used by the forecast: for information." ), "Not used by the forecast: for information." )
+		displayFolder: 03 Forecast\Model result
 
 	column Column
 		formatString: 0

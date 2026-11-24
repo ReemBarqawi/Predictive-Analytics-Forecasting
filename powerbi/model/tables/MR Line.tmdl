@@ -35,9 +35,9 @@ table 'MR Line'
 				VAR mc = DISTINCT ( fact_earned_premium[CLASS_DESC] )
 				VAR b = ADDCOLUMNS ( CALCULATETABLE ( DISTINCT ( fact_forecast_seasonal[SEGMENT_ID] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast" ), "@P", CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_PREMIUM] ), fact_forecast_seasonal[FORECAST_HORIZON] = "12M", fact_forecast_seasonal[PERIOD_TYPE] = "forecast" ) )
 				VAR k = FILTER ( b, [@P] > 0 )
-				RETURN SELECTCOLUMNS ( k,
+				RETURN UNION ( ROW ( "Line", "All lines", "Segment", "ALL", "Motor", FALSE (), "Order", 0 ), SELECTCOLUMNS ( k,
 				    "Line", IF ( fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", "All motor", fact_forecast_seasonal[SEGMENT_ID] ),
 				    "Segment", fact_forecast_seasonal[SEGMENT_ID],
 				    "Motor", fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO" || fact_forecast_seasonal[SEGMENT_ID] IN mc,
-				    "Order", IF ( fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", 1, IF ( fact_forecast_seasonal[SEGMENT_ID] IN mc, 100, 200 ) + RANKX ( k, [@P], , DESC, DENSE ) ) )
+				    "Order", IF ( fact_forecast_seasonal[SEGMENT_ID] = "PORTFOLIO", 1, IF ( fact_forecast_seasonal[SEGMENT_ID] IN mc, 100, 200 ) + RANKX ( k, [@P], , DESC, DENSE ) ) ) )
 

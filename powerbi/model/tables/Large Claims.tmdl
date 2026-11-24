@@ -1,0 +1,21 @@
+/// Page switch: all claims, or large claims spread over their line's years. Nothing picked = all claims.
+table 'Large Claims'
+	lineageTag: ff00e51a-471f-4b86-8637-b9067e29f003
+
+	column Basis
+		dataType: string
+		lineageTag: 16cbdfa1-7e27-495d-904f-b4f05d31bbae
+		summarizeBy: none
+		sourceColumn: [Basis]
+		sortByColumn: Order
+
+	column Order
+		dataType: int64
+		isHidden
+		lineageTag: 712c157c-8702-434c-8b3e-510d05237216
+		summarizeBy: none
+		sourceColumn: [Order]
+
+	partition 'Large Claims' = calculated
+		source = DATATABLE ( "Basis", STRING, "Order", INTEGER, { { "Large claims spread", 1 }, { "All claims", 2 } } )
+

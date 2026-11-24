@@ -1,0 +1,37 @@
+/// Motor forecast with and without the moving holidays: error, the one used, and whether it passes the backtest rule (step 07).
+table fact_forecast_holidays
+
+	column METHOD
+		dataType: string
+		summarizeBy: none
+		sourceColumn: METHOD
+
+	column ERROR
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ERROR
+
+	column CHOSEN
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: CHOSEN
+
+	column PASSES_RULE
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: PASSES_RULE
+
+	partition fact_forecast_holidays = m
+		mode: import
+		source =
+				let
+				    Types = {{"METHOD", type text}, {"ERROR", type number}, {"CHOSEN", type logical}, {"PASSES_RULE", type logical}},
+				    Names = List.Transform(Types, each _{0}),
+				    File = "02_facts\fact_forecast_holidays.csv",
+				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Blank = Table.ReplaceValue(Read, "", null, Replacer.ReplaceValue, {"PASSES_RULE"}),
+				    Typed = Table.TransformColumnTypes(Blank, Types, "en-US")
+				in
+				    Typed
+

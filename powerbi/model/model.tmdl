@@ -24,7 +24,7 @@ queryGroup 'Query Errors - 10/28/2026 9:29:22 AM'
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_profitability_surface","fact_policy_pricing","fact_earned_premium","fact_claim","fact_model_performance","dim_zone_summary","fact_alerts","dim_metric","Premium Change","Claim Cost Change","fact_lever_allocation","fact_forecast_seasonal","Errors in fact_alerts","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_line_quality","fact_line_experience"]
+annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_profitability_surface","fact_policy_pricing","fact_earned_premium","fact_claim","fact_model_performance","dim_zone_summary","fact_alerts","dim_metric","Premium Change","Claim Cost Change","fact_lever_allocation","fact_forecast_seasonal","Errors in fact_alerts","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_line_quality","fact_line_experience","fact_trend_factor","fact_forecast_premium_method","fact_forecast_claims_method","fact_line_forecast_method","fact_claim_patterns","fact_line_error"]
 
 annotation PBI_ProTooling = ["TMDLView_Desktop","DaxQueryView_Desktop","MCP-PBIModeling"]
 
@@ -100,6 +100,8 @@ ref table fact_claim_patterns
 ref table 'MR Error Rows'
 ref table fact_line_error
 ref table 'MR Line'
+ref table 'Large Claims'
+ref table fact_forecast_holidays
 
 ref cultureInfo en-US
 
