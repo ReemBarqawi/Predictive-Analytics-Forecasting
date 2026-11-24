@@ -40,13 +40,13 @@ Output: <facts>/fact_claims_ultimate.csv, one row per ZONE x CLASS_DESC x POLICY
 """
 from __future__ import annotations
 
-import importlib
 
 import numpy as np
 import pandas as pd
 
 from settings import S, current_year
 from development import TRIANGLES, reported_share, valuation_quarter
+from large_claims import above, claim_list, motor_caps, share_check, spread
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 KEYS = SEG + ["POLICY_YEAR"]
@@ -61,7 +61,7 @@ def _log(m: str) -> None:
     print(f"[reserving] {m}", flush=True)
 
 
-def load(last_q: pd.Period | None, cap: float | None = None):
+def load(last_q: pd.Period | None):
     ep = pd.read_csv(S.facts_dir / "fact_earned_premium.csv",
                      usecols=KEYS + ["MONTH_DATE", "EARNED_PREMIUM"], parse_dates=["MONTH_DATE"])
     pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
@@ -69,8 +69,6 @@ def load(last_q: pd.Period | None, cap: float | None = None):
     cl = pd.read_csv(S.facts_dir / "fact_claim.csv",
                      usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "ACC_DATE", "POLICY_MATCHED", "ULTIMATE_CLAIM"],
                      parse_dates=["ACC_DATE"], low_memory=False)
-    if cap is not None:
-        cl["ULTIMATE_CLAIM"] = cl["ULTIMATE_CLAIM"].clip(upper=cap)
     cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"].merge(pol, on=["POLICY_NO", "POLICY_YEAR"])
     to_val = (pd.Series(True, index=cl.index) if last_q is None
               else cl["ACC_DATE"].dt.to_period("Q") <= last_q)
@@ -147,28 +145,47 @@ def ultimates(ep: pd.DataFrame, rec: pd.DataFrame, shares: dict | None, last_q, 
     return df
 
 
-def large_part(full: pd.DataFrame, shares, last_q, cur_year: int, cutoff) -> None:
-    """The large-claims part of each segment x policy year, for the pages that leave it out: the reserving above minus the
-    same reserving with each claim capped at the large-claim cap (step 07's rule). Nothing above uses it."""
-    acc = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["ACC_DATE", "ULTIMATE_CLAIM"],
-                      parse_dates=["ACC_DATE"]).dropna(subset=["ACC_DATE"])
-    cap = importlib.import_module("07_forecast_seasonal").large_loss_cap(acc)
-    ep, rec = load(last_q, cap)
-    ex = ultimates(ep, rec, shares, last_q, cur_year, cutoff).set_index(KEYS)
-    out = full.set_index(KEYS)
-    part = pd.DataFrame({"LARGE_CLAIMS": out["ULTIMATE_CLAIMS"] - ex["ULTIMATE_CLAIMS"],
-                         "LARGE_REPORTED": out["REPORTED_CLAIMS"] - ex["REPORTED_CLAIMS"]}).clip(lower=0.0)
-    part["CAP"] = cap
-    # paid above the cap, so paid + outstanding still adds up without large claims
-    c = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_MATCHED", "TOTAL_PAID"], low_memory=False)
+def large_part(full: pd.DataFrame, cur_year: int, cutoff) -> None:
+    """The large-claims part of each segment x policy year, for the pages that leave it out (large_claims.py): recorded
+    above the caps, the paid part of it, and what is charged back (spread). Nothing above uses it."""
+    c = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "ACC_DATE", "COB_DESC",
+                    "POLICY_TYPE_DESC", "POLICY_MATCHED", "ULTIMATE_CLAIM", "TOTAL_PAID"], parse_dates=["ACC_DATE"],
+                    low_memory=False).dropna(subset=["ACC_DATE"]).reset_index(drop=True)
+    caps = motor_caps(c)
+    c["X"], c["XP"] = above(c["ULTIMATE_CLAIM"], caps), above(c["TOTAL_PAID"], caps)
+    c = c[c["POLICY_MATCHED"].astype(str).str.lower() == "true"]
     pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
                       low_memory=False).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
-    c = c[c["POLICY_MATCHED"].astype(str).str.lower() == "true"].merge(pol, on=["POLICY_NO", "POLICY_YEAR"])
-    part["LARGE_PAID"] = (c["TOTAL_PAID"] - cap).clip(lower=0.0).groupby([c[k] for k in KEYS]).sum().reindex(part.index, fill_value=0.0)
-    part.reset_index().to_csv(S.facts_dir / "fact_claims_large.csv", index=False, encoding="utf-8")
-    y = part.groupby("POLICY_YEAR")[["LARGE_CLAIMS", "LARGE_REPORTED"]].sum() / 1e6
-    _log(f"large claims above {cap:,.0f}, with their share of still to come: "
-         + ", ".join(f"{k} {v.LARGE_CLAIMS:,.1f}M" for k, v in y.loc[cur_year - 4:cur_year].iterrows()))
+    m = c.drop(columns="POLICY_TYPE_DESC").assign(CAP=caps[c.index]).merge(pol, on=["POLICY_NO", "POLICY_YEAR"])
+    g = m.groupby(KEYS).agg(X=("X", "sum"), XP=("XP", "sum"), CAP=("CAP", "max"))
+    d = full.set_index(KEYS).join(g).fillna({"X": 0.0, "XP": 0.0})
+    d["EXPOSED"] = d["WRITTEN_PREMIUM"] * (d["SHARE_CLAIMS_COST"] if "SHARE_CLAIMS_COST" in d else 1.0)
+    d = d.reset_index()
+    d["PRODUCT"] = d["CLASS_DESC"] + " / " + d["POLICY_TYPE_DESC"]
+    y = d.groupby(["PRODUCT", "POLICY_YEAR"], as_index=False).agg(
+        EXPOSED=("EXPOSED", "sum"), EXCESS=("X", "sum"), PAID=("XP", "sum"), RECORDED=("REPORTED_CLAIMS", "sum"))
+    y = spread(y, "PRODUCT", cur_year)
+    chk = share_check(y, "PRODUCT")
+    # a segment's part of its line's charge is its part of the line's premium (its own large claims when there is none)
+    y = y.drop(columns=["EXCESS", "PAID", "RECORDED"]).rename(columns={"EXPOSED": "LINE_EXPOSED"}).merge(
+        chk[["LINE", "POLICY_YEAR", "OVER_LIMIT"]].rename(columns={"LINE": "PRODUCT"}), on=["PRODUCT", "POLICY_YEAR"])
+    d = d.merge(y, on=["PRODUCT", "POLICY_YEAR"], how="left")
+    for to, col, own in (("CHARGE", "SPREAD", "X"), ("CHARGE_PAID", "PAID_SPREAD", "XP")):
+        d[to] = np.where(d["LINE_EXPOSED"] > 0, d[col] * d["EXPOSED"] / d["LINE_EXPOSED"].where(d["LINE_EXPOSED"] > 0),
+                         np.where(d["SPREAD_SOURCE"].str.startswith("no premium"), d[own], 0.0))
+    part = d[KEYS + ["WRITTEN_PREMIUM"]].assign(LARGE_CLAIMS=d["X"], LARGE_REPORTED=d["X"], CAP=d["CAP"], LARGE_PAID=d["XP"],
+                          LARGE_SPREAD=d["CHARGE"], LARGE_SPREAD_PAID=d["CHARGE_PAID"], SPREAD_RATE=d["RATE"],
+                          SPREAD_SOURCE=d["SPREAD_SOURCE"], LARGE_DEPENDENT=d["OVER_LIMIT"])
+    part.to_csv(S.facts_dir / "fact_claims_large.csv", index=False, encoding="utf-8")
+    line = c["COB_DESC"].astype(str) + " / " + c["POLICY_TYPE_DESC"].astype(str)
+    claim_list(c, "ULTIMATE_CLAIM", line, caps[c.index], cutoff).to_csv(
+        S.facts_dir / "fact_large_claims.csv", index=False, encoding="utf-8")
+    chk.to_csv(S.facts_dir / "fact_large_claims_check.csv", index=False, encoding="utf-8")
+    for r in chk[chk["OVER_LIMIT"] & chk["POLICY_YEAR"].between(cur_year - 4, cur_year)].itertuples():
+        _log(f"WARNING large claims are {r.SHARE:.0%} of {r.LINE} {r.POLICY_YEAR}: look before leaving them out")
+    yr = part.groupby("POLICY_YEAR")[["LARGE_CLAIMS", "LARGE_SPREAD"]].sum() / 1e6
+    _log("large claims recorded above the caps (charged back): " + ", ".join(
+        f"{k} {v.LARGE_CLAIMS:,.1f}M ({v.LARGE_SPREAD:,.1f}M)" for k, v in yr.loc[cur_year - 4:cur_year].iterrows()))
 
 
 def main() -> None:
@@ -180,7 +197,7 @@ def main() -> None:
     shares = ({c: reported_share(pd.read_parquet(paths[c]), TRIANGLES[c][1], last_q) for c in TRIANGLES}
               if developed else None)
     df = ultimates(ep, rec, shares, last_q, cur_year, cutoff)
-    large_part(df, shares, last_q, cur_year, cutoff)
+    large_part(df, cur_year, cutoff)
 
     df["STILL_TO_COME"] = df["ULTIMATE_CLAIMS"] - df["REPORTED_CLAIMS"]
     df["VALUATION_DATE"] = cutoff.date().isoformat()

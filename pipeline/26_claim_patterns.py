@@ -5,7 +5,7 @@ Calendar patterns for every line, in plain words for the Forecast page's "How th
 Report only: no model reads it, and it says how claims moved, not why.
 
 Two measures: claims per car on cover (so the book's growth is not a pattern) and cost per claim (claims capped at
-the large-claim cap, step 07's rule). Three kinds of pattern, each measured once per year:
+the large-claim cap, large_claims.py). Three kinds of pattern, each measured once per year:
   Holiday   its days against the HOLIDAY_BASE_DAYS ordinary days before and after it ([calendar] holidays: rules such as "the Hijri month 9", so the dates move by themselves)
   Month     its ordinary days (no holidays) against the 13-month average around it
   Weekday   against the year's average day, holidays left out
@@ -26,13 +26,13 @@ Output: <facts>/fact_claim_patterns.csv (every pattern tested, with HOLDS). Remo
 """
 from __future__ import annotations
 
-import importlib
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 from holiday_effects import holidays
+from large_claims import above, motor_caps
 from settings import S, current_year
 
 # Method constants
@@ -61,7 +61,7 @@ def _log(m: str) -> None:
     print(f"[claim patterns] {m}", flush=True)
 
 
-def daily(cap: float, claims: pd.DataFrame, cars: pd.DataFrame, last: pd.Timestamp) -> pd.DataFrame:
+def daily(claims: pd.DataFrame, cars: pd.DataFrame, last: pd.Timestamp) -> pd.DataFrame:
     """Per day: claims N, capped cost COST and cars on cover CARS."""
     cars = cars[cars["COVER_END"] > cars["COVER_START"]]
     first = cars["COVER_START"].min().normalize() + pd.Timedelta(days=WARM_UP_DAYS)
@@ -70,7 +70,7 @@ def daily(cap: float, claims: pd.DataFrame, cars: pd.DataFrame, last: pd.Timesta
         return pd.DataFrame(columns=["N", "COST", "CARS"])
     whole = pd.date_range(cars["COVER_START"].min().normalize(), last, freq="D")
     count = lambda s: s.dt.normalize().value_counts().reindex(whole, fill_value=0)
-    d = claims.assign(C=claims["ULTIMATE_CLAIM"].clip(upper=cap)).groupby(claims["ACC_DATE"].dt.normalize()).agg(
+    d = claims.assign(C=claims["ULTIMATE_CLAIM"] - claims["LARGE"]).groupby(claims["ACC_DATE"].dt.normalize()).agg(
         N=("CLM_NO", "nunique"), COST=("C", "sum")).reindex(days, fill_value=0).astype(float)
     d["CARS"] = (count(cars["COVER_START"]) - count(cars["COVER_END"])).cumsum().reindex(days).astype(float)
     return d[d["CARS"] > 0]
@@ -208,15 +208,17 @@ def main() -> None:
     vehicles = S.facts_dir / "fact_vehicle.parquet"
     if vehicles.exists():
         claims = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["CLM_NO", "ACC_DATE", "ULTIMATE_CLAIM", "POLICY_NO",
-                             "POLICY_YEAR"], parse_dates=["ACC_DATE"], low_memory=False).dropna(subset=["ACC_DATE"])
-        cap = importlib.import_module("07_forecast_seasonal").large_loss_cap(claims)
+                             "POLICY_YEAR", "COB_DESC", "POLICY_TYPE_DESC"], parse_dates=["ACC_DATE"], low_memory=False).dropna(
+                             subset=["ACC_DATE"])
+        claims["LARGE"] = above(claims["ULTIMATE_CLAIM"], motor_caps(claims))
+        claims = claims.drop(columns=["COB_DESC", "POLICY_TYPE_DESC"])
         cars = pd.read_parquet(vehicles, columns=["COVER_START", "COVER_END", "POLICY_NO", "POLICY_YEAR"])
         key = motor[["POLICY_NO", "POLICY_YEAR", "CLASS_DESC"]].drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
         cl, cr = (x.merge(key, on=["POLICY_NO", "POLICY_YEAR"]) for x in (claims, cars))
         books = [("All motor", claims, cars)] + [(k, cl[cl["CLASS_DESC"] == k], cr[cr["CLASS_DESC"] == k])
                                                  for k in sorted(key["CLASS_DESC"].dropna().unique())]
         for line, c, v in books:
-            d = daily(cap, c, v, pd.Timestamp(cur, 12, 31)) if len(c) and len(v) else []
+            d = daily(c, v, pd.Timestamp(cur, 12, 31)) if len(c) and len(v) else []
             if len(d):
                 h = holidays(d.index.min(), d.index.max())
                 rows += [dict(r, LINE=line) for r in

@@ -158,6 +158,22 @@ low = 3.0
 base = 5.0
 high = 8.0
 
+[large_claims]
+# One definition of a large claim for pages and prices, all lines (pipeline/large_claims.py). Method constants, per
+# company settings: a line (or department, or "Motor") takes its own quantile or allowance from the two tables.
+motor_quantile = 0.995
+lines_quantile = 0.99
+min_quantile = 0.90           # never lower than this when a line has few claims
+min_above = 5                 # claims needed above the cap, else a lower quantile, else the parent's cap
+motor_window_years = 5        # earlier years that set a cap; 0 = all
+lines_window_years = 0
+spread_years = 5              # large claims come back over this many years of their own line; 0 = all its years
+spread = {}                   # e.g. { "Fire" = 10 }
+warn_share = 0.25             # warn when more than this share of a line's year is left out
+open_years = 3                # an open large claim older than this is flagged
+quantile = {}                 # e.g. { "Fire" = 0.98 }
+allowance = {}                # share of premium instead of the spread, e.g. { "Fire" = 0.10 }; totals then no longer balance
+
 [lines]
 # Other lines of business (steps 20-21): credibility loss-ratio pricing; target and admin rate as [business].
 experience_years = 5          # policy years of experience, up to the current year (years left out by step 20 skipped)

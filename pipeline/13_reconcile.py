@@ -333,6 +333,19 @@ if lseg_path.exists() and "BOOK" in levers_all:
                        f"{g['EP_L12'].sum():,.0f} vs {w['EARNED_PREMIUM'].sum():,.0f}")
         check_true("other lines alerts", "Credibility between 0 and 1", ab["CRED_Z"].between(0, 1).all())
 
+# Large claims: what a line removes comes back to it (large_claims.py), unless a setting replaces the spread
+for name in ("fact_large_claims_check.csv", "fact_line_large_claims_check.csv"):
+    part = F / name.replace("fact_large_claims", "fact_claims_large").replace("fact_line_large_claims", "fact_line_claims_large").replace("_check", "")
+    if not (F / name).exists() or not part.exists():
+        continue
+    book = "other lines" if "line" in name else "motor"
+    by = pd.read_csv(F / name)
+    by = by[~by["LINE"].isin(S.config.get("large_claims", {}).get("allowance", {}))].groupby("LINE")[["EXCESS", "SPREAD"]].sum()
+    check_true("large claims", f"{book}: every line's removed claims = its claims charged back",
+               (by["EXCESS"] - by["SPREAD"]).abs().le(1.0).all(), f"{by['EXCESS'].sum():,.0f} vs {by['SPREAD'].sum():,.0f}")
+    ps = pd.read_csv(part)
+    check("large claims", f"{book}: segments' charge = lines' charge", ps["LARGE_SPREAD"].sum(), pd.read_csv(F / name)["SPREAD"].sum())
+
 table = pd.DataFrame(results)
 table.to_csv(F / "fact_reconciliation.csv", index=False, encoding="utf-8")
 failed = table[table["STATUS"] == "FAIL"]

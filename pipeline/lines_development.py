@@ -184,27 +184,6 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
     return out, p.drop(columns=["SHARE_COST", "SHARE_COUNT", "ELR", "ECR"])
 
 
-# Large claims, for the report's pages (pricing keeps its own cap, step 21)
-LARGE_QUANTILE = 0.99          # a line's large claims: above this quantile of its own claims
-MIN_CAP_CLAIMS = 50            # a class with fewer claims takes its department's quantile
-CLASS = ["DEPARTMENT", "CLASS_DESC"]
 
 
-def large_caps(c: pd.DataFrame) -> pd.Series:
-    """Large-claim cap per class: LARGE_QUANTILE of its own claims with a cost, all usable years. Lines differ too much
-    for one cap (a typical Fire claim is many times a Liabilities claim). Page only: pricing keeps its own (step 21)."""
-    c = c[c["INCURRED"] > 0]
-    g = c.groupby(CLASS)["INCURRED"]
-    own, n = g.quantile(LARGE_QUANTILE), g.size()
-    dep = c.groupby("DEPARTMENT")["INCURRED"].quantile(LARGE_QUANTILE)
-    caps = own.where(n >= MIN_CAP_CLAIMS, dep.reindex(own.index.get_level_values("DEPARTMENT")).to_numpy())
-    for key, cap in caps.items():
-        _log(f"large claims: {' / '.join(key)} above {cap:,.0f} ({n[key]} claims"
-             + ("" if n[key] >= MIN_CAP_CLAIMS else ", department's") + ")")
-    return caps
-
-
-def capped_claims(c: pd.DataFrame, caps: pd.Series) -> pd.DataFrame:
-    """The claims with each one's INCURRED capped at its class's large-claim cap."""
-    cap = pd.Series(caps.reindex(pd.MultiIndex.from_frame(c[CLASS])).to_numpy(), index=c.index)
-    return c.assign(INCURRED=c["INCURRED"].where(cap.isna() | (c["INCURRED"] <= cap), cap))
+MIN_CAP_CLAIMS = 50            # fewer claims: a class's tested claims error says nothing (step 22)

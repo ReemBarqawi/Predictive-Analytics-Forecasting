@@ -11,7 +11,7 @@ claims for GLMs, so each class's loss ratio is blended with its department's by 
                ratio, from each department's own triangle). The still-to-come part is added to the capped claims
                scaled by the class's capped share, so the large-claim load is not counted twice. Without the
                triangles: incurred to date, not developed (DEVELOPMENT says which)
-  Large claims each department's claims above its LARGE_LOSS_QUANTILE are capped there; each class's own excess,
+  Large claims each claim is capped as on the pages (large_claims.py); each class's own excess,
                over all its usable years, comes back as a load on its loss ratio
   Basis        gross of reinsurance (premium and claims, plan F2); the reinsurance cost is not an expense here,
                so the change is a gross technical indication until the manager decides gross or net
@@ -36,10 +36,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from lines_development import capped_claims, develop, large_caps
+from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
+from lines_development import develop
 from settings import S, current_year
 
-LARGE_LOSS_QUANTILE = 0.95     # method constant: few claims, so a lower quantile than motor's 99.5%
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
 # change is the gross technical indication, not a recommendation, until the manager decides the basis
 BASIS = "gross of reinsurance; reinsurance cost not included"
@@ -156,11 +156,12 @@ def main() -> None:
     still = dev.groupby(k)[["RECORDED", "ULTIMATE"]].sum()
     still["IBNR"] = (still["ULTIMATE"] - still["RECORDED"]).clip(lower=0)
 
-    # Large claims: cap per department on its usable claims; excess load over all its usable years
-    cap = used.groupby("DEPARTMENT")["INCURRED"].quantile(LARGE_LOSS_QUANTILE).rename("CAP")
-    used = used.join(cap, on="DEPARTMENT")
-    used["CAPPED"] = used[["INCURRED", "CAP"]].min(axis=1)
-    used["EXCESS"] = used["INCURRED"] - used["CAPPED"]
+    # Large claims: capped as the pages do (large_claims.py); excess load over all its usable years
+    caps = line_caps(used)
+    used["EXCESS"] = above(used["INCURRED"], caps)
+    used["CAPPED"] = used["INCURRED"] - used["EXCESS"]
+    newest = used.assign(CAP=caps).sort_values("ACC_DATE", na_position="first")
+    cap = newest.groupby(CLASS)["CAP"].last()                  # shown: the class's newest cap
     # Each class carries its own large claims, spread over all its usable years (a long run, so one large
     # claim is not charged to the years it happened in, nor to another class of the department)
     yr = q[q["YEAR_STATUS"] == "used"]
@@ -200,7 +201,7 @@ def main() -> None:
                                COMMISSION=("COMMISSION_USED", "sum"), CLAIMS=("CLAIMS", "sum"),
                                INCURRED=("INCURRED", "sum"), IBNR=("IBNR", "sum"),
                                CAPPED=("CAPPED", "sum")).reset_index()
-    cls = cls.join(cap, on="DEPARTMENT").join(load, on=CLASS).fillna({"EXCESS_LOAD": 0.0})
+    cls = cls.join(cap, on=CLASS).join(load, on=CLASS).fillna({"EXCESS_LOAD": 0.0})
     cls["LOSS_RATIO"] = np.where(cls["PREMIUM"] > 0, cls["CAPPED"] / cls["PREMIUM"] + cls["EXCESS_LOAD"], np.nan)
     cls["CREDIBILITY_Z"] = np.minimum(1.0, np.sqrt(cls["CLAIMS"] / cfg["full"]))
 
@@ -230,9 +231,15 @@ def main() -> None:
     cls["COMBINED_RATIO"] = cls["CREDIBLE_LR"] + cls["COMMISSION_RATIO"] + cls["ADMIN_RATIO"]
     cls["TARGET_COMBINED_RATIO"] = cfg["target"]
     cls["INDICATED_CHANGE"] = cls["COMBINED_RATIO"] / cfg["target"] - 1
+    # the part of the experience above the caps: over warn_share, the change rests on a few claims
+    big = used[used["POLICY_YEAR"].between(first, cur)].groupby(CLASS)["EXCESS"].sum()
+    cls["LARGE_SHARE"] = (big.reindex(pd.MultiIndex.from_frame(cls[CLASS])).fillna(0.0).to_numpy()
+                          / cls["INCURRED"].where(cls["INCURRED"] > 0))
+    cls["LARGE_DEPENDENT"] = cls["LARGE_SHARE"] > large_cfg()["warn_share"]
     cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= 1, "full credibility",
                              np.where(cls["DEPARTMENT"].map(dep["BENCHMARK"]).isna(),
                                       "low confidence: no benchmark", "partly credible"))
+    cls.loc[cls["LARGE_DEPENDENT"] & ~cls["STATUS"].str.startswith("low"), "STATUS"] = "low confidence: a few large claims"
     cls["DEVELOPMENT"] = cls["DEPARTMENT"].map(dev.groupby("DEPARTMENT")["BASIS"].first())
     cls["BASIS"] = BASIS
 
@@ -247,25 +254,47 @@ def main() -> None:
                                  + " (" + out["N_YEARS"].astype("Int64").astype(str) + " years)", "")
     cols = CLASS + ["STATUS", "YEARS_USED", "N_YEARS", "PREMIUM_ALL", "PREMIUM", "CLAIMS", "INCURRED", "IBNR", "CAPPED",
                     "CAP",
-                    "EXCESS_LOAD", "LOSS_RATIO", "CREDIBILITY_Z", "LONG_RUN_LR", "COMPLEMENT_LR", "COMPLEMENT_SOURCE", "CREDIBLE_LR",
+                    "EXCESS_LOAD", "LARGE_SHARE", "LARGE_DEPENDENT", "LOSS_RATIO", "CREDIBILITY_Z", "LONG_RUN_LR", "COMPLEMENT_LR", "COMPLEMENT_SOURCE", "CREDIBLE_LR",
                     "COMMISSION_RATIO", "ADMIN_RATIO", "COMBINED_RATIO", "TARGET_COMBINED_RATIO", "INDICATED_CHANGE",
                     "DEVELOPMENT", "BASIS"]
     out = out.merge(codes, on=CLASS, how="left")
     out = out[cols + ["CLASS_NO"]].rename(columns={"CAPPED": "INCURRED_CAPPED", "CAP": "LARGE_LOSS_CAP"}).sort_values(CLASS)
     out.to_csv(S.facts_dir / "fact_line_pricing.csv", index=False, encoding="utf-8")
     seg = segment_results(kp, kc, dev)
-    # The large-claims part of each segment, for the pages that leave it out (prices above do not use it)
-    caps = large_caps(kc)
-    cc = capped_claims(kc, caps)
-    ex = segment_results(kp, cc, develop(kp, cc))
+    # The large-claims part of each segment, for the pages that leave it out (prices above use the same caps)
     k4 = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"]
-    f, e = seg.set_index(k4), ex.set_index(k4)
-    part = pd.DataFrame({"LARGE_CLAIMS": f["ULTIMATE_CLAIMS"] - e["ULTIMATE_CLAIMS"],
-                         "LARGE_REPORTED": f["ACTUAL_ULTIMATE_CLAIMS"] - e["ACTUAL_ULTIMATE_CLAIMS"]}).clip(lower=0.0)
-    paid = kc.assign(INCURRED=kc["TOTAL_PAID"])
-    over = (paid["INCURRED"] - capped_claims(paid, caps)["INCURRED"]).groupby([kc[x] for x in k4]).sum()
-    part["LARGE_PAID"] = over.reindex(part.index, fill_value=0.0)
-    part.reset_index().to_csv(S.facts_dir / "fact_line_claims_large.csv", index=False, encoding="utf-8")
+    caps = line_caps(kc)
+    xc = kc.assign(LARGE_CLAIMS=above(kc["INCURRED"], caps), LARGE_PAID=above(kc["TOTAL_PAID"], caps))
+    part = xc.groupby(k4)[["LARGE_CLAIMS", "LARGE_PAID"]].sum().reindex(pd.MultiIndex.from_frame(seg[k4]), fill_value=0.0)
+    part.insert(1, "LARGE_REPORTED", part["LARGE_CLAIMS"])
+    # charged back per class over its spread period, by the premium already run off
+    yc = (dev.groupby(k)[["PREMIUM", "RECORDED"]].sum()
+          .join(dev.assign(EXPOSED=dev["PREMIUM"] * dev["SHARE_COST"]).groupby(k)["EXPOSED"].sum())
+          .join(xc.groupby(k).agg(EXCESS=("LARGE_CLAIMS", "sum"), PAID=("LARGE_PAID", "sum"))).fillna(0.0).reset_index())
+    yc = spread(yc, "CLASS_DESC", cur)
+    chk = share_check(yc, "CLASS_DESC")
+    per = yc["SPREAD"] / yc["PREMIUM"].where(yc["PREMIUM"] > 0)
+    per.index = pd.MultiIndex.from_frame(yc[["CLASS_DESC", "POLICY_YEAR"]])
+    part = part.reset_index()
+    at = pd.MultiIndex.from_frame(seg[["CLASS_DESC", "POLICY_YEAR"]])
+    per_paid = pd.Series((yc["PAID_SPREAD"] / yc["PREMIUM"].where(yc["PREMIUM"] > 0)).to_numpy(), index=per.index).reindex(at).to_numpy()
+    per = per.reindex(at).to_numpy()
+    part["LARGE_SPREAD_PAID"] = np.where(np.isnan(per), part["LARGE_PAID"], seg["EARNED_PREMIUM"].to_numpy() * per_paid)
+    part["LARGE_SPREAD"] = np.where(np.isnan(per), part["LARGE_CLAIMS"], seg["EARNED_PREMIUM"].to_numpy() * per)   # no premium: stays
+    rate = yc.set_index(["CLASS_DESC", "POLICY_YEAR"])["RATE"]
+    part["SPREAD_RATE"] = rate.reindex(at).to_numpy()
+    src = yc.set_index(["CLASS_DESC", "POLICY_YEAR"])["SPREAD_SOURCE"]
+    part["SPREAD_SOURCE"] = src.reindex(at).to_numpy()
+    part["LARGE_DEPENDENT"] = chk.set_index(["LINE", "POLICY_YEAR"])["OVER_LIMIT"].reindex(at, fill_value=False).to_numpy()
+    part.to_csv(S.facts_dir / "fact_line_claims_large.csv", index=False, encoding="utf-8")
+    # a sum insured not above the premium is a placeholder, not a limit
+    si = kp[kp["SUM_INSURED"] > kp["TOTAL_PREMIUM"]].groupby(["POLICY_NO", "POLICY_YEAR"])["SUM_INSURED"].max()
+    si = pd.Series(si.reindex(pd.MultiIndex.from_frame(kc[["MATCHED_POLICY_NO", "POLICY_YEAR"]])).to_numpy(), index=kc.index)
+    claim_list(kc, "INCURRED", kc["CLASS_DESC"], caps, current_year()[0], si).to_csv(
+        S.facts_dir / "fact_line_large_claims.csv", index=False, encoding="utf-8")
+    chk.to_csv(S.facts_dir / "fact_line_large_claims_check.csv", index=False, encoding="utf-8")
+    for r in chk[chk["OVER_LIMIT"] & chk["POLICY_YEAR"].between(first, cur)].itertuples():
+        _log(f"WARNING large claims are {r.SHARE:.0%} of {r.LINE} {r.POLICY_YEAR}: look before leaving them out")
     seg.to_csv(S.facts_dir / "fact_line_segment_performance_by_year.csv", index=False, encoding="utf-8")
     now = seg[seg["POLICY_YEAR"] == cur]
     _log(f"segment results: {len(seg):,} zone x class x type x year rows; {cur}: premium {now['EARNED_PREMIUM'].sum() / 1e6:,.1f}M, "

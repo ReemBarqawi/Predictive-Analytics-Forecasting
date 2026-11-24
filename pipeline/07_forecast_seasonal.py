@@ -55,6 +55,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from large_claims import above, motor_caps
 from settings import S, year_basis, expected_claims_basis, current_year
 from development import DEV_DIAGONALS, TRIANGLES, cdf, cumulative, valuation_quarter
 from holiday_effects import HolidayEffects
@@ -81,8 +82,6 @@ SHAPE_YEARS = 3
 # Method constants (plan C4): claims above the 99.5th percentile of claim size over the last 5 years are
 # a large-loss excess. The model can learn its claims rate from capped claims plus an even load (the
 # excess / capped ratio of its own history), kept only when that beats the raw rate on the backtest.
-LARGE_LOSS_QUANTILE = 0.995
-LARGE_LOSS_YEARS = 5
 # Method constant: the training window is chosen on the latest 12 quarter-end origins (three years),
 # because the job is to forecast the next year, not 2012 (pipeline/training_window.py).
 WINDOW_TEST_ORIGINS = 12
@@ -131,30 +130,24 @@ def _log(msg: str) -> None:
 # =========================================================================
 # Monthly history
 # =========================================================================
-def large_loss_cap(cl: pd.DataFrame) -> float:
-    """Plan C4 large-loss cap: the LARGE_LOSS_QUANTILE of claim size over the last LARGE_LOSS_YEARS of accident
-    dates. One rule for the model (load_monthly) and the page's large-claims part (written_month_view)."""
-    recent = cl[cl["ACC_DATE"] > cl["ACC_DATE"].max() - pd.DateOffset(years=LARGE_LOSS_YEARS)]["ULTIMATE_CLAIM"]
-    return float(recent[recent > 0].quantile(LARGE_LOSS_QUANTILE))
-
-
 def load_monthly() -> tuple[pd.DataFrame, pd.Timestamp, pd.Timestamp]:
     """Monthly premium, claim count and claims cost; plus the claims data end."""
     ep = pd.read_csv(FACTS_DIR / "fact_earned_premium.csv",
                      usecols=["MONTH_DATE", "EARNED_PREMIUM"], parse_dates=["MONTH_DATE"])
     cl = pd.read_csv(FACTS_DIR / "fact_claim.csv",
-                     usecols=["CLM_NO", "ACC_DATE", "ULTIMATE_CLAIM"], parse_dates=["ACC_DATE"])
-    cl = cl.dropna(subset=["ACC_DATE"])
+                     usecols=["CLM_NO", "ACC_DATE", "ULTIMATE_CLAIM", "COB_DESC", "POLICY_TYPE_DESC"],
+                     parse_dates=["ACC_DATE"], low_memory=False)
+    cl = cl.dropna(subset=["ACC_DATE"]).reset_index(drop=True)
 
     premium = ep.groupby(ep["MONTH_DATE"].dt.to_period("M"))["EARNED_PREMIUM"].sum()
     month = cl["ACC_DATE"].dt.to_period("M")
     # Plan C4: claims above the large-loss cap, kept apart so the model can learn a steadier rate
-    cap = large_loss_cap(cl)
-    cl = cl.assign(EXCESS=(cl["ULTIMATE_CLAIM"] - cap).clip(lower=0.0))
+    caps = motor_caps(cl)
+    cl = cl.assign(EXCESS=above(cl["ULTIMATE_CLAIM"], caps))
     claims = cl.groupby(month).agg(CLAIM_COUNT=("CLM_NO", "nunique"),
                                    CLAIMS_COST=("ULTIMATE_CLAIM", "sum"), CLAIMS_EXCESS=("EXCESS", "sum"))
     monthly = premium.to_frame().join(claims, how="left").fillna(0.0)
-    monthly.attrs["large_loss_cap"] = cap
+    monthly.attrs["large_loss_cap"] = float(caps[cl["ACC_DATE"].dt.year == cl["ACC_DATE"].dt.year.max()].median())
     return monthly, premium.index.min(), cl["ACC_DATE"].max()
 
 
@@ -991,16 +984,17 @@ def _written_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         eff = pp["POLICY_EFFECTIVE_DATE"]
         number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
         pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")
-        cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM"])
+        cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM",
+                         "ACC_DATE", "COB_DESC", "POLICY_TYPE_DESC"], parse_dates=["ACC_DATE"], low_memory=False)
+        dated = cl.dropna(subset=["ACC_DATE"])
+        cl["LARGE"] = above(dated["ULTIMATE_CLAIM"], motor_caps(dated)).reindex(cl.index, fill_value=0.0)   # one rule (large_claims.py)
+        cl = cl.drop(columns=["COB_DESC", "POLICY_TYPE_DESC", "ACC_DATE"])
         cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"]
         cl = cl.merge(pp[["POLICY_NO", "POLICY_YEAR", "CLASS_DESC", "M"]].drop_duplicates(["POLICY_NO", "POLICY_YEAR"]),
                       on=["POLICY_NO", "POLICY_YEAR"])
         basis = pd.read_csv(FACTS_DIR / "fact_segment_performance_by_year.csv",
                             usecols=["CLASS_DESC", "POLICY_YEAR", "CLAIMS_BASIS", "ULTIMATE_CLAIMS", "CLAIM_COUNT"])
-        # the model's large-loss cap (same claims, same rule as load_monthly)
-        acc = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["ACC_DATE", "ULTIMATE_CLAIM"],
-                          parse_dates=["ACC_DATE"]).dropna(subset=["ACC_DATE"])
-        _WRITTEN_INPUTS.update(pp=pp, cl=cl, basis=basis, cap=large_loss_cap(acc))
+        _WRITTEN_INPUTS.update(pp=pp, cl=cl, basis=basis)
     return _WRITTEN_INPUTS["pp"], _WRITTEN_INPUTS["cl"], _WRITTEN_INPUTS["basis"]
 
 
@@ -1048,20 +1042,18 @@ def written_month_view(history: pd.DataFrame, fc: pd.DataFrame,
 
     # the recorded part of each claim above the large-loss cap, in the same written month, so the page
     # can compare with last year without one-off large claims (kept as its own value; claims above stay whole)
-    large = (cl["ULTIMATE_CLAIM"] - _WRITTEN_INPUTS["cap"]).clip(lower=0.0)
-    h["CLAIMS_LARGE"] = large.groupby(cl["M"]).sum().reindex(h.index, fill_value=0.0)
-    # each year's months add up to its large part in reserving (step 14), which includes its share of still to come
+    h["CLAIMS_LARGE"] = cl["LARGE"].groupby(cl["M"]).sum().reindex(h.index, fill_value=0.0)
+    # step 14's spread, over each year's months by premium
+    h["LARGE_SPREAD"] = 0.0
     lpath = FACTS_DIR / "fact_claims_large.csv"
-    if lpath.exists():
-        yl = pd.read_csv(lpath)
+    yl = pd.read_csv(lpath) if lpath.exists() else pd.DataFrame()
+    if "LARGE_SPREAD" in yl:
         if classes is not None:
             yl = yl[yl["CLASS_DESC"].isin(classes)]
-        yl = yl.groupby("POLICY_YEAR")["LARGE_CLAIMS"].sum()
+        yl = yl.groupby("POLICY_YEAR")["LARGE_SPREAD"].sum()
         for year, g in h.groupby(h.index.year):
-            rest = yl.get(year, 0.0) - g["CLAIMS_LARGE"].sum()
-            share = (g["CLAIMS_COST"] - g["CLAIMS_LARGE"]).clip(lower=0.0)
-            if rest > 0 and share.sum() > 0:
-                h.loc[g.index, "CLAIMS_LARGE"] = g["CLAIMS_LARGE"] + rest * share / share.sum()
+            if g["EARNED_PREMIUM"].sum() > 0:
+                h.loc[g.index, "LARGE_SPREAD"] = yl.get(year, 0.0) * g["EARNED_PREMIUM"] / g["EARNED_PREMIUM"].sum()
 
     f = fc.copy()
     f["EARNED_PREMIUM"] = fc["WRITTEN_PREMIUM"]
@@ -1194,6 +1186,7 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
             "SEASONAL_INDEX": 1.0, "MODEL_TYPE": "actual", "MODEL_WAPE": np.nan, "BIAS_CORRECTION": np.nan,
             # v2 P1-22: large-claims part (written view; the model's accident-month excess otherwise)
             "CLAIMS_LARGE": r.get("CLAIMS_LARGE", r.get("CLAIMS_EXCESS", np.nan)),
+            "LARGE_SPREAD": r.get("LARGE_SPREAD", np.nan),
         })
     for h in FORECAST_HORIZONS:
         for step, (m, r) in enumerate(fc.head(h).iterrows(), start=1):
@@ -1206,6 +1199,7 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
                 "MONTH_DATE": m.to_timestamp(), "FORECAST_HORIZON": f"{h}M", "PERIOD_TYPE": "forecast",
                 "FORECAST_CLAIMS": r["CLAIMS_COST"], "FORECAST_PREMIUM": prem,
                 "CLAIMS_LARGE": r["CLAIMS_COST"] * large_share,
+                "LARGE_SPREAD": r["CLAIMS_COST"] * large_share,   # a developed motor forecast already sits at its normal level
                 "CLAIMS_P10_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) * bc[0],
                 "CLAIMS_P90_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) * bc[1],
                 "LOSS_RATIO_P10_EX_LARGE": r["CLAIMS_COST"] * (1 - large_share) / prem * bl[0] if prem > 0 else np.nan,
@@ -1240,7 +1234,7 @@ def build_rows(history: pd.DataFrame, fc: pd.DataFrame, model: str, model_wape: 
             "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS",   # added 2026-11-12 (plan B3)
             "FORECAST_RENEWAL_CLAIMS",                      # added 2026-11-18 (plan B6)
             "CLAIMS_P10_EX_LARGE", "CLAIMS_P90_EX_LARGE", "LOSS_RATIO_P10_EX_LARGE", "LOSS_RATIO_P90_EX_LARGE",   # ranges without large claims
-            "CLAIMS_LARGE"]                                 # added 2026-11-22: part of FORECAST_CLAIMS above the cap
+            "CLAIMS_LARGE", "LARGE_SPREAD"]              # added 2026-11-22: part of FORECAST_CLAIMS above the cap
     return out[cols]
 
 
@@ -1513,7 +1507,7 @@ def main() -> None:
     drivers = drivers if premium_method != "total" else None
     # Plan C4: large-loss cap on the claims rate the model learns, if it beats the raw claims
     _log(f"large-loss cap: SAR {large_loss_cap:,.0f} "
-         f"per claim ({LARGE_LOSS_QUANTILE:.1%} of claim size, last {LARGE_LOSS_YEARS} years)")
+         "per claim (the middle of the newest year's caps, by product: large_claims.py)")
     origins12 = backtest_origins(full_history)[-WINDOW_TEST_ORIGINS:]
     large_loss, ll_table = select_large_loss(full_history, cohorts, model, months, origins12, drivers, bt)
     ll_table.to_csv(FACTS_DIR / "fact_forecast_large_loss.csv", index=False, encoding="utf-8")

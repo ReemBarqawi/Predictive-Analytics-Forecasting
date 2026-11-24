@@ -44,7 +44,8 @@ import importlib
 import numpy as np
 import pandas as pd
 
-from lines_development import MIN_CAP_CLAIMS, capped_claims, develop, large_caps
+from large_claims import above, line_caps
+from lines_development import MIN_CAP_CLAIMS, develop
 from settings import S, current_year
 
 HORIZONS = [3, 6, 12]          # as motor's page
@@ -60,7 +61,7 @@ COLUMNS = ["SEGMENT_ID", "MONTH_DATE", "FORECAST_HORIZON", "PERIOD_TYPE", "FOREC
            "LOSS_RATIO_P10", "LOSS_RATIO_P90", "FORECAST_RENEWALS", "FORECAST_NEW_BUSINESS", "DEPARTMENT", "CLASS_DESC",
            "FORECAST_RENEWAL_CLAIMS",   # empty: no renewal split for these lines (motor plan B6)
            "CLAIMS_P10_EX_LARGE", "CLAIMS_P90_EX_LARGE", "LOSS_RATIO_P10_EX_LARGE", "LOSS_RATIO_P90_EX_LARGE",   # ranges without large claims
-           "CLAIMS_LARGE"]              # part of FORECAST_CLAIMS above the class's large-claim cap
+           "CLAIMS_LARGE", "LARGE_SPREAD"]              # part of FORECAST_CLAIMS above the class's large-claim cap
 
 
 def _log(m: str) -> None:
@@ -88,15 +89,11 @@ def monthly(p: pd.DataFrame, c: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
-def large_part(m: pd.DataFrame, kp: pd.DataFrame, kc: pd.DataFrame, caps: pd.Series) -> pd.Series:
-    """The large-claims part of each month's developed claims: the claims as they are minus the same claims capped
-    at their class's large-claim cap (large_caps) and developed the same way. So a large claim's effect on
-    the still-to-come estimate goes with it, not only what is recorded."""
-    capped = capped_claims(kc, caps)
-    _, pol = develop(kp, capped, policies=True)
+def large_part(m: pd.DataFrame, pol: pd.DataFrame, kc: pd.DataFrame) -> pd.Series:
+    """The recorded part of each month's claims above their caps (large_claims.py)."""
     k = CLASS + ["MONTH"]
-    ex = monthly(pol, capped).set_index(k)["CLAIMS"]
-    return (m["CLAIMS"] - ex.reindex(pd.MultiIndex.from_frame(m[k])).to_numpy()).clip(lower=0.0)
+    x = monthly(pol, kc.assign(INCURRED=above(kc["INCURRED"], line_caps(kc)))).set_index(k)["RECORDED"]
+    return x.reindex(pd.MultiIndex.from_frame(m[k])).fillna(0.0).to_numpy()
 
 
 def year_table(m: pd.DataFrame, used: pd.DataFrame) -> pd.DataFrame:
@@ -238,7 +235,15 @@ def main() -> None:
     kp, kc = pricing.kept()
     _, pol = develop(kp, kc, policies=True)
     m = monthly(pol, kc)
-    m["LARGE"] = large_part(m, kp, kc, large_caps(kc))
+    m["LARGE"] = large_part(m, pol, kc)
+    m["ALLOW"] = 0.0             # step 21's spread, over each year's months by premium
+    lpath = S.facts_dir / "fact_line_claims_large.csv"
+    al = pd.read_csv(lpath) if lpath.exists() else pd.DataFrame()
+    if "LARGE_SPREAD" in al:
+        al = al.groupby(["CLASS_DESC", "POLICY_YEAR"])["LARGE_SPREAD"].sum()
+        tot = m.groupby(["CLASS_DESC", "YEAR"])["PREMIUM"].transform("sum")
+        rate = al.reindex(pd.MultiIndex.from_frame(m[["CLASS_DESC", "YEAR"]]), fill_value=0.0).to_numpy()
+        m["ALLOW"] = (rate * m["PREMIUM"] / tot.where(tot > 0)).fillna(0.0)
     q = pd.read_csv(qpath)
     used = q.loc[q["YEAR_STATUS"].isin(["used", "no claims data"]) & (q["POLICY_YEAR"] <= cur), CLASS + ["POLICY_YEAR"]].rename(
         columns={"POLICY_YEAR": "YEAR"})
@@ -346,7 +351,8 @@ def main() -> None:
             for i in range(h):
                 rows.append({"MONTH_DATE": months[i].to_timestamp(), "FORECAST_HORIZON": f"{h}M", "PERIOD_TYPE": "forecast",
                              "FORECAST_PREMIUM": prem[i], "FORECAST_CLAIMS": claims[i], "FORECAST_CLAIM_COUNT": count[i],
-                             "CLAIMS_LARGE": large[i], "SEASONAL_INDEX": c["SHARES"][months[i].month - 1] * 12, "MODEL_TYPE": label,
+                             "CLAIMS_LARGE": large[i], "LARGE_SPREAD": large[i],   # a forecast is a level: nothing one-off to spread
+                             "SEASONAL_INDEX": c["SHARES"][months[i].month - 1] * 12, "MODEL_TYPE": label,
                              "MODEL_WAPE": info.get("PREMIUM_ERROR_12M", np.nan), "BIAS_CORRECTION": 1.0,
                              "H": h, **info})
     meth = pd.DataFrame(meth_rows)
@@ -377,9 +383,9 @@ def main() -> None:
     act = pd.DataFrame({"MONTH_DATE": act["MONTH"].dt.to_timestamp(), "FORECAST_HORIZON": "ACTUAL", "PERIOD_TYPE": "actual",
                         "FORECAST_PREMIUM": act["PREMIUM"], "FORECAST_CLAIMS": act["CLAIMS"],
                         "FORECAST_CLAIM_COUNT": act["CLAIM_COUNT"], "SEASONAL_INDEX": 1.0, "MODEL_TYPE": "actual",
-                        "DEPARTMENT": act["DEPARTMENT"], "CLASS_DESC": act["CLASS_DESC"], "CLAIMS_LARGE": act["LARGE"]})
+                        "DEPARTMENT": act["DEPARTMENT"], "CLASS_DESC": act["CLASS_DESC"], "CLAIMS_LARGE": act["LARGE"], "LARGE_SPREAD": act["ALLOW"]})
     no_claims = ~act.set_index(["DEPARTMENT", "CLASS_DESC"]).index.isin(list(has_claims))
-    act.loc[no_claims, ["FORECAST_CLAIMS", "FORECAST_CLAIM_COUNT", "CLAIMS_LARGE"]] = np.nan
+    act.loc[no_claims, ["FORECAST_CLAIMS", "FORECAST_CLAIM_COUNT", "CLAIMS_LARGE", "LARGE_SPREAD"]] = np.nan
     out = pd.concat([act, fc], ignore_index=True)
     if len(out):
         out["SEGMENT_ID"] = out["CLASS_DESC"]
