@@ -203,7 +203,7 @@ def main() -> None:
     path = S.facts_dir / "fact_claim_patterns.csv"
     _, cur = current_year()
     motor = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLASS_DESC",
-                        "POLICY_EFFECTIVE_DATE", "TOTAL_PREMIUM"], parse_dates=["POLICY_EFFECTIVE_DATE"], low_memory=False)
+                        "POLICY_EFFECTIVE_DATE", "TOTAL_PREMIUM"], parse_dates=["POLICY_EFFECTIVE_DATE"])
     rows = line_rows(cur, motor)
     vehicles = S.facts_dir / "fact_vehicle.parquet"
     if vehicles.exists():

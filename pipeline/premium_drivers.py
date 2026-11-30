@@ -51,8 +51,7 @@ class Drivers:
         p = pd.read_csv(S.facts_dir / "fact_policy.csv",
                         usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE",
                                  "TOTAL_PREMIUM", "SOURCE_DESC"] + SEG,
-                        parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"],
-                        low_memory=False)
+                        parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"])
         if classes is not None:
             p = p[p["CLASS_DESC"].isin(classes)]
         p = p[p["POLICY_EXPIRY_DATE"] > p["POLICY_EFFECTIVE_DATE"]].merge(share, on=["POLICY_NO", "POLICY_YEAR"], how="left")

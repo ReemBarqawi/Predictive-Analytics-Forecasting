@@ -50,6 +50,23 @@ load, or price the net retained book? Gross is the usual basis for a technical p
 For 2019–2023 the two sources agree within a few percent (Fire 2019: 9.56M vs 9.65M). In 2024, about
 three quarters of FGA premium is missing from the underwriting view.
 
+**Filled from the bordereau (2026-11-18).** `sql/lines_policies_bordereau.sql` extracts the bordereau's FGA
+policies in the same columns and 6-part key; step 20 adds those the view lacks to class-years it flags as
+possibly incomplete, when the two sources agree on the class's last 3 complete years. On the 2026-11-18 extract:
+
+| Class, 2024 | Premium ratio (2021–2023) | Keys found | Policies added | Premium added |
+|---|---:|---:|---:|---:|
+| Fire | 1.02 | 100% | 400 | 25.0M |
+| Liabilities | 1.03 | 100% | 6,737 | 22.3M |
+| Engineering | 1.06 | 100% | 624 | 10.6M |
+| General Accident | 1.01 | 100% | 4,102 | 1.6M |
+
+FGA claims now find their policy 99.7% by key (was 92.8%). Two bordereau fields are not used as they come:
+agent commission is repeated on every reinsurance row of a policy (added policies take their class's commission
+rate from the view instead), and policy numbers repeat across offices, types and sources (policies are matched on
+the full key only). **Still for the DBA:** why `V_UW_DATA` (marked INVALID) lacks these policies. Once the view is
+fixed, step 20 finds nothing to fill and the bordereau extract can be dropped.
+
 ### 4. Why 15% of FGA claims miss their policy: all of them are policy year 2024
 
 | Reason | FGA claims | Estimate | Marine claims |
@@ -82,7 +99,7 @@ claims). **For the DBA:** where are FGA policy year 2024 policies in `V_UW_DATA`
 |---|---:|---|
 | Liabilities | 33–359 | Yes: credibility loss ratio, after the 2024 fixes |
 | Marine Cargo | 12–109 | Yes, with low credibility |
-| Fire, Engineering, General Accident | 1–17 | Only with a large-loss cap, and the excess spread over years / a benchmark. Credibility stays low, so the complement (benchmark loss ratio) is a manager setting |
+| Fire, Engineering, General Accident | 1–17 | Only with a large-loss cap, and the excess spread over years / a benchmark. Credibility stays low, so the complement matters: a benchmark loss ratio when the manager sets one, else the class's own long-run record (since 2026-11-19; the department mixed Fire with Liabilities and pulled Fire from 77% to 54%) |
 | Marine Hull | about 1 policy | No: manual / reinsurer rate |
 
 Before F1:

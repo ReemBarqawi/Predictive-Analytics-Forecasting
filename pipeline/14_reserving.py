@@ -64,8 +64,7 @@ def _log(m: str) -> None:
 def load(last_q: pd.Period | None):
     ep = pd.read_csv(S.facts_dir / "fact_earned_premium.csv",
                      usecols=KEYS + ["MONTH_DATE", "EARNED_PREMIUM"], parse_dates=["MONTH_DATE"])
-    pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
-                      low_memory=False).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
+    pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
     cl = pd.read_csv(S.facts_dir / "fact_claim.csv",
                      usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "ACC_DATE", "POLICY_MATCHED", "ULTIMATE_CLAIM"],
                      parse_dates=["ACC_DATE"], low_memory=False)
@@ -154,8 +153,7 @@ def large_part(full: pd.DataFrame, cur_year: int, cutoff) -> None:
     caps = motor_caps(c)
     c["X"], c["XP"] = above(c["ULTIMATE_CLAIM"], caps), above(c["TOTAL_PAID"], caps)
     c = c[c["POLICY_MATCHED"].astype(str).str.lower() == "true"]
-    pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
-                      low_memory=False).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
+    pol = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
     m = c.drop(columns="POLICY_TYPE_DESC").assign(CAP=caps[c.index]).merge(pol, on=["POLICY_NO", "POLICY_YEAR"])
     g = m.groupby(KEYS).agg(X=("X", "sum"), XP=("XP", "sum"), CAP=("CAP", "max"))
     d = full.set_index(KEYS).join(g).fillna({"X": 0.0, "XP": 0.0})

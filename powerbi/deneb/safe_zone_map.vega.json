@@ -1,6 +1,6 @@
 {
   "$schema": "https://vega.github.io/schema/vega/v5.json",
-  "description": "Break-even sensitivity map (Safe Zone page). Provider: Vega. Fields: SZ Price Change[Price change], SZ Claims Change[Claims change] (both 'Don't summarize'), then the measures SZ Combined Ratio, SZ Profit, SZ Retention, Target Combined Ratio Value, Rec Portfolio Floor, Rec Price Change, Rec Combined Ratio, Rec Profit, Rec Retention and Rec Segments Priced. Each cell is the repricing engine's combined ratio (fact_scenario_results: retention response of the selected sensitivity case, commission, admin) after a price change (columns) and a claims cost change (rows). Cell colour follows the band (within target / above target but profitable / loss-making) and darkens with distance from the band edge, using the extremes actually in the grid; break-even (100%) is the only constant. A solid line traces the break-even edge, a dashed line the target edge, the no-price-change cell (0% / 0%: next year's renewal book with the base lapse and the claims trend, not today's book) is outlined, a small triangle marks prices where portfolio retention falls below the engine floor, and a star marks the optimizer's recommended price for the segments in context (fact_optimal_scenarios, same sensitivity case) in the top-right corner of the 0% claims cell nearest that price (the tooltip gives the exact figure); with several segments it is their exposure-weighted blend. Selection: click a cell to cross-filter the page (the Safe Zone Card HTML follows it), Ctrl+click adds cells, click empty space to clear. Turn on Deneb's Cross-filtering (Advanced) setting.",
+  "description": "Break-even sensitivity map (Safe Zone page). Provider: Vega. Fields: SZ Price Change[Price change], SZ Claims Change[Claims change] (both 'Don't summarize'), then the measures SZ Combined Ratio, SZ Profit, SZ Retention, Target Combined Ratio Value, Rec Portfolio Floor, Rec Price Change, Rec Combined Ratio, Rec Profit, Rec Retention and Rec Segments Priced. Each cell is the repricing engine's combined ratio (fact_scenario_results: retention response of the selected sensitivity case, commission, admin) after a price change (columns) and a claims cost change (rows). Cell colour follows the band (within target / above target but profitable / loss-making) and darkens with distance from the band edge, using the extremes actually in the grid; break-even (100%) is the only constant. A solid line traces the break-even edge (the target edge is not drawn: the cell colours already show it), the no-price-change cell (0% / 0%: next year's renewal book with the base lapse and the claims trend, not today's book) is outlined, a small triangle marks prices where portfolio retention falls below the engine floor, and a star marks the optimizer's recommended price for the segments in context (fact_optimal_scenarios, same sensitivity case; with several segments their exposure-weighted blend, each segment at its own optimum). When that price is not one of the grid's columns, the map adds an Optimal column at the exact price (dashed outline, header ★ +x.x%), its cells from SZ Opt Combined Ratio and SZ Opt Profit with the row's claims cost change, and the star sits in its 0% claims cell; the price is never rounded to a column. Add SZ Opt Combined Ratio and SZ Opt Profit to the Values well; without them the star falls back to the nearest column. The Optimal column cannot be clicked to cross-filter. Selection: click a cell to cross-filter the page (the Safe Zone Card HTML follows it), Ctrl+click adds cells, click empty space to clear. Turn on Deneb's Cross-filtering (Advanced) setting.",
   "width": {
     "signal": "boxW"
   },
@@ -119,7 +119,7 @@
     },
     {
       "name": "subtitleLines",
-      "update": "boxW < 560 ? ['Combined ratio after a price change and a claims cost change.', 'Target ' + format(target, '.0%') + ' · break-even 100%' + (optShow ? ' · ★ optimal ' + format(optPrice, '+.0%') : '')] : ['Combined ratio after a price change (columns) and a claims cost change (rows).', 'Target ' + format(target, '.0%') + ' · break-even 100%' + (optShow ? ' · ★ optimal price ' + format(optPrice, '+.1%') + ' → combined ratio ' + format(optCr, '.1%') : '')]"
+      "update": "boxW < 560 ? ['Combined ratio after a price change and a claims cost change.', 'Target ' + format(target, '.2%') + ' · break-even 100%' + (optShow ? ' · ★ optimal ' + format(optPrice, '+.2%') : '')] : ['Combined ratio after a price change (columns) and a claims cost change (rows).', 'Target ' + format(target, '.2%') + ' · break-even 100%' + (optShow ? ' · ★ optimal price ' + format(optPrice, '+.2%') + ' → combined ratio ' + format(optCr, '.2%') : '')]"
     },
     {
       "name": "cellFont",
@@ -151,19 +151,35 @@
     },
     {
       "name": "pMin",
-      "update": "length(data('pcs')) ? extent(pluck(data('pcs'), 'Price change'))[0] : 0"
+      "update": "length(data('gridPcs')) ? extent(pluck(data('gridPcs'), 'Price change'))[0] : 0"
     },
     {
       "name": "pMax",
-      "update": "length(data('pcs')) ? extent(pluck(data('pcs'), 'Price change'))[1] : 0"
+      "update": "length(data('gridPcs')) ? extent(pluck(data('gridPcs'), 'Price change'))[1] : 0"
     },
     {
       "name": "optShow",
-      "update": "isValid(optPrice) && length(data('pcs')) > 1 && pMax > pMin && optPrice >= pMin - 1e-9 && optPrice <= pMax + 1e-9"
+      "update": "isValid(optPrice) && length(data('gridPcs')) > 1 && pMax > pMin && optPrice >= pMin - 1e-9 && optPrice <= pMax + 1e-9"
     },
     {
       "name": "optNear",
-      "update": "optShow ? pMin + round((optPrice - pMin) / (pMax - pMin) * (length(data('pcs')) - 1)) * (pMax - pMin) / (length(data('pcs')) - 1) : null"
+      "update": "optShow ? pMin + round((optPrice - pMin) / (pMax - pMin) * (length(data('gridPcs')) - 1)) * (pMax - pMin) / (length(data('gridPcs')) - 1) : null"
+    },
+    {
+      "name": "hasOptFields",
+      "update": "nRows > 0 && isDefined(data('dataset')[0]['SZ Opt Combined Ratio'])"
+    },
+    {
+      "name": "optOnGrid",
+      "update": "optShow && indata('gridPcs', 'pk', round(optPrice * 1000))"
+    },
+    {
+      "name": "optCol",
+      "update": "hasOptFields && optShow && !optOnGrid"
+    },
+    {
+      "name": "starPrice",
+      "update": "optCol || optOnGrid ? optPrice : optNear"
     },
     {
       "name": "pickCell",
@@ -174,7 +190,7 @@
             "type": "click",
             "markname": "cell"
           },
-          "update": "pbiCrossFilterApply(event)"
+          "update": "event.item && event.item.datum && event.item.datum.isOpt ? pickCell : pbiCrossFilterApply(event)"
         },
         {
           "events": "click[!event.item || !event.item.mark || (event.item.mark.name !== 'cell' && event.item.mark.name !== 'optMark')]",
@@ -188,7 +204,7 @@
       "name": "dataset"
     },
     {
-      "name": "cells",
+      "name": "gridCells",
       "source": "dataset",
       "transform": [
         {
@@ -220,6 +236,97 @@
           "as": "dim",
           "expr": "datum.__selected__ === 'off' ? 0.6 : 1"
         }
+      ]
+    },
+    {
+      "name": "gridPcs",
+      "source": "gridCells",
+      "transform": [
+        {
+          "type": "aggregate",
+          "groupby": [
+            "Price change"
+          ]
+        },
+        {
+          "type": "formula",
+          "as": "pk",
+          "expr": "round(datum['Price change'] * 1000)"
+        }
+      ]
+    },
+    {
+      "name": "optColumn",
+      "source": "gridCells",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "optCol"
+        },
+        {
+          "type": "aggregate",
+          "groupby": [
+            "Claims change"
+          ],
+          "fields": [
+            "SZ Opt Combined Ratio",
+            "SZ Opt Profit"
+          ],
+          "ops": [
+            "max",
+            "max"
+          ],
+          "as": [
+            "cr",
+            "SZ Profit"
+          ]
+        },
+        {
+          "type": "filter",
+          "expr": "isValid(datum.cr)"
+        },
+        {
+          "type": "formula",
+          "as": "Price change",
+          "expr": "optPrice"
+        },
+        {
+          "type": "formula",
+          "as": "SZ Retention",
+          "expr": "optRet"
+        },
+        {
+          "type": "formula",
+          "as": "band",
+          "expr": "datum.cr <= target ? 'in' : datum.cr <= 1 ? 'watch' : 'loss'"
+        },
+        {
+          "type": "formula",
+          "as": "isNoChange",
+          "expr": "false"
+        },
+        {
+          "type": "formula",
+          "as": "lowRet",
+          "expr": "portFloor > 0 && isValid(optRet) && optRet < portFloor - 1e-6"
+        },
+        {
+          "type": "formula",
+          "as": "dim",
+          "expr": "1"
+        },
+        {
+          "type": "formula",
+          "as": "isOpt",
+          "expr": "true"
+        }
+      ]
+    },
+    {
+      "name": "cells",
+      "source": [
+        "gridCells",
+        "optColumn"
       ]
     },
     {
@@ -347,11 +454,6 @@
           "type": "formula",
           "as": "be",
           "expr": "(datum.cr <= 1) !== (datum.nCr <= 1)"
-        },
-        {
-          "type": "formula",
-          "as": "tg",
-          "expr": "target < 1 && (datum.cr <= target) !== (datum.nCr <= target)"
         }
       ]
     },
@@ -381,11 +483,6 @@
           "type": "formula",
           "as": "be",
           "expr": "(datum.cr <= 1) !== (datum.nCr <= 1)"
-        },
-        {
-          "type": "formula",
-          "as": "tg",
-          "expr": "target < 1 && (datum.cr <= target) !== (datum.nCr <= target)"
         }
       ]
     },
@@ -406,7 +503,7 @@
       "transform": [
         {
           "type": "filter",
-          "expr": "optShow && abs(datum['Claims change']) < 1e-9 && abs(datum['Price change'] - optNear) < 1e-6"
+          "expr": "optShow && abs(datum['Claims change']) < 1e-9 && abs(datum['Price change'] - starPrice) < 0.0005"
         }
       ],
       "source": "cells"
@@ -443,7 +540,7 @@
       },
       "range": [
         "#E3F4E8",
-        "#7CC995"
+        "#28A745"
       ],
       "clamp": true
     },
@@ -475,7 +572,7 @@
       "name": "bandLegend",
       "type": "ordinal",
       "domain": {
-        "signal": "boxW < 560 ? ['Within target (≤ ' + format(target, '.0%') + ')', 'Above target', 'Loss (> 100%)'] : ['Within target (≤ ' + format(target, '.0%') + ')', 'Profitable, above target', 'Loss-making (> 100%)']"
+        "signal": "boxW < 560 ? ['Within target (≤ ' + format(target, '.2%') + ')', 'Above target', 'Loss (> 100%)'] : ['Within target (≤ ' + format(target, '.2%') + ')', 'Profitable, above target', 'Loss-making (> 100%)']"
       },
       "range": [
         "#A6E1BC",
@@ -488,14 +585,12 @@
       "type": "ordinal",
       "domain": [
         "Break-even edge",
-        "Target edge",
         "No price change (next year)",
         "Below retention floor",
         "Optimal price"
       ],
       "range": [
         "#101828",
-        "#067647",
         "#101828",
         "#344054",
         "#101828"
@@ -506,17 +601,12 @@
       "type": "ordinal",
       "domain": [
         "Break-even edge",
-        "Target edge",
         "No price change (next year)",
         "Below retention floor",
         "Optimal price"
       ],
       "range": [
         [],
-        [
-          5,
-          3
-        ],
         [],
         [],
         []
@@ -527,13 +617,11 @@
       "type": "ordinal",
       "domain": [
         "Break-even edge",
-        "Target edge",
         "No price change (next year)",
         "Below retention floor",
         "Optimal price"
       ],
       "range": [
-        "stroke",
         "stroke",
         "square",
         "triangle-down",
@@ -552,7 +640,10 @@
         "labels": {
           "update": {
             "text": {
-              "signal": "abs(datum.value) < 1e-9 ? '0%' : format(datum.value, '+.0%')"
+              "signal": "optCol && abs(datum.value - optPrice) < 1e-9 ? '★ ' + format(datum.value, '+.2%') : abs(datum.value) < 1e-9 ? '0%' : format(datum.value, '+.0%')"
+            },
+            "fontWeight": {
+              "signal": "optCol && abs(datum.value - optPrice) < 1e-9 ? 800 : 400"
             }
           }
         }
@@ -653,7 +744,7 @@
             "value": 3
           },
           "cursor": {
-            "value": "pointer"
+            "signal": "datum.isOpt ? 'default' : 'pointer'"
           },
           "fill": {
             "signal": "datum.band === 'in' ? scale('inFill', datum.cr) : datum.band === 'watch' ? scale('watchFill', datum.cr) : scale('lossFill', datum.cr)"
@@ -662,18 +753,21 @@
             "field": "dim"
           },
           "stroke": {
-            "signal": "datum.__selected__ === 'on' ? '#2E90FA' : datum.isNoChange ? '#101828' : null"
+            "signal": "datum.__selected__ === 'on' ? '#2E90FA' : datum.isOpt ? '#101828' : datum.isNoChange ? '#101828' : null"
           },
           "strokeWidth": {
-            "signal": "datum.__selected__ === 'on' ? 3.5 : datum.isNoChange ? 2.5 : 0"
+            "signal": "datum.__selected__ === 'on' ? 3.5 : datum.isOpt ? 2 : datum.isNoChange ? 2.5 : 0"
           },
           "tooltip": {
-            "signal": "{'Price change': format(datum['Price change'], '+.0%'), 'Claims cost change': format(datum['Claims change'], '+.0%'), 'Combined ratio': format(datum.cr, '.1%'), 'Buffer to break-even': format((1 - datum.cr) * 100, '+.1f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.1%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'}"
+            "signal": "datum.isOpt ? {'title': 'Optimal price: each segment at its own optimum', 'Price change': format(datum['Price change'], '+.2%'), 'Claims cost change': format(datum['Claims change'], '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'} : {'Price change': format(datum['Price change'], '+.2%'), 'Claims cost change': format(datum['Claims change'], '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'}"
+          },
+          "strokeDash": {
+            "signal": "datum.isOpt ? [5, 3] : []"
           }
         },
         "hover": {
           "stroke": {
-            "signal": "datum.__selected__ === 'on' ? '#2E90FA' : '#475467'"
+            "signal": "datum.isOpt ? '#101828' : datum.__selected__ === 'on' ? '#2E90FA' : '#475467'"
           },
           "strokeWidth": {
             "signal": "datum.__selected__ === 'on' ? 3.5 : 2"
@@ -708,13 +802,13 @@
             "signal": "datum.datum.isNoChange ? 800 : 600"
           },
           "fill": {
-            "signal": "datum.datum.band === 'in' ? '#054F31' : datum.datum.band === 'watch' ? '#7A2E0E' : '#7A271A'"
+            "signal": "datum.datum.band === 'in' ? '#28A745' : datum.datum.band === 'watch' ? '#7A2E0E' : '#7A271A'"
           },
           "opacity": {
             "signal": "datum.datum.dim"
           },
           "text": {
-            "signal": "format(datum.datum.cr * 100, '.1f')"
+            "signal": "format(datum.datum.cr * 100, '.2f')"
           }
         }
       }
@@ -779,76 +873,6 @@
           },
           "opacity": {
             "signal": "datum.datum.lowRet ? datum.datum.dim : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "rule",
-      "from": {
-        "data": "vEdges"
-      },
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "scale('x', datum['Price change']) + bandwidth('x') * (1 + 0.06 / 0.94 / 2)"
-          },
-          "y": {
-            "signal": "scale('y', datum['Claims change']) - 2"
-          },
-          "y2": {
-            "signal": "scale('y', datum['Claims change']) + bandwidth('y') + 2"
-          },
-          "stroke": {
-            "value": "#067647"
-          },
-          "strokeWidth": {
-            "value": 2.5
-          },
-          "strokeDash": {
-            "value": [
-              5,
-              3
-            ]
-          },
-          "strokeOpacity": {
-            "signal": "datum.tg ? 1 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "rule",
-      "from": {
-        "data": "hEdges"
-      },
-      "interactive": false,
-      "encode": {
-        "update": {
-          "y": {
-            "signal": "scale('y', datum['Claims change']) + bandwidth('y') * (1 + 0.08 / 0.92 / 2)"
-          },
-          "x": {
-            "signal": "scale('x', datum['Price change']) - 2"
-          },
-          "x2": {
-            "signal": "scale('x', datum['Price change']) + bandwidth('x') + 2"
-          },
-          "stroke": {
-            "value": "#067647"
-          },
-          "strokeWidth": {
-            "value": 2.5
-          },
-          "strokeDash": {
-            "value": [
-              5,
-              3
-            ]
-          },
-          "strokeOpacity": {
-            "signal": "datum.tg ? 1 : 0"
           }
         }
       }
@@ -947,7 +971,7 @@
             "value": 1
           },
           "tooltip": {
-            "signal": "{'title': 'Optimal price (engine recommendation)', 'Price change': format(optPrice, '+.1%'), 'Combined ratio': format(optCr, '.1%'), 'UW profit': isValid(optProfit) ? format(optProfit, ',.0f') : '-', 'Customers kept': isValid(optRet) ? format(optRet, '.1%') : '-', 'Basis': isValid(optSegs) && optSegs > 1 ? 'Exposure-weighted blend of ' + format(optSegs, ',.0f') + ' segments, each at its own optimum' : 'Selected segment, current claims cost'}"
+            "signal": "{'title': 'Optimal price (engine recommendation)', 'Price change': format(optPrice, '+.2%'), 'Combined ratio': format(optCr, '.2%'), 'UW profit': isValid(optProfit) ? format(optProfit, ',.0f') : '-', 'Customers kept': isValid(optRet) ? format(optRet, '.2%') : '-', 'Basis': isValid(optSegs) && optSegs > 1 ? 'Exposure-weighted blend of ' + format(optSegs, ',.0f') + ' segments, each at its own optimum' : 'Selected segment, current claims cost'}"
           },
           "opacity": {
             "field": "dim"

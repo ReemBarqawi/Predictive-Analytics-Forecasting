@@ -21,7 +21,7 @@ table fact_line_pricing
 
 	/// Experience loss ratio (large claims capped, each class's excess loaded back), premium-weighted.
 	measure 'Line Loss Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[LOSS_RATIO] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[LOSS_RATIO] ) ), fact_line_pricing[PREMIUM] ) )
-		formatString: 0.0%
+		formatString: 0.00%
 		displayFolder: Other lines
 		lineageTag: 129b7f2c-ead8-42c2-a4c3-4dae0f057307
 
@@ -33,31 +33,31 @@ table fact_line_pricing
 
 	/// Class loss ratio blended with its department's by credibility.
 	measure 'Line Credible Loss Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[CREDIBLE_LR] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[CREDIBLE_LR] ) ), fact_line_pricing[PREMIUM] ) )
-		formatString: 0.0%
+		formatString: 0.00%
 		displayFolder: Other lines
 		lineageTag: 53dfc397-a7b7-4341-bbfc-f39c7ae60683
 
 	/// Credible loss ratio + commission + admin expense.
 	measure 'Line Combined Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[COMBINED_RATIO] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[COMBINED_RATIO] ) ), fact_line_pricing[PREMIUM] ) )
-		formatString: 0.0%
+		formatString: 0.00%
 		displayFolder: Other lines
 		lineageTag: de92e843-74e4-4f5a-a7f3-c835c9f001d9
 
 	/// Gross technical indication to reach the target combined ratio; not a recommendation until gross or net pricing is decided.
 	measure 'Line Indicated Change' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[INDICATED_CHANGE] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[INDICATED_CHANGE] ) ), fact_line_pricing[PREMIUM] ) )
-		formatString: +0.0%;-0.0%;0.0%
+		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: Other lines
 		lineageTag: 5584370f-3255-4de0-8ddc-6492f862405b
 
 	/// Share of claims that found their policy (by key, or by number + year + class).
 	measure 'Line Claims Match Rate' = DIVIDE ( SUM ( fact_line_quality[MATCHED_KEY] ) + SUM ( fact_line_quality[MATCHED_NUMBER_YEAR_CLASS] ), SUM ( fact_line_quality[CLAIMS] ) )
-		formatString: 0.0%
+		formatString: 0.00%
 		displayFolder: Other lines
 		lineageTag: 940549ad-4fb1-44bd-ba9f-23eec853e528
 
 	/// Incurred / premium of the experience years used (not capped, not developed).
 	measure 'Line Year Loss Ratio' = DIVIDE ( CALCULATE ( SUM ( fact_line_experience[INCURRED] ), fact_line_experience[USED] = TRUE () ), CALCULATE ( SUM ( fact_line_experience[PREMIUM_USED] ), fact_line_experience[USED] = TRUE () ) )
-		formatString: 0.0%
+		formatString: 0.00%
 		displayFolder: Other lines
 		lineageTag: f538382f-b886-4381-8884-f260e059cde5
 
@@ -76,7 +76,7 @@ table fact_line_pricing
 			VAR bas = MAX ( fact_line_pricing[BASIS] )
 			VAR body = IF ( ISBLANK ( chg ),
 			    "<div class='big'>No price</div><div class='st'>" & IF ( lineStatus <> "", lineStatus, "No usable experience" ) & ": premium is shown, but there are no claims to price from.</div>",
-			    "<div class='big'>" & FORMAT ( chg, "+0%;-0%;0%" ) & "</div><div class='st'>Combined ratio " & FORMAT ( cr, "0.0%" ) & " vs the " & FORMAT ( tgt, "0%" ) & " target &middot; credible loss ratio " & FORMAT ( lr, "0.0%" ) & " &middot; credibility " & FORMAT ( z, "0.00" ) & IF ( yrs <> "", " &middot; experience " & yrs ) & "</div><div class='st'>" & lineStatus & "</div>" )
+			    "<div class='big'>" & FORMAT ( chg, "+0.00%;-0.00%;0.00%" ) & "</div><div class='st'>Combined ratio " & FORMAT ( cr, "0.00%" ) & " vs the " & FORMAT ( tgt, "0.00%" ) & " target &middot; credible loss ratio " & FORMAT ( lr, "0.00%" ) & " &middot; credibility " & FORMAT ( z, "0.00" ) & IF ( yrs <> "", " &middot; experience " & yrs ) & "</div><div class='st'>" & lineStatus & "</div>" )
 			RETURN IF ( n > 0,
 			"<style>*{box-sizing:border-box;margin:0}.c{font-family:'Segoe UI',Arial,sans-serif;color:#101828;background:#fff;height:100%;padding:12px 14px;font-size:13px}.sl{font-size:10px;font-weight:700;color:#667085;letter-spacing:.4px}.sc{font-weight:600}.box{margin-top:8px;padding:8px 11px;border:1px solid #EAECF0;border-radius:8px}.lb{font-size:11px;font-weight:700;color:#667085;letter-spacing:.4px}.big{font-size:29px;font-weight:700;line-height:1.15}.st{margin-top:4px;color:#475467}.bn{margin-top:8px;padding:6px 9px;border-radius:6px;background:#FFFAEB;color:#B54708;font-size:11px;line-height:1.35}</style><div class='c'><div class='sl'>SEGMENT</div><div class='sc'>" & dept & IF ( dept <> "", " &middot; " ) & cls & "</div><div class='box'><div class='lb'>CREDIBILITY PRICE INDICATION</div>" & body & "</div><div class='bn'><b>Not an optimizer result.</b> This line has no motor pricing model (GLMs, renewal and customer reaction), so its price comes from its own loss ratio blended with its department's by credibility. Basis: " & bas & "; claims incurred to date, not developed.</div></div>" )
 		displayFolder: Other lines

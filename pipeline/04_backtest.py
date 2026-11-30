@@ -626,7 +626,7 @@ def write_report(results: pd.DataFrame) -> None:
     # Determine which segments are Full credibility using the current portfolio
     seg_policy_counts = (
         pd.read_csv(FACT_DIR / "fact_policy.csv", usecols=["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"],
-                    low_memory=False)
+                    dtype="category")      # read in chunks: as text this ran out of memory at the end of the step
           .loc[lambda d: is_motor(d["CLASS_DESC"])]
           .assign(seg_id=lambda d: d["ZONE"].astype(str) + "|" + d["CLASS_DESC"].astype(str) + "|" + d["POLICY_TYPE_DESC"].astype(str))
           .groupby("seg_id").size()

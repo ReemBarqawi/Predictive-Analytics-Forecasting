@@ -1,0 +1,19 @@
+/// Claims drivers page slicer: With or Without large claims (the part of each claim above its limit).
+table 'CD Large Claims'
+	lineageTag: 8ddd1705-3a9d-4aa6-96ca-4fc03f601597
+
+	column 'Large claims'
+		lineageTag: 60816568-9d43-4c92-a07f-c2468bf217be
+		isNameInferred
+		sourceColumn: [Large claims]
+		sortByColumn: Order
+
+	column Order
+		isHidden
+		lineageTag: cf8d7f2d-c363-4767-b68c-c8a9878f8d7f
+		isNameInferred
+		sourceColumn: [Order]
+
+	partition 'CD Large Claims' = calculated
+		source = DATATABLE ( "Large claims", STRING, "Order", INTEGER, { { "With", 1 }, { "Without", 2 } } )
+

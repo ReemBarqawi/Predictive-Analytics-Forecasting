@@ -38,7 +38,7 @@ import pandas as pd
 
 from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
 from lines_development import develop
-from settings import S, current_year
+from settings import S, current_year, commission_expense
 
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
 # change is the gross technical indication, not a recommendation, until the manager decides the basis
@@ -116,12 +116,13 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     df["ADMIN_EXPENSE"] = P * biz["admin_expense_rate"]
     df["LOSS_RATIO"] = div(df["ULTIMATE_CLAIMS"], P)
     df["COMMISSION_RATIO"] = div(df["COMMISSION_SUM"], P)
-    df["EXPENSE_RATIO"] = div(df["COMMISSION_SUM"] + df["ADMIN_EXPENSE"], P)
+    charged = commission_expense(df["COMMISSION_SUM"])      # 0 when the premium is already after commission
+    df["EXPENSE_RATIO"] = div(charged + df["ADMIN_EXPENSE"], P)
     df["COMBINED_RATIO"] = df["LOSS_RATIO"] + df["EXPENSE_RATIO"]
-    df["UW_PROFIT"] = P - df["ULTIMATE_CLAIMS"] - df["COMMISSION_SUM"] - df["ADMIN_EXPENSE"]
+    df["UW_PROFIT"] = P - df["ULTIMATE_CLAIMS"] - charged - df["ADMIN_EXPENSE"]
     df["PURE_PREMIUM_PER_YEAR"] = div(df["ULTIMATE_CLAIMS"], df["EXPOSURE_YEARS"])
     df["AVG_PREMIUM_PER_POLICY"] = div(P, df["POLICY_COUNT"])
-    df["BREAK_EVEN_TOTAL"] = ((df["ULTIMATE_CLAIMS"] * (1 + biz["risk_margin_rate"]) + df["COMMISSION_SUM"])
+    df["BREAK_EVEN_TOTAL"] = ((df["ULTIMATE_CLAIMS"] * (1 + biz["risk_margin_rate"]) + charged)
                               / (1 - biz["admin_expense_rate"]))
     df["BREAK_EVEN_PER_EXPOSURE"] = div(df["BREAK_EVEN_TOTAL"], df["EXPOSURE_YEARS"])
     df["MAX_SAFE_DISCOUNT"] = 1 - div(df["BREAK_EVEN_TOTAL"], P)
@@ -228,7 +229,7 @@ def main() -> None:
     cls["CREDIBLE_LR"] = cls["CREDIBILITY_Z"] * cls["LOSS_RATIO"] + (1 - cls["CREDIBILITY_Z"]) * cls["COMPLEMENT_LR"]
     cls["COMMISSION_RATIO"] = cls["COMMISSION"] / cls["PREMIUM"].replace(0, np.nan)
     cls["ADMIN_RATIO"] = cfg["admin"]
-    cls["COMBINED_RATIO"] = cls["CREDIBLE_LR"] + cls["COMMISSION_RATIO"] + cls["ADMIN_RATIO"]
+    cls["COMBINED_RATIO"] = cls["CREDIBLE_LR"] + commission_expense(cls["COMMISSION_RATIO"]) + cls["ADMIN_RATIO"]
     cls["TARGET_COMBINED_RATIO"] = cfg["target"]
     cls["INDICATED_CHANGE"] = cls["COMBINED_RATIO"] / cfg["target"] - 1
     # the part of the experience above the caps: over warn_share, the change rests on a few claims

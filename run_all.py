@@ -53,6 +53,7 @@ MODEL_STEPS = [
     (6, "06_lever_allocation.py"),   # levers for every line (reads step 21's segment results)
     (9, "09_profit_optimizer.py"),   # every book: motor and each other-lines department, each on its own
     (10, "10_underwriting_pnl.py"),
+    (27, "27_scenarios.py"),         # What-If scenarios (presets + saved) for the Scenario slicer; checks them on step 9's grid
     (12, "12_report_window.py"),
     (15, "15_official_alerts.py"),   # the alerts at the approved target: needs steps 5, 9, 11 and 12
     (26, "26_claim_patterns.py"),    # report only: calendar patterns in motor claims

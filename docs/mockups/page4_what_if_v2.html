@@ -1,0 +1,247 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page 4 What-If: mockup v2 in the report's style</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#D9D9D9;font:14px 'Segoe UI',Arial,sans-serif;color:#1A1A1A;padding:14px}
+.bar{max-width:1920px;margin:0 auto 10px;display:flex;gap:14px;align-items:center;font-size:13px;color:#444}
+.bar b{color:#1A1A1A}
+.tg{display:inline-flex;border:1px solid #BDBDBD;border-radius:8px;overflow:hidden;background:#fff}
+.tg button{border:0;background:#fff;padding:6px 12px;font:600 12.5px 'Segoe UI';color:#333;cursor:pointer}
+.tg button.on{background:#1A1A1A;color:#fff}
+.stage{width:100%;max-width:1920px;margin:0 auto;aspect-ratio:16/9;position:relative;overflow:hidden}
+.page{position:absolute;inset:0;width:1920px;height:1080px;transform-origin:0 0;background:#F2F2F2}
+
+/* header, as the report */
+.hdr{position:absolute;left:0;top:0;width:1920px;height:142px;background:#1A1A1A}
+.hdr .acc{position:absolute;left:18px;top:24px;width:24px;height:104px;border-radius:12px;background:#DB0032}
+.hdr h1{position:absolute;left:58px;top:20px;color:#fff;font-size:34px;font-weight:700}
+.hdr p{position:absolute;left:58px;top:68px;color:#E6E6E6;font-size:16px;line-height:1.3;width:460px}
+.nav{position:absolute;right:120px;top:40px;display:flex;gap:10px}
+.nav span{width:185px;height:62px;border-radius:31px;background:#7F7F7F;color:#fff;font-weight:600;font-size:16px;display:grid;place-items:center}
+.nav span.on{background:#DB0032}
+.funnel{position:absolute;right:46px;top:46px;width:44px;height:50px}
+.yr{position:absolute;right:46px;top:112px;color:#fff;font-weight:600;font-size:15px}
+
+/* body */
+.frame{position:absolute;left:62px;top:162px;width:1796px;height:900px;background:#E6E6E6;border-radius:34px}
+.card{position:absolute;background:#fff;border-radius:18px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#7F7F7F}
+.h2{font-size:19px;font-weight:700}
+.sub{font-size:12.5px;color:#666;margin-top:2px}
+
+/* left column */
+.scope{left:80px;top:180px;width:520px;height:50px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#333}
+.scope i{position:absolute;right:16px;top:13px;width:24px;height:24px;border-radius:50%;border:3px solid #BDBDBD;border-right-color:transparent}
+.scn{left:80px;top:242px;width:520px;height:150px;padding:14px 18px}
+.dd{margin-top:8px;border:1px solid #BDBDBD;border-radius:8px;height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px}
+.dd:after{content:"";width:8px;height:8px;border-right:2px solid #555;border-bottom:2px solid #555;transform:rotate(45deg);margin-top:-4px}
+.banner{margin-top:8px;font-size:12.5px;color:#555;min-height:34px;line-height:1.35}
+.banner.pick{color:#B42318;font-weight:600}
+.btns{position:absolute;right:18px;top:12px;display:flex;gap:8px}
+.btn{height:30px;padding:0 14px;border-radius:15px;font-weight:600;font-size:12.5px;display:grid;place-items:center}
+.btn.red{background:#DB0032;color:#fff}.btn.grey{background:#EDEDED;color:#333}
+.inputs{left:80px;top:404px;width:520px;height:642px;padding:14px 18px}
+.mode{display:flex;border-bottom:2px solid #EDEDED;margin-bottom:10px}
+.mode span{flex:1;text-align:center;padding:6px 0 8px;font-weight:600;font-size:14px;color:#9E9E9E}
+.mode span.on{color:#1A1A1A;border-bottom:3px solid #1A1A1A;margin-bottom:-2px}
+.sec{display:flex;align-items:center;gap:8px;margin:6px 0 2px}
+.sec b{width:22px;height:22px;border-radius:50%;background:#1A1A1A;color:#fff;display:grid;place-items:center;font-size:12px}
+.sec.mk b{background:#DB0032}
+.sec span{font-weight:700;font-size:14.5px}
+.note{font-size:11.5px;color:#777;margin:0 0 4px 30px;min-height:15px}
+.sl{display:grid;grid-template-columns:1fr 92px;grid-template-rows:auto auto;column-gap:12px;padding:6px 0 4px;border-top:1px solid #F0F0F0}
+.sl .t{font-weight:700;font-size:13.5px}.sl .d{font-size:11px;color:#888;grid-column:1}
+.sl .v{grid-column:2;grid-row:1/3;align-self:center;height:30px;border:1px solid #BDBDBD;border-radius:6px;display:grid;place-items:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.trk{grid-column:1/3;position:relative;height:16px;margin-top:4px}
+.trk:before{content:"";position:absolute;left:52px;right:52px;top:7px;height:3px;background:#333;border-radius:2px}
+.trk .lo,.trk .hi{position:absolute;top:0;font-size:10.5px;color:#666}.trk .lo{left:0}.trk .hi{right:0}
+.trk .th{position:absolute;top:0;width:18px;height:18px;border-radius:50%;background:#F4A3B4;border:2px solid #DB0032;margin-left:-9px}
+.tiles{display:flex;gap:6px;margin:4px 0 2px}
+.tiles span{flex:1;text-align:center;height:30px;line-height:28px;border:1px solid #BDBDBD;border-radius:6px;font-size:13px;font-weight:600;color:#333}
+.tiles span.on{background:#DB0032;border-color:#DB0032;color:#fff}
+.off{opacity:.35}
+.off .trk .th{background:#ddd;border-color:#999}
+
+/* right column */
+.imp{left:620px;top:180px;width:1218px;height:392px;padding:16px 22px}
+.imp .top{display:flex;align-items:center;gap:10px}
+.imp .t{font-size:22px;font-weight:700}
+.bd{padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.3px}
+.ok{background:#ECFDF3;color:#067647}.no{background:#FEF3F2;color:#B42318}.rp{background:#FEF0C7;color:#93370D}
+.bds{margin-left:auto;display:flex;gap:6px}
+.meta{font-size:14px;color:#444;margin:2px 0 10px}.meta b{color:#1A1A1A}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;table-layout:fixed}
+.tw{border:1px solid #EAECF0;border-radius:8px;overflow:hidden}
+th{background:#F2F4F7;font-size:12.5px;text-align:right;padding:7px 12px;color:#344054;border-bottom:1px solid #D0D5DD}
+th:first-child,td:first-child{text-align:left;width:27%}
+th.sv{background:#E4E7EC;color:#101828}
+td{padding:5px 12px;border-top:1px solid #F2F4F7;text-align:right;font-size:14px}
+td.sv{font-weight:600;background:#F9FAFB}
+tr.hl td{font-weight:700;border-top:1px solid #D0D5DD;background:#F9FAFB}
+.g{color:#067647;font-weight:600}.r{color:#B42318;font-weight:600}.n{color:#667085}
+.rh{font-size:11.5px;font-weight:700;color:#667085;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
+.rule{display:flex;gap:8px;padding:6px 0;border-top:1px solid #F2F4F7;font-size:13.5px}
+.rule .ic{color:#067647;font-weight:700;width:14px}.rule .rr{margin-left:auto;color:#667085}
+.rule.est .ic{color:#B54708}
+.rec{margin-top:10px;background:#F2F4F7;border-radius:8px;padding:10px 12px;font-size:14px}
+.rec small{display:block;color:#667085;font-size:10.5px;font-weight:700;letter-spacing:.4px}
+.rec.y{background:#FFFAEB;color:#93370D}
+.brg{left:620px;top:586px;width:760px;height:460px;padding:16px 20px}
+.str{left:1394px;top:586px;width:444px;height:460px;padding:16px 20px}
+.ct{font-size:16px;font-weight:700}.cs{font-size:12px;color:#777;margin:2px 0 6px}
+svg{width:100%;font-family:'Segoe UI'}
+.st{margin-top:8px;border-collapse:separate;border-spacing:4px}
+.st th{background:#fff;border:0;text-align:center;font-size:12px;color:#555;padding:2px}
+.st th.rw{text-align:left;width:26%}
+.st td{text-align:center;font-weight:700;font-size:16px;height:72px;border-radius:8px;padding:4px}
+.st td small{display:block;font-weight:500;font-size:11.5px;opacity:.85;margin-top:2px}
+.st td.blank{background:#F2F2F2;color:#9E9E9E;font-weight:500;font-size:13px}
+.foot{font-size:11.5px;color:#777;margin-top:6px}
+
+/* build notes */
+.pin{position:absolute;z-index:5;width:26px;height:26px;border-radius:50%;background:#0B5FFF;color:#fff;font:700 13px 'Segoe UI';display:none;place-items:center;box-shadow:0 0 0 3px #fff}
+.shownotes .pin{display:grid}
+.notes{max-width:1920px;margin:12px auto 0;background:#fff;border-radius:12px;padding:16px 20px;display:none}
+.notes.on{display:block}
+.notes h3{font-size:15px;margin-bottom:8px}
+.notes ol{padding-left:22px;columns:2;column-gap:40px;font-size:13px;line-height:1.5}
+.notes li{break-inside:avoid;margin-bottom:6px}
+.notes code{background:#F2F4F7;padding:0 4px;border-radius:4px;font-size:12px}
+</style></head><body>
+<div class="bar"><span><b>Page 4 What-If, v2</b> in the report's style. Real Oracle figures (all segments, price +5%, other sliders 0%, base price reaction).</span>
+<span class="tg"><button id="bPlan" class="on">Next year plan</button><button id="bRp">Replay last year</button></span>
+<span class="tg"><button id="bNone" class="on">No scenario</button><button id="bPick">Scenario picked</button></span>
+<span class="tg"><button id="bNotes">Show build notes</button></span></div>
+
+<div class="stage" id="stage"><div class="page" id="page">
+  <div class="hdr"><div class="acc"></div><h1>What-If Pricing Simulator</h1>
+    <p>Set your plan, then see how it holds up if the market moves</p>
+    <div class="nav"><span>Forecast</span><span>Profitability</span><span>Optimal Price</span><span>Safe Zone</span><span>Profitability Path</span></div>
+    <svg class="funnel" viewBox="0 0 44 50"><path d="M2 4h40L27 24v20l-10 5V24z" fill="#fff"/></svg>
+    <div class="yr">Current year: 2024 | Predicting year: 2025</div></div>
+  <div class="frame"></div>
+
+  <!-- left column -->
+  <div class="card scope">All segments<i></i></div>
+  <div class="card scn"><div class="lbl">Scenario</div>
+    <div class="btns"><span class="btn red">Save as scenario</span><span class="btn grey">Reset</span></div>
+    <div class="dd" id="ddv">(none: use the sliders)</div>
+    <div class="banner" id="banner">No scenario picked: the page uses the sliders. Save keeps these settings as a scenario.</div></div>
+
+  <div class="card inputs">
+    <div class="mode"><span id="mPlan" class="on">Next year plan</span><span id="mRp">Replay last year</span></div>
+    <div id="dec">
+      <div class="sec"><b>1</b><span>Your decisions</span></div>
+      <div class="note" id="decNote">Your plan for next year. Type a value or drag; 0% = the forecast.</div>
+      <div class="sl"><span class="t">Price change</span><span class="v" id="vPrice">+5.00%</span><span class="d">Renewals and new business</span>
+        <div class="trk"><span class="lo">-10%</span><span class="th" style="left:calc(52px + (100% - 104px)*0.25)"></span><span class="hi">+50%</span></div></div>
+      <div class="sl"><span class="t">Commission change</span><span class="v">0.00%</span><span class="d">Change in the commission rate</span>
+        <div class="trk"><span class="lo">-100%</span><span class="th" style="left:50%"></span><span class="hi">+100%</span></div></div>
+      <div class="sl"><span class="t">Admin change</span><span class="v">0.00%</span><span class="d">Staff, systems, rent, overheads</span>
+        <div class="trk"><span class="lo">-50%</span><span class="th" style="left:calc(52px + (100% - 104px)*0.333)"></span><span class="hi">+100%</span></div></div>
+      <div class="sl" id="slNB"><span class="t">New business growth</span><span class="v">0.00%</span><span class="d">More or fewer new customers than forecast</span>
+        <div class="trk"><span class="lo">-100%</span><span class="th" style="left:50%"></span><span class="hi">+100%</span></div></div>
+    </div>
+    <div id="mkt" style="margin-top:8px">
+      <div class="sec mk"><b>2</b><span>Market and claims conditions</span></div>
+      <div class="note" id="mktNote">Outside your control: move these to test your plan.</div>
+      <div class="sl mc"><span class="t">Claim frequency trend</span><span class="v">0.00%</span><span class="d">How often customers claim</span>
+        <div class="trk"><span class="lo">-50%</span><span class="th" style="left:50%"></span><span class="hi">+50%</span></div></div>
+      <div class="sl mc"><span class="t">Claims inflation</span><span class="v">0.00%</span><span class="d">Average cost of each claim</span>
+        <div class="trk"><span class="lo">-20%</span><span class="th" style="left:calc(52px + (100% - 104px)*0.286)"></span><span class="hi">+50%</span></div></div>
+      <div class="sl" style="grid-template-columns:1fr" id="slCase"><span class="t">Customers' price reaction</span>
+        <div class="tiles"><span>Low</span><span class="on">Base</span><span>High</span></div></div>
+    </div>
+  </div>
+
+  <!-- right column -->
+  <div class="card imp" id="impact"></div>
+  <div class="card brg"><div class="ct" id="brT">How next year's profit builds up from today</div>
+    <div class="cs" id="brS">SAR M. Green adds profit, red takes it away; steps with no effect are hidden.</div>
+    <svg id="br" viewBox="0 0 720 380"></svg></div>
+  <div class="card str"><div class="ct" id="stT">Your plan if the market moves</div>
+    <div class="cs" id="stS">Result (SAR M) and combined ratio, your decisions held as set. Claims P10–P90 = the Forecast page's range (311.70M to 598.95M).</div>
+    <table class="st" id="st"></table>
+    <div class="foot" id="stF">The claims level moves the result most; the price reaction very little (most of next year's book is new business).</div></div>
+
+  <!-- build note pins -->
+  <span class="pin" style="left:66px;top:192px">1</span>
+  <span class="pin" style="left:66px;top:252px">2</span>
+  <span class="pin" style="left:420px;top:244px">3</span>
+  <span class="pin" style="left:66px;top:414px">4</span>
+  <span class="pin" style="left:66px;top:490px">5</span>
+  <span class="pin" style="left:66px;top:820px">6</span>
+  <span class="pin" style="left:66px;top:990px">7</span>
+  <span class="pin" style="left:606px;top:190px">8</span>
+  <span class="pin" style="left:606px;top:596px">9</span>
+  <span class="pin" style="left:1380px;top:596px">10</span>
+</div></div>
+
+<div class="notes" id="notes"><h3>Build notes: which Power BI visual and field for each numbered area (page 1920 × 1080)</h3><ol>
+<li><b>Scope</b>: keep the existing segment card and reset button (x 80, y 180, 520 × 50). Zone / class / type slicers stay in the Filters pane.</li>
+<li><b>Scenario</b>: card 520 × 150 at (80, 242). Dropdown slicer on <code>dim_scenario[SCENARIO_LABEL]</code>, single select. Under it a card (new) with <code>WI Scenario Banner</code>, font 12.5, wrap on.</li>
+<li><b>Save as scenario</b>: blank button, red fill #DB0032, rounded 15. Action = Web URL, fx <code>WI Save Link</code>; text fx <code>WI Save Label</code>. Reset: your existing bookmark button.</li>
+<li><b>Mode</b>: the <code>WI Mode[Mode]</code> slicer as two tabs (tile style, underline the selected one), across the top of the inputs card.</li>
+<li><b>Your decisions</b>: four single-value slicers (price, commission, admin, <code>WI New Business Growth</code>) stacked, each with its label above and the value box on the right; delete the floating growth slider at the top of the page. Min / max cards (<code>WI Lever Min / Max</code>) at the track ends. Note card: <code>WI Decisions Note</code>.</li>
+<li><b>Market and claims</b>: frequency and inflation slicers, same style; header and value font colour fx <code>WI Market Font Color</code> (grey in replay). Note card: <code>WI Market Note</code>.</li>
+<li><b>Price reaction</b>: tile slicer on <code>dim_case[case_label]</code>, single select, selected tile red.</li>
+<li><b>Impact panel</b>: the existing HTML visual (<code>WI Impact HTML</code>), 1218 × 392 at (620, 180). It already shows the scenario name and the growth slider.</li>
+<li><b>Bridge</b>: the existing Deneb bridge, now 760 × 460 at (620, 586). Give the x axis room for three-line labels so "Renewals lost or gained" is not cut.</li>
+<li><b>Stress table</b>: matrix 444 × 460 at (1394, 586). Rows <code>dim_case[case_label]</code>, columns <code>WI Stress Claims[Claims case]</code>, values <code>WI Stress Result</code> (display units Millions, 2 decimals), tooltip <code>WI Stress Combined Ratio</code>, title fx <code>WI Stress Title</code>; background colour by rules (green above 0, light red below, darker red below −100M); row and column totals off.</li>
+<li><b>When a scenario is picked</b> the sliders still show their own positions (Power BI cannot move a slicer from data): keep them but rely on the red banner, as in "Scenario picked" above, or put each slider group on a bookmark that greys it.</li>
+</ol></div>
+
+<script>
+const M=v=>(v<0?'-':'')+Math.abs(v).toFixed(2)+'M', D=v=>(v>0?'+':v<0?'-':'')+Math.abs(v).toFixed(2)+'M';
+const plan={rows:[['Premium',435.44,427.14,438.09,'+2.56%','g'],['Expected claims',477.65,412.27,402.71,'-2.32%','g'],['Expenses',70.66,69.27,68.97,'-0.44%','g'],
+  ['Underwriting result',-112.87,-54.40,-33.60,'+20.81M','g',1],['Combined ratio','125.92%','112.74%','107.67%','-5.07 pts','g'],['Renewers kept','100.00%','100.00%','97.60%','-2.40 pts','r'],['Policies','435,934','432,296','421,876','-2.41%','r']],
+ bridge:[["Today's profit",-21.19,1],['Price change on renewals',21.77],['Commission on price change',-1.36],['Renewals lost or gained',1.74],['New customers',-29.10],['Who renews',-0.02],['Claims cost trend',-5.44],["Next year's profit",-33.60,1]],
+ stress:[['Low',[72.51,'83.60%'],[-33.91,'107.67%'],[-204.04,'146.14%']],['Base',[71.83,'83.60%'],[-33.60,'107.67%'],[-202.14,'146.14%']],['High',[70.81,'83.61%'],[-33.14,'107.67%'],[-199.32,'146.15%']]]};
+const rp={rows:[['Premium',435.44,null,446.17,'+2.46%','g'],['Claims',477.65,null,466.10,'-2.42%','g'],['Expenses',70.66,null,71.32,'+0.94%','r'],
+  ['Underwriting result',-112.87,null,-91.26,'+21.62M','g',1],['Combined ratio','125.92%',null,'120.45%','-5.47 pts','g'],['Customers kept*','100.00%',null,'97.60%','-2.40 pts','r'],['Policies kept*','436,285',null,'425,820','-10,465','r']],
+ bridge:[['Actual result 2024',-112.87,1],['Price and customers',21.62],['With your changes',-91.26,1]],
+ stress:[['Low',null,[-91.73,'120.36%'],null],['Base',null,[-91.26,'120.45%'],null],['High',null,[-90.55,'120.60%'],null]]};
+let RP=false,PICK=false;
+const cell=v=>typeof v==='number'?M(v):v;
+function impact(){const d=RP?rp:plan;
+ const head=RP?`<tr><th></th><th>2024 actual</th><th class="sv">With your changes</th><th>Change</th></tr>`:`<tr><th></th><th>Today</th><th>Plan, no change</th><th class="sv">Scenario</th><th>vs plan</th></tr>`;
+ const body=d.rows.map(r=>`<tr${r[6]?' class="hl"':''}><td>${r[0]}</td><td>${cell(r[1])}</td>${RP?'':`<td class="n">${cell(r[2])}</td>`}<td class="sv">${cell(r[3])}</td><td class="${r[5]}">${r[4]}</td></tr>`).join('');
+ const side=RP?`<div class="rh">How this replay works</div><div class="rule"><span class="ic">&#10003;</span>Premium, claims, expenses: actual 2024</div><div class="rule"><span class="ic">&#10003;</span>Claims happened: claims sliders not used</div><div class="rule"><span class="ic">&#10003;</span>Customers who leave take their claims with them</div><div class="rule est"><span class="ic">*</span>Customers kept: estimated, base reaction</div><div class="rec y">For learning how your decisions would have worked last year. Not a forecast.</div>`
+ :`<div class="rh">Optimizer rules at this price</div><div class="rule"><span class="ic">&#10003;</span>Segment retention at least 89.00%<span class="rr">all 88 segments</span></div><div class="rule"><span class="ic">&#10003;</span>Portfolio retention at least 94.00%<span class="rr">97.60%</span></div><div class="rule"><span class="ic">&#10003;</span>Price within technical price + 5.00 pts<span class="rr">all 88 segments</span></div><div class="rule"><span class="ic">&#10003;</span>Profit at least the no-price-change level<span class="rr">all 88 segments</span></div><div class="rec"><small>ENGINE RECOMMENDATION</small><b>+11.37%</b> &rarr; result <b>-2.86M</b></div>`;
+ document.getElementById('impact').innerHTML=`<div class="top"><span class="t">${RP?'What-if replay, 2024':'What-if impact'}</span><span class="bds">${RP?'<span class="bd rp">REPLAY 2024</span>':'<span class="bd ok">PASSES ALL RULES</span>'}<span class="bd ok">PROFIT UP</span></span></div>
+ <div class="meta">${PICK?'<b style="color:#B42318">Scenario: Growth plan</b> &middot; ':''}<b>All 88 segments</b> &middot; Price +5.00% &middot; Base price reaction${RP?' &middot; claims as they happened':''}</div>
+ <div class="cols"><div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody></table></div><div>${side}</div></div>`;}
+function bridge(){const s=(RP?rp:plan).bridge,W=720,H=380,top=26,bot=64,n=s.length,bw=W/n;let cum=0;
+ const bars=s.map((b,i)=>{let y0,y1;if(b[2]){y0=0;y1=b[1];if(i===0)cum=b[1];}else{y0=cum;y1=cum+b[1];cum=y1;}return{l:b[0],v:b[1],t:b[2],y0,y1};});
+ const vals=bars.flatMap(b=>[b.y0,b.y1,0]),mn=Math.min(...vals)*1.1,mx=Math.max(...vals,0)+6,y=v=>top+(mx-v)/(mx-mn)*(H-top-bot);
+ let g=`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#BDBDBD"/>`;
+ bars.forEach((b,i)=>{const x=i*bw+bw*.12,w=bw*.76,ya=y(Math.max(b.y0,b.y1)),yb=y(Math.min(b.y0,b.y1)),c=b.t?(b.v<0?'#A13C35':'#202124'):(b.v>=0?'#2E7D32':'#DB0032');
+  g+=`<rect x="${x}" y="${ya}" width="${w}" height="${Math.max(yb-ya,2)}" fill="${c}"/>`;
+  g+=`<text x="${x+w/2}" y="${ya-6}" text-anchor="middle" font-size="12" font-weight="600" fill="${c}">${b.t?M(b.v):D(b.v)}</text>`;
+  const ws=b.l.split(' '),ls=[];let cur='';ws.forEach(wd=>{if((cur+' '+wd).trim().length>11){ls.push(cur.trim());cur=wd}else cur+=' '+wd});ls.push(cur.trim());
+  ls.forEach((ln,k)=>g+=`<text x="${x+w/2}" y="${H-bot+18+k*14}" text-anchor="middle" font-size="12" fill="#555" font-weight="${b.t?700:400}">${ln}</text>`);});
+ document.getElementById('br').innerHTML=g;}
+function stress(){const d=(RP?rp:plan).stress;
+ const col=v=>{if(!v)return '<td class="blank">not used<small>claims are actual</small></td>';const a=v[0],bg=a>=0?(a>50?'#C6F0D5':'#E6F6EC'):(a<-100?'#F4A3A3':'#FBE0E0'),fc=a>=0?'#067647':'#9B1C1C';return `<td style="background:${bg};color:${fc}">${M(a)}<small>CR ${v[1]}</small></td>`};
+ document.getElementById('st').innerHTML=`<tr><th class="rw">Price reaction</th><th>Claims lower (P10)</th><th>Claims as set</th><th>Claims higher (P90)</th></tr>`+
+  d.map(r=>`<tr><th class="rw" style="color:${r[0]==='Base'?'#1A1A1A':'#666'}">${r[0]}${r[0]==='Base'?' (set)':''}</th>${col(r[1])}${col(r[2])}${col(r[3])}</tr>`).join('');}
+function render(){
+ ['bPlan','mPlan'].forEach(id=>document.getElementById(id).classList.toggle('on',!RP));['bRp','mRp'].forEach(id=>document.getElementById(id).classList.toggle('on',RP));
+ document.getElementById('bNone').classList.toggle('on',!PICK);document.getElementById('bPick').classList.toggle('on',PICK);
+ document.querySelectorAll('.mc').forEach(e=>e.classList.toggle('off',RP||PICK));
+ document.querySelectorAll('#dec .sl').forEach(e=>e.classList.toggle('off',PICK));document.getElementById('slNB').classList.toggle('off',RP||PICK);document.getElementById('slCase').classList.toggle('off',PICK);
+ document.getElementById('ddv').textContent=PICK?'Growth plan (#14, draft)':'(none: use the sliders)';
+ const bn=document.getElementById('banner');bn.classList.toggle('pick',PICK);
+ bn.textContent=PICK?'Scenario: Growth plan (saved by rbarqawi, 2026-11-29 10:59, draft). The sliders are not used while a scenario is picked: clear the Scenario box to use them.':'No scenario picked: the page uses the sliders. Save keeps these settings as a scenario.';
+ document.getElementById('mktNote').textContent=RP?"Not used in replay: last year's claims happened.":'Outside your control: move these to test your plan.';
+ document.getElementById('decNote').textContent=RP?'Applied to last year\'s actual book. New business growth is not used in replay.':'Your plan for next year. Type a value or drag; 0% = the forecast.';
+ document.getElementById('brT').textContent=RP?'2024 actual result to 2024 with your changes':"How next year's profit builds up from today";
+ document.getElementById('stT').textContent=RP?'Replay 2024 under each price reaction':'Your plan if the market moves';
+ document.getElementById('stS').textContent=RP?'Result (SAR M) and combined ratio. Claims are actual, so only the middle column applies.':"Result (SAR M) and combined ratio, your decisions held as set. Claims P10–P90 = the Forecast page's range (311.70M to 598.95M).";
+ document.getElementById('stF').style.visibility=RP?'hidden':'visible';
+ impact();bridge();stress();}
+bPlan.onclick=()=>{RP=false;render()};bRp.onclick=()=>{RP=true;render()};bNone.onclick=()=>{PICK=false;render()};bPick.onclick=()=>{PICK=true;render()};
+bNotes.onclick=()=>{const on=!notes.classList.contains('on');notes.classList.toggle('on',on);page.classList.toggle('shownotes',on);bNotes.classList.toggle('on',on)};
+function fit(){page.style.transform=`scale(${stage.clientWidth/1920})`}addEventListener('resize',fit);fit();render();
+</script></body></html>

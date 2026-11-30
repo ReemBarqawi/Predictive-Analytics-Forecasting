@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page 2 checklist</title>
+<style>
+body{font:15px/1.45 "Segoe UI",Arial,sans-serif;color:#1a1a1a;background:#f3f4f6;margin:0;padding:24px 16px}
+main{max-width:760px;margin:auto;background:#fff;border-radius:10px;padding:24px 28px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 6px}
+#n{color:#5c5c5c}#b{height:8px;background:#e5e7eb;border-radius:4px;margin:10px 0}#b i{display:block;height:100%;background:#1e7e34;border-radius:4px;width:0}
+label{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #eee;cursor:pointer}
+input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:#1e7e34}
+input:checked+span{color:#767676;text-decoration:line-through}
+button{font:inherit;padding:7px 14px;margin:20px 8px 0 0;border:1px solid #b3b3b3;border-radius:6px;background:#fff;cursor:pointer}
+#w{color:#b8002a}
+@media print{button{display:none}body{background:#fff;padding:0}}
+</style></head><body><main>
+<h1>Page 2: Expected profitability</h1><div id="n"></div><div id="b"><i></i></div><div id="w"></div><div id="list"></div>
+<button id="copy">Copy report</button><button id="print">Print</button><span id="msg" role="status"></span>
+</main><script>
+// [id, text, 1 = already done]
+const data = {
+ "Done in the model": [["m1","Result = full premium minus claims",1],["m2","Premium, claims and loss ratio match Forecast on every line",1],["m3","Two decimals in measures and text cards",1],["m4","Detail card: full premium, commission as information, reliability footer",1],["m5","Main layout: matrix, detail card, region chart (P1-7, P1-8)",1],["m6","Three cards: Exp Result, Exp Premium, Exp Claims",1]],
+ "To do in Power BI": [["u1","Save the file (Ctrl+S)",1],["u2","Paste the new segment label spec",1],["u3","Set matrix to label interaction to Filter"],["u4","Test: click a cell, the label changes",1],["u5","Test: drill through to Optimal Price, What-If and Safe Zone",1],["u6","Region chart labels to two decimals"],["u7","Rename the claims card: Expected final claims (P1-6)"],["u8","Rename the matrix title: Expected result by segment"],["u9","Delete the two old tables if not used: underwriting margin, loss ratio",1]],
+ "To build (Claude)": [["c2","Sub-page 2b: claims drivers, measures in the model (P1-2)",1],["u10","2b: build the page (slicer, three HTML visuals, drill-through)"],["c3","Final claims tooltip: paid, outstanding, still to come (P1-6)"],["c4","Result per SAR 100 of premium (P1-19)"],["c5","Renewals / new business slicer (P1-10)"],["c6","Later: large-claims switch (P2-6)"],["c7","Later: Unspecified zone (6a)"]],
+ "Waiting on others": [["w1","Manager: full premium or premium after commission"],["w2","Manager: confirm recovery received only (option A, docs/RECOVERIES_PLAN.md)"],["w3","Finance: real admin expenses per line (P2-4)"],["w4","Mid-year build: rest of this year and next year (P1-12)"]]
+};
+const KEY = "page2-checklist"; let saved = {};
+const $ = id => document.getElementById(id);
+const warn = () => $("w").textContent = "Ticks cannot be saved in this view. Open the file in your browser.";
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { warn(); }
+const on = i => saved[i[0]] ?? !!i[2];
+for (const [g, items] of Object.entries(data)) {
+  const h = document.createElement("h2"); h.textContent = g; $("list").append(h);
+  for (const i of items) {
+    const l = document.createElement("label"), c = document.createElement("input"), s = document.createElement("span");
+    c.type = "checkbox"; c.checked = on(i); s.textContent = i[1]; l.append(c, s); $("list").append(l);
+    c.onchange = () => { saved[i[0]] = c.checked; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { warn(); } count(); };
+  }
+}
+function count() {
+  const all = Object.values(data).flat(), d = all.filter(on).length;
+  $("n").textContent = d + " of " + all.length + " done"; document.querySelector("#b i").style.width = 100 * d / all.length + "%";
+  return $("n").textContent;
+}
+count();
+$("print").onclick = () => window.print();
+$("copy").onclick = async () => {
+  const t = "Page 2: Expected profitability, " + new Date().toLocaleDateString("en-GB") + "\n" + count() + "\n" +
+    Object.entries(data).map(([g, x]) => "\n" + g + "\n" + x.map(i => (on(i) ? "[x] " : "[ ] ") + i[1]).join("\n")).join("\n");
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) {
+    const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); ok = document.execCommand("copy"); a.remove();
+  }
+  $("msg").textContent = ok ? "Copied" : "Could not copy";
+};
+</script></body></html>

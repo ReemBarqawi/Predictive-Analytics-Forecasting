@@ -10,6 +10,12 @@ product's Oracle schema with an APEX screen on top. Nothing else changes when th
     dbo.AmanSettings      SETTING_KEY, SETTING_VALUE, DESCRIPTION, UPDATED_BY, UPDATED_AT
     dbo.AlertRecipients   EMAIL, KIND (to | cc | admin), ACTIVE, NOTE, ADDED_BY, ADDED_AT
     dbo.RunLog            RUN_ID, STARTED_AT, FINISHED_AT, TRIGGER_REASON, STATUS, STEPS, MESSAGE
+    dbo.Scenarios         saved What-If scenarios: one value per slider, STATUS draft | approved | retired
+                          (step 27 reads it; later an APEX page writes it from the What-If page's Save link)
+    dbo.ScenarioPresets   step 27's presets ([scenarios] in config.toml), rewritten every run
+    dbo.ScenarioRules     step 27's checks: the optimizer's price grid, the sliders' ranges, the price reactions
+    dbo.vScenarios        view: presets + saved scenarios that pass the checks; Power BI reads it with DirectQuery
+                          (table dim_scenario), so a saved scenario shows on the next click, without a refresh
 
 The tables are created on first use. AmanSettings starts with DEFAULTS; a key missing from the table
 falls back to its default, so a new setting never breaks an existing install.
@@ -88,7 +94,66 @@ CREATE TABLE dbo.RunLog (
     STATUS         NVARCHAR(100) NOT NULL DEFAULT 'running',
     STEPS          NVARCHAR(200) NULL,
     MESSAGE        NVARCHAR(MAX) NULL,
-    RUN_BY         NVARCHAR(200) NOT NULL DEFAULT SUSER_SNAME());""")
+    RUN_BY         NVARCHAR(200) NOT NULL DEFAULT SUSER_SNAME());
+IF OBJECT_ID(N'dbo.Scenarios') IS NULL
+CREATE TABLE dbo.Scenarios (
+    SCENARIO_ID       INT IDENTITY(1,1) PRIMARY KEY,
+    SCENARIO_NAME     NVARCHAR(100) NOT NULL,
+    PRICE_CHANGE      DECIMAL(9,4)  NOT NULL DEFAULT 0,
+    COMMISSION_CHANGE DECIMAL(9,4)  NOT NULL DEFAULT 0,
+    ADMIN_CHANGE      DECIMAL(9,4)  NOT NULL DEFAULT 0,
+    NB_GROWTH         DECIMAL(9,4)  NOT NULL DEFAULT 0,
+    FREQUENCY_TREND   DECIMAL(9,4)  NOT NULL DEFAULT 0,
+    CLAIMS_INFLATION  DECIMAL(9,4)  NOT NULL DEFAULT 0,
+    PRICE_CASE        NVARCHAR(20)  NOT NULL DEFAULT 'base',
+    SCOPE             NVARCHAR(400) NULL,
+    NOTE              NVARCHAR(400) NULL,
+    STATUS            NVARCHAR(20)  NOT NULL DEFAULT 'draft' CHECK (STATUS IN ('draft', 'approved', 'retired')),
+    SAVED_BY          NVARCHAR(200) NOT NULL DEFAULT SUSER_SNAME(),
+    SAVED_AT          DATETIME2     NOT NULL DEFAULT SYSDATETIME());
+IF OBJECT_ID(N'dbo.ScenarioPresets') IS NULL
+CREATE TABLE dbo.ScenarioPresets (
+    SORT              INT           NOT NULL PRIMARY KEY,
+    SCENARIO_NAME     NVARCHAR(100) NOT NULL,
+    PRICE_CHANGE      FLOAT NOT NULL, COMMISSION_CHANGE FLOAT NOT NULL, ADMIN_CHANGE FLOAT NOT NULL,
+    NB_GROWTH         FLOAT NOT NULL, FREQUENCY_TREND FLOAT NOT NULL, CLAIMS_INFLATION FLOAT NOT NULL,
+    PRICE_CASE        NVARCHAR(20)  NOT NULL,
+    NOTE              NVARCHAR(400) NULL,
+    SAVE_URL          NVARCHAR(400) NULL);
+IF OBJECT_ID(N'dbo.ScenarioRules') IS NULL
+CREATE TABLE dbo.ScenarioRules (
+    RULE_KIND NVARCHAR(10) NOT NULL,   -- grid: a price on the optimizer's grid (LO); range: a slider's LO..HI; case: a price reaction
+    RULE_NAME NVARCHAR(40) NOT NULL,
+    LO FLOAT NULL, HI FLOAT NULL);""")
+    # What the report reads (DirectQuery): presets + saved scenarios that pass step 27's checks, in dim_scenario's
+    # columns. Retired and invalid rows (e.g. edited by hand off the price grid) never reach the report.
+    conn.execute("""EXEC(N'
+CREATE OR ALTER VIEW dbo.vScenarios AS
+WITH s AS (
+    SELECT N''P'' + CAST(SORT AS NVARCHAR(10)) AS SCENARIO_KEY, SCENARIO_NAME AS SCENARIO_LABEL, SCENARIO_NAME,
+           N''Preset'' AS KIND, N''approved'' AS STATUS,
+           PRICE_CHANGE, COMMISSION_CHANGE, ADMIN_CHANGE, NB_GROWTH, FREQUENCY_TREND, CLAIMS_INFLATION, PRICE_CASE,
+           CAST(NULL AS NVARCHAR(400)) AS SCOPE, NOTE, N''config.toml'' AS SAVED_BY,
+           CAST(NULL AS NVARCHAR(16)) AS SAVED_AT, SORT
+    FROM dbo.ScenarioPresets
+    UNION ALL
+    SELECT N''S'' + CAST(SCENARIO_ID AS NVARCHAR(10)),
+           SCENARIO_NAME + N'' (#'' + CAST(SCENARIO_ID AS NVARCHAR(10))
+               + CASE WHEN STATUS <> N''approved'' THEN N'', '' + STATUS ELSE N'''' END + N'')'',
+           SCENARIO_NAME, N''Saved'', STATUS,
+           CAST(PRICE_CHANGE AS FLOAT), CAST(COMMISSION_CHANGE AS FLOAT), CAST(ADMIN_CHANGE AS FLOAT),
+           CAST(NB_GROWTH AS FLOAT), CAST(FREQUENCY_TREND AS FLOAT), CAST(CLAIMS_INFLATION AS FLOAT), PRICE_CASE,
+           SCOPE, NOTE, SAVED_BY, CONVERT(NVARCHAR(16), SAVED_AT, 120), 100 + SCENARIO_ID
+    FROM dbo.Scenarios WHERE STATUS <> N''retired'')
+SELECT s.*, (SELECT MAX(SAVE_URL) FROM dbo.ScenarioPresets) AS SAVE_URL
+FROM s
+WHERE EXISTS (SELECT 1 FROM dbo.ScenarioRules g WHERE g.RULE_KIND = N''grid'' AND ABS(g.LO - s.PRICE_CHANGE) < 0.000001)
+  AND EXISTS (SELECT 1 FROM dbo.ScenarioRules c WHERE c.RULE_KIND = N''case'' AND c.RULE_NAME = s.PRICE_CASE)
+  AND NOT EXISTS (SELECT 1 FROM dbo.ScenarioRules r WHERE r.RULE_KIND = N''range'' AND NOT (
+        CASE r.RULE_NAME WHEN N''COMMISSION_CHANGE'' THEN s.COMMISSION_CHANGE WHEN N''ADMIN_CHANGE'' THEN s.ADMIN_CHANGE
+                         WHEN N''NB_GROWTH'' THEN s.NB_GROWTH WHEN N''FREQUENCY_TREND'' THEN s.FREQUENCY_TREND
+                         WHEN N''CLAIMS_INFLATION'' THEN s.CLAIMS_INFLATION END
+        BETWEEN r.LO - 0.000000001 AND r.HI + 0.000000001))')""")
     # Stamp who changed a setting and when, also for edits made by hand in a SQL tool
     conn.execute("""
 IF OBJECT_ID(N'dbo.trg_AmanSettings_stamp') IS NULL EXEC(N'
@@ -136,6 +201,62 @@ def start_run(conn, reason: str, steps: str) -> int:
 def finish_run(conn, run_id: int, status: str, message: str = "") -> None:
     conn.execute("UPDATE dbo.RunLog SET FINISHED_AT = SYSDATETIME(), STATUS = ?, MESSAGE = ? WHERE RUN_ID = ?",
                  status, message, run_id)
+
+
+SCENARIO_FIELDS = ["SCENARIO_ID", "SCENARIO_NAME", "PRICE_CHANGE", "COMMISSION_CHANGE", "ADMIN_CHANGE", "NB_GROWTH",
+                   "FREQUENCY_TREND", "CLAIMS_INFLATION", "PRICE_CASE", "SCOPE", "NOTE", "STATUS", "SAVED_BY",
+                   "SAVED_AT"]
+
+
+def saved_scenarios(conn) -> list[dict]:
+    """Saved What-If scenarios (dbo.Scenarios), retired ones left out."""
+    rows = conn.execute(f"SELECT {', '.join(SCENARIO_FIELDS)} FROM dbo.Scenarios WHERE STATUS <> 'retired' "
+                        "ORDER BY SCENARIO_ID").fetchall()
+    return [dict(zip(SCENARIO_FIELDS, r)) for r in rows]
+
+
+def add_scenario(conn, values: dict) -> int:
+    """Adds a saved scenario; values: SCENARIO_NAME and any of the slider columns, SCOPE, NOTE, STATUS."""
+    cols = [c for c in SCENARIO_FIELDS[1:-2] if values.get(c) is not None] + ["SAVED_BY"]
+    args = [values[c] for c in cols[:-1]] + [values.get("SAVED_BY") or f"{getpass.getuser()} (command line)"]
+    sql = (f"INSERT dbo.Scenarios ({', '.join(cols)}) OUTPUT INSERTED.SCENARIO_ID "
+           f"VALUES ({', '.join('?' * len(cols))})")
+    return int(conn.execute(sql, *args).fetchone()[0])
+
+
+def sync_scenario_rules(conn, presets: list[dict], grid: list[float], cases: list[str], ranges: dict,
+                        save_url: str) -> None:
+    """Writes step 27's presets and checks for dbo.vScenarios (the report reads it with DirectQuery), in one
+    transaction so the report never sees an empty list halfway."""
+    conn.autocommit = False
+    try:
+        _sync_scenario_rules(conn, presets, grid, cases, ranges, save_url)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.autocommit = True
+
+
+def _sync_scenario_rules(conn, presets, grid, cases, ranges, save_url) -> None:
+    conn.execute("DELETE dbo.ScenarioPresets; DELETE dbo.ScenarioRules;")
+    sliders = ["PRICE_CHANGE", "COMMISSION_CHANGE", "ADMIN_CHANGE", "NB_GROWTH", "FREQUENCY_TREND", "CLAIMS_INFLATION"]
+    for p in presets:
+        conn.execute("INSERT dbo.ScenarioPresets (SORT, SCENARIO_NAME, " + ", ".join(sliders) +
+                     ", PRICE_CASE, NOTE, SAVE_URL) VALUES (" + ", ".join("?" * (len(sliders) + 5)) + ")",
+                     p["SORT"], p["SCENARIO_NAME"], *[float(p.get(c) or 0) for c in sliders], p["PRICE_CASE"],
+                     p.get("NOTE"), save_url or None)
+    for g in grid:
+        conn.execute("INSERT dbo.ScenarioRules (RULE_KIND, RULE_NAME, LO) VALUES ('grid', 'PRICE_CHANGE', ?)", g)
+    for c in cases:
+        conn.execute("INSERT dbo.ScenarioRules (RULE_KIND, RULE_NAME) VALUES ('case', ?)", c)
+    for name, (lo, hi) in ranges.items():
+        conn.execute("INSERT dbo.ScenarioRules (RULE_KIND, RULE_NAME, LO, HI) VALUES ('range', ?, ?, ?)", name, lo, hi)
+
+
+def set_scenario_status(conn, scenario_id: int, status: str) -> None:
+    conn.execute("UPDATE dbo.Scenarios SET STATUS = ? WHERE SCENARIO_ID = ?", status, scenario_id)
 
 
 def last_run(conn) -> tuple[datetime | None, str | None]:

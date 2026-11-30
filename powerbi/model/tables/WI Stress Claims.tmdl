@@ -1,0 +1,20 @@
+/// Columns of the What-If stress table: claims as set on the sliders, and the Forecast page's P10 and P90 of 12-month claims (the same range as the Expected claims cost card). Not related to any table; read by WI Stress Claims Factor.
+table 'WI Stress Claims'
+	lineageTag: 934a05c0-3f2c-4bd7-a6de-e3d05eb76544
+
+	column 'Claims case'
+		lineageTag: 042dd33d-d2d2-416f-bc39-5f74b4edde63
+		isNameInferred
+		sourceColumn: [Claims case]
+		sortByColumn: 'Claims Order'
+
+	column 'Claims Order'
+		isHidden
+		lineageTag: 2098d1c0-5846-4a4b-8be5-69cd9860ab9f
+		isNameInferred
+		sourceColumn: [Claims Order]
+
+	partition 'WI Stress Claims' = calculated
+		mode: import
+		source = DATATABLE ( "Claims case", STRING, "Claims Order", INTEGER, { { "Claims lower (P10)", 1 }, { "Claims as set", 2 }, { "Claims higher (P90)", 3 } } )
+

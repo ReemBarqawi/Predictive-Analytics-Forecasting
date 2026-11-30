@@ -86,7 +86,7 @@ def main() -> None:
     cutoff, cur = current_year()
     p = pd.read_csv(S.facts_dir / "fact_policy.csv",
                     usecols=["POLICY_YEAR", "POLICY_EFFECTIVE_DATE", "TOTAL_PREMIUM", "SOURCE_DESC", "CLASS_DESC",
-                             "POLICY_TYPE_DESC"], parse_dates=["POLICY_EFFECTIVE_DATE"], low_memory=False)
+                             "POLICY_TYPE_DESC"], parse_dates=["POLICY_EFFECTIVE_DATE"])
     c = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["POLICY_YEAR", "POLICY_MATCHED"], low_memory=False)
     claims = c[c["POLICY_MATCHED"].astype(str).str.lower() == "true"].groupby("POLICY_YEAR").size()
 

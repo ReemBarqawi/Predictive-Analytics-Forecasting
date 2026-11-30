@@ -1,0 +1,17 @@
+/// What-if slider (your decisions): change in next year's new business volume, on top of the forecast's new business. -100% = no new business. Same price as the renewals; new customers bring their expected claims, commission and admin.
+table 'WI New Business Growth'
+	lineageTag: a664c18f-f230-450e-bcc2-f564c0853adb
+
+	column 'New business growth'
+		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: aba5c7b4-18b3-4b61-b62e-febccd29c3ea
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [New business growth]
+
+		extendedProperty ParameterMetadata = {"version":0}
+
+	partition 'WI New Business Growth' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( -100, 100, 1 ), "New business growth", [Value] / 100 )
+

@@ -29,7 +29,7 @@ import pandas as pd
 
 import exposure
 from contract import CLAIMS, POLICIES
-from settings import ROOT, S, is_motor, valuation_date
+from settings import ROOT, S, is_motor, valuation_date, commission_expense, premium_after_commission
 from zone_mapping import map_office_to_zone, with_office_location
 
 TEMPLATE_DIR = ROOT / "SYNTHETIC_DSS_DATA"      # column layout Power BI expects
@@ -142,6 +142,11 @@ def prepare_policies(raw: pd.DataFrame) -> pd.DataFrame:
     p["POLICY_YEAR_KEY"] = p["POLICY_NO"].astype(str) + "_" + p["POLICY_YEAR"].astype(str)
     p["IS_MOTOR"] = is_motor(p["CLASS_DESC"])
     p["IS_CANCELLED"] = p["TOTAL_PREMIUM"] < 0
+    if premium_after_commission():      # [business] premium_basis: every later step reads the premium after commission
+        gone = ((p["TOTAL_PREMIUM"] > 0) & (p["TOTAL_PREMIUM"] <= p["COMMISSION"])).sum()
+        log(f"policies: premium after commission: SAR {p['TOTAL_PREMIUM'].sum():,.0f} less "
+            f"{p['COMMISSION'].sum():,.0f} commission; {int(gone):,} policies have a commission of at least their premium")
+        p["TOTAL_PREMIUM"] = p["TOTAL_PREMIUM"] - p["COMMISSION"]
 
     dups = p.duplicated(["POLICY_NO", "POLICY_YEAR"]).sum()
     if dups:
@@ -414,7 +419,8 @@ def main() -> None:
 
     ep = B.build_earned_premium(policies)
     triangles = B.build_triangles(claims)
-    segments = B.build_segment_performance(ep, claims, policies)
+    # the builder deducts COMMISSION as an expense; not when the premium is already after it
+    segments = B.build_segment_performance(ep, claims, policies.assign(COMMISSION=commission_expense(policies["COMMISSION"])))
     scenarios = B.build_scenario_table(segments)
     surface = B.build_profitability_surface(segments)
     claims_dev = B.build_fact_claims_dev(claims, triangles)

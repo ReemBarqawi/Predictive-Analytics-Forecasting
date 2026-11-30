@@ -1,21 +1,31 @@
 {
   "$schema": "https://vega.github.io/schema/vega/v5.json",
-  "description": "What-if profit bridge (What-If page). Provider: Vega. Fields: WI Bridge Step, WI Bridge Step Order, WI Bridge Step Type, then the measure WI Bridge Value. Steps with no effect (under 1 currency unit) are hidden so the chart only shows what moved profit.",
-  "width": {"signal": "max(320, boxW - 70)"},
-  "height": {"signal": "max(180, boxH - 70)"},
-  "padding": {"left": 4, "right": 8, "top": 8, "bottom": 4},
-  "autosize": {"type": "pad", "resize": false},
+  "description": "What-if profit bridge (What-If page). Provider: Vega. Fields: WI Bridge Step, WI Bridge Step Order, WI Bridge Step Type, then the measure WI Bridge Value. Steps with no effect (under 1 currency unit) are hidden so the chart only shows what moved profit. WI Bridge Value returns only the rows of the WI Mode slicer (plan or replay); the first total in step order is the start bar. The title follows the mode (replay rows have Step Order above 20). Sizing: autosize fit, so the title, axes and the chart together always fill the visual exactly (no scroll bars). Title styled as the What-if impact HTML card (Segoe UI 24 bold #101828, subtitle 17 #475467). Amounts in M with two decimals.",
+  "width": {"signal": "boxW"},
+  "height": {"signal": "boxH"},
+  "autosize": {"type": "fit", "contains": "padding", "resize": true},
+  "padding": {"left": 16, "right": 16, "top": 10, "bottom": 8},
   "background": "transparent",
+  "title": {
+    "text": {"signal": "isReplay ? 'Last year\\'s profit, replayed with your changes' : 'How next year\\'s profit builds up from today'"},
+    "subtitle": {"signal": "isReplay ? 'Starts from last year\\'s actual result. Green adds profit, red takes it away.' : 'Starts from today\\'s profit. Green adds profit, red takes it away.'"},
+    "anchor": "start", "frame": "group", "offset": 14,
+    "font": "Segoe UI", "fontSize": 24, "fontWeight": 700, "color": "#101828",
+    "subtitleFont": "Segoe UI", "subtitleFontSize": 17, "subtitleColor": "#475467", "subtitlePadding": 4,
+    "limit": {"signal": "width"}
+  },
   "config": {
     "text": {"font": "Segoe UI"},
-    "axis": {"labelFont": "Segoe UI", "labelColor": "#555B60", "labelFontSize": 11, "domain": false, "ticks": false}
+    "axis": {"labelFont": "Segoe UI", "labelColor": "#475467", "labelFontSize": 13, "domain": false, "ticks": false}
   },
   "signals": [
     {"name": "boxW", "init": "containerSize()[0] || 700", "on": [{"events": "window:resize", "update": "containerSize()[0] || boxW"}]},
     {"name": "boxH", "init": "containerSize()[1] || 320", "on": [{"events": "window:resize", "update": "containerSize()[1] || boxH"}]},
     {"name": "nRows", "update": "length(data('dataset'))"},
+    {"name": "isReplay", "update": "nRows > 0 && data('dataset')[0]['Step Order'] > 20"},
     {"name": "hasFields", "update": "nRows > 0 && isDefined(data('dataset')[0]['Step Order']) && isDefined(data('dataset')[0]['WI Bridge Value'])"},
-    {"name": "problem", "update": "nRows == 0 ? 'No rows reached this visual. Add WI Bridge[Step], WI Bridge[Step Order], WI Bridge[Step Type] and the measure WI Bridge Value.' : !hasFields ? 'Rows arrived without Step Order or WI Bridge Value. Check the field names in the Values well.' : ''"}
+    {"name": "problem", "update": "nRows == 0 ? 'No rows reached this visual. Add WI Bridge[Step], WI Bridge[Step Order], WI Bridge[Step Type] and the measure WI Bridge Value.' : !hasFields ? 'Rows arrived without Step Order or WI Bridge Value. Check the field names in the Values well.' : ''"},
+    {"name": "wrapAt", "update": "max(8, floor(bandwidth('x') / 7.5))"}
   ],
   "data": [
     {"name": "dataset"},
@@ -27,13 +37,15 @@
         {"type": "formula", "as": "isTotal", "expr": "datum['Step Type'] == 'total'"},
         {"type": "formula", "as": "v", "expr": "datum['WI Bridge Value']"},
         {"type": "filter", "expr": "datum.isTotal || abs(datum.v) >= 1"},
-        {"type": "formula", "as": "delta", "expr": "datum.isTotal ? (datum['Step Order'] == 1 ? datum.v : 0) : datum.v"},
+        {"type": "joinaggregate", "ops": ["min"], "fields": ["Step Order"], "as": ["firstOrder"]},
+        {"type": "formula", "as": "delta", "expr": "datum.isTotal ? (datum['Step Order'] == datum.firstOrder ? datum.v : 0) : datum.v"},
         {"type": "window", "sort": {"field": "Step Order"}, "ops": ["sum", "lead"], "fields": ["delta", "Step"], "as": ["cum", "nextStep"]},
         {"type": "formula", "as": "y0", "expr": "datum.isTotal ? 0 : datum.cum - datum.v"},
         {"type": "formula", "as": "y1", "expr": "datum.isTotal ? datum.v : datum.cum"},
         {"type": "formula", "as": "level", "expr": "datum.isTotal ? datum.v : datum.cum"},
-        {"type": "formula", "as": "fill", "expr": "datum.isTotal ? (datum.v < 0 ? '#A13C35' : '#202124') : (datum.v >= 0 ? '#2E7D32' : '#DB0032')"},
-        {"type": "formula", "as": "label", "expr": "datum.isTotal ? format(datum.v, ',.0f') : format(datum.v, '+,.0f')"}      ]
+        {"type": "formula", "as": "fill", "expr": "datum.isTotal ? '#202124' :(datum.v >= 0 ? '#28A745' : '#DB0032')"},
+        {"type": "formula", "as": "label", "expr": "(datum.isTotal || datum.v < 0 ? '' : '+') + format(datum.v / 1000000, ',.2f') + 'M'"}
+      ]
     },
     {"name": "links", "source": "bars", "transform": [{"type": "filter", "expr": "datum.nextStep"}]}
   ],
@@ -42,8 +54,12 @@
     {"name": "y", "type": "linear", "domain": {"data": "bars", "fields": ["y0", "y1"]}, "range": "height", "nice": true, "zero": true}
   ],
   "axes": [
-    {"orient": "left", "scale": "y", "grid": true, "gridColor": "#EEF1F5", "tickCount": 5, "format": "~s", "labelPadding": 6},
-    {"orient": "bottom", "scale": "x", "labelPadding": 6, "encode": {"labels": {"update": {"text": {"signal": "split(datum.value, ' ')"}, "lineHeight": {"value": 13}}}}}
+    {"orient": "left", "scale": "y", "grid": true, "gridColor": "#EEF1F5", "tickCount": 5, "labelPadding": 6,
+     "encode": {"labels": {"update": {"text": {"signal": "format(datum.value / 1000000, ',.2f') + 'M'"}}}}},
+    {"orient": "bottom", "scale": "x", "labelPadding": 8,
+     "encode": {"labels": {"update": {
+       "text": {"signal": "split(trim(replace(datum.value, regexp('(.{1,' + wrapAt + '})(\\\\s+|$)', 'g'), '$1\\n')), '\\n')"},
+       "lineHeight": {"value": 16}}}}}
   ],
   "marks": [
     {"type": "rule", "encode": {"update": {"x": {"value": 0}, "x2": {"signal": "width"}, "y": {"scale": "y", "value": 0}, "stroke": {"value": "#9AA0A6"}, "strokeWidth": {"value": 1}}}},
@@ -62,7 +78,7 @@
         "x": {"scale": "x", "field": "Step"}, "width": {"scale": "x", "band": 1},
         "y": {"scale": "y", "field": "y0"}, "y2": {"scale": "y", "field": "y1"},
         "fill": {"field": "fill"}, "cornerRadius": {"value": 2},
-        "tooltip": {"signal": "{'Step': datum.Step, 'Amount': format(datum.v, ',.0f')}"}
+        "tooltip": {"signal": "{'Step': datum.Step, 'Amount': datum.label}"}
       }}
     },
     {
@@ -71,7 +87,7 @@
         "x": {"scale": "x", "field": "Step", "band": 0.5}, "align": {"value": "center"},
         "y": {"scale": "y", "signal": "max(datum.y0, datum.y1)", "offset": -5},
         "baseline": {"value": "bottom"},
-        "text": {"field": "label"}, "fontSize": {"value": 11}, "fontWeight": {"value": 600},
+        "text": {"field": "label"}, "fontSize": {"value": 14}, "fontWeight": {"value": 600},
         "fill": {"field": "fill"}
       }}
     },
@@ -79,7 +95,7 @@
       "type": "text",
       "encode": {"update": {
         "x": {"signal": "width / 2"}, "y": {"signal": "height / 2"}, "align": {"value": "center"},
-        "text": {"signal": "problem"}, "limit": {"signal": "width"}, "fill": {"value": "#A13C35"}, "fontSize": {"value": 12}
+        "text": {"signal": "problem"}, "limit": {"signal": "width"}, "fill": {"value": "#A13C35"}, "fontSize": {"value": 13}
       }}
     }
   ]

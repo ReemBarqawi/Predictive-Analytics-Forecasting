@@ -231,5 +231,5 @@ table dim_report_window
 				in
 				    #"Changed Type"
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Table
 

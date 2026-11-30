@@ -12,7 +12,7 @@ import sys
 
 import pandas as pd
 
-from settings import S, current_year, expected_claims_basis, year_basis
+from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 TOL_SAR = S.config["reconcile"]["tolerance_sar"]
@@ -76,7 +76,7 @@ for year in report_years:
     check("claims", f"Policy year {year}: reported = claim table", reported, matched.loc[matched["POLICY_YEAR"] == year, "ULTIMATE_CLAIM"].sum())
     check_true("claims", f"Policy year {year}: ultimate is not below reported", row["ULTIMATE_CLAIMS"].sum() >= reported - TOL_SAR,
                f"ultimate {row['ULTIMATE_CLAIMS'].sum():,.0f}, reported {reported:,.0f}")
-    result = row["EARNED_PREMIUM"].sum() - row["ULTIMATE_CLAIMS"].sum() - row["COMMISSION_SUM"].sum() - row["ADMIN_EXPENSE"].sum()
+    result = row["EARNED_PREMIUM"].sum() - row["ULTIMATE_CLAIMS"].sum() - commission_expense(row["COMMISSION_SUM"].sum()) - row["ADMIN_EXPENSE"].sum()
     check("claims", f"Policy year {year}: result = premium - claims - expenses", row["UW_PROFIT"].sum(), result)
 
 # ---- zones
@@ -106,7 +106,7 @@ base = optimal[(optimal["sensitivity_case"] == "base")
 ren = "nochange_renewal_" if "nochange_renewal_premium" in base else "nochange_"
 check_segments("optimizer", "Today premium", base[f"{ren}premium"] / renewal, now["EARNED_PREMIUM"])
 check_segments("optimizer", "Today claims", base[f"{ren}claims"] / (renewal * trend), now["ULTIMATE_CLAIMS"])
-check_segments("optimizer", "Today expenses", base[f"{ren}expenses"] / renewal, now["COMMISSION_SUM"] + now["ADMIN_EXPENSE"])
+check_segments("optimizer", "Today expenses", base[f"{ren}expenses"] / renewal, commission_expense(now["COMMISSION_SUM"]) + now["ADMIN_EXPENSE"])
 if "nochange_nb_premium" in base:
     check("optimizer", "No-change book = renewals + new business",
           base["nochange_premium"].sum(), (base["nochange_renewal_premium"] + base["nochange_nb_premium"]).sum())
@@ -235,7 +235,9 @@ if (F / "fact_line_quality.csv").exists():
     lq = pd.read_csv(F / "fact_line_quality.csv")
     lp = pd.read_parquet(F / "fact_line_policy.parquet")
     lc = pd.read_parquet(F / "fact_line_claim.parquet", columns=["INCURRED", "EXCLUDE_REASON"])
-    raw_p = pd.read_parquet(S.raw_dir / "lines_policies.parquet", columns=["TOTAL_PREMIUM"])
+    raw_p = pd.read_parquet(S.raw_dir / "lines_policies.parquet", columns=["TOTAL_PREMIUM", "COMMISSION"])
+    if premium_after_commission():
+        raw_p["TOTAL_PREMIUM"] = pd.to_numeric(raw_p["TOTAL_PREMIUM"]) - pd.to_numeric(raw_p["COMMISSION"]).fillna(0.0)
     raw_c = pd.read_parquet(S.raw_dir / "lines_claims.parquet", columns=["CLM_NO"])
     # step 20 may add the reinsurance bordereau's policies to incomplete class-years (SOURCE_TABLE)
     second = (lp["SOURCE_TABLE"] == "reinsurance bordereau") if "SOURCE_TABLE" in lp else pd.Series(False, index=lp.index)

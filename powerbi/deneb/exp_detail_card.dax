@@ -1,0 +1,97 @@
+-- Detail card of the Expected profitability page, for the HTML Content visual (about 400 x 540). Follows the cell
+-- selected in the Deneb matrix: current year against next year if nothing changes. Full premium (before commission);
+-- result = premium - claims, both years. Commission is shown for information and not deducted.
+VAR textScale = "1"     /* grows every font */
+VAR c0 = [Today Claims]
+VAR m0 = [WI Rp Actual Commission]
+VAR p0 = [Today Premium]     /* full premium, before commission */
+VAR r0 = p0 - c0
+VAR c1 = [Exp Claims]
+VAR m1 = [Exp Commission]
+VAR p1 = [Exp Premium]
+VAR r1 = [Exp Result]
+VAR hasNow = NOT ISBLANK ( p0 ) && p0 > 0
+VAR y0 = MINX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+VAR y1 = MAXX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+VAR yNow = IF ( y0 = y1, FORMAT ( y1, "0" ), y0 & "-" & y1 )
+VAR yNext = FORMAT ( [Forecast Year], "0" )
+VAR n = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Ultimate Claim Count], dim_policy_year[POLICY_YEAR] = y ) ) )
+VAR rel = [Exp Reliability]
+-- change from the rounded figures on screen when both are 1M or more, so the card adds up for the reader
+VAR chg = IF ( MIN ( ABS ( r0 ), ABS ( r1 ) ) >= 1000000, ROUND ( r1, -4 ) - ROUND ( r0, -4 ), r1 - r0 )
+-- every amount, formatted once: t = with plus sign, u = without
+VAR amounts =
+    ADDCOLUMNS (
+        UNION (
+            ROW ( "k", "p0", "v", p0 ), ROW ( "k", "c0", "v", - c0 ), ROW ( "k", "m0", "v", m0 ), ROW ( "k", "r0", "v", r0 ),
+            ROW ( "k", "p1", "v", p1 ), ROW ( "k", "c1", "v", - c1 ), ROW ( "k", "m1", "v", m1 ), ROW ( "k", "r1", "v", r1 ),
+            ROW ( "k", "chg", "v", ABS ( chg ) )
+        ),
+        "t",
+            VAR a = ABS ( [v] )
+            VAR s = SWITCH ( TRUE (), a >= 999500000, FORMAT ( a / 1000000000, "#,0.00" ) & "B", a >= 999500, FORMAT ( a / 1000000, "#,0.00" ) & "M", a >= 1000, FORMAT ( a / 1000, "#,0.00" ) & "K", FORMAT ( a, "#,0" ) )
+            RETURN IF ( ISBLANK ( [v] ), "&ndash;", IF ( [v] < 0, "&minus;", IF ( [v] > 0, "+" ) ) & s )
+    )
+VAR txt = ADDCOLUMNS ( amounts, "u", SUBSTITUTE ( [t], "+", "" ) )
+VAR tChg = MAXX ( FILTER ( txt, [k] = "chg" ), [u] )
+VAR good = "#28A745"
+VAR bad = "#B8002A"
+-- the line: both sides of zero are always drawn
+VAR lo = MIN ( 0, MIN ( r0 + 0, r1 ) )
+VAR hi = MAX ( 0, MAX ( r0 + 0, r1 ) )
+VAR sp = IF ( hi - lo = 0, 1, hi - lo )
+VAR lo2 = MIN ( lo - sp * 0.1, - sp * 0.3 )
+VAR hi2 = MAX ( hi + sp * 0.1, sp * 0.3 )
+VAR x0 = ( 0 - lo2 ) / ( hi2 - lo2 ) * 100
+VAR xa = ( r0 + 0 - lo2 ) / ( hi2 - lo2 ) * 100
+VAR xf = ( r1 - lo2 ) / ( hi2 - lo2 ) * 100
+VAR sx0 = FORMAT ( x0, "0.0", "en-US" )
+VAR sxa = FORMAT ( xa, "0.0", "en-US" )
+VAR sxf = FORMAT ( xf, "0.0", "en-US" )
+VAR posA = IF ( xa < 24, "left:0", IF ( xa > 76, "right:0", "left:" & sxa & "%;transform:translateX(-50%)" ) )
+VAR posF = IF ( xf < 24, "left:0", IF ( xf > 76, "right:0", "left:" & sxf & "%;transform:translateX(-50%)" ) )
+VAR bar =
+    "<div class='lb'>" & IF ( hasNow, "<span style='" & posA & "'><i class='k o'></i>Current " & yNow & "</span>" ) & "</div><div class='tr'><i style='left:0;width:" & sx0 & "%;background:#FBE3E7'></i><i style='left:" & sx0 & "%;right:0;background:#E1F2E5'></i><em style='right:calc(100% - " & sx0 & "% + 6px);color:" & bad & "'>Loss</em><em style='left:calc(" & sx0 & "% + 6px);color:" & good & "'>Profit</em><u style='left:" & sx0 & "%'></u><em style='left:calc(" & sx0 & "% + 6px);top:3px;bottom:auto;color:#1A1A1A'>0</em>"
+        & IF ( hasNow, "<s style='left:calc(" & FORMAT ( MIN ( xa, xf ), "0.0", "en-US" ) & "% + 8px);width:max(0px,calc(" & FORMAT ( ABS ( xa - xf ), "0.0", "en-US" ) & "% - 16px))'></s>" )
+        & "<q style='left:" & sxf & "%;background:" & IF ( r1 < 0, "#DB0032", "#28A745" ) & "'></q>"
+        & IF ( hasNow, "<q class='h' style='left:" & sxa & "%'></q>" )
+        & "</div><div class='lb'><span style='" & posF & "'><i class='k' style='background:" & IF ( r1 < 0, "#DB0032", "#28A745" ) & "'></i>Expected " & yNext & "</span></div>"
+-- what the segment is next year (pill, coloured by next year's result), then how it got there (coloured by direction)
+VAR _stateTxt =
+    SWITCH ( TRUE (),
+        NOT hasNow, IF ( r1 < 0, "Loss", "Profitable" ),
+        r0 < 0 && r1 < 0, "Still a loss",
+        r0 >= 0 && r1 >= 0, "Still profitable",
+        r1 < 0, "Turns from profit to loss",
+        "Turns from loss to profit" )
+VAR _moveTxt =
+    SWITCH ( TRUE (),
+        NOT hasNow, "no business in the current year to compare with",
+        ROUND ( chg, 0 ) = 0, "no change from " & yNow,
+        r0 < 0 && r1 < 0, "loss " & IF ( chg < 0, "grows", "shrinks" ) & " by " & tChg & " against " & yNow,
+        r0 >= 0 && r1 >= 0, "profit " & IF ( chg < 0, "falls", "grows" ) & " by " & tChg & " against " & yNow,
+        tChg & IF ( chg < 0, " worse", " better" ) & " than " & yNow )
+VAR _isFlat = NOT hasNow || ROUND ( chg, 0 ) = 0
+VAR verdict =
+    "<span class='pl' style='background:" & IF ( r1 < 0, bad, good ) & "'>" & _stateTxt & "</span><span style='color:" & IF ( _isFlat, "#5C5C5C", IF ( chg < 0, bad, good ) ) & "'>" & IF ( NOT _isFlat, IF ( chg < 0, "&#9660; ", "&#9650; " ) ) & _moveTxt & "</span>"
+VAR moneyRows =
+    CONCATENATEX (
+        UNION (
+            ROW ( "o", 1, "l", "Premium", "key", "p" ), ROW ( "o", 2, "l", "Expected final claims", "key", "c" ),
+            ROW ( "o", 3, "l", "Result", "key", "r" ), ROW ( "o", 4, "l", "Commission <small>from data, not deducted</small>", "key", "m" )
+        ),
+        VAR k = [key]
+        VAR ta = MAXX ( FILTER ( txt, [k] = k & "0" ), IF ( k = "r", [t], [u] ) )
+        VAR tb = MAXX ( FILTER ( txt, [k] = k & "1" ), IF ( k = "r", [t], [u] ) )
+        RETURN "<tr" & IF ( k = "r", " class='s'" ) & "><td>" & [l] & "</td><td>" & IF ( hasNow, ta, "&ndash;" ) & "</td><td>" & tb & "</td></tr>",
+        "", [o], ASC
+    )
+VAR lr = "<tr><td>Loss ratio <small>claims / premium</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1, p1 ), "0.00%" ) & "</td></tr>"
+VAR css =
+    "<style>*{box-sizing:border-box;margin:0}.x{--f:" & textScale & ";font:calc(13px*var(--f)) 'Segoe UI',Arial,sans-serif;color:#1A1A1A;background:#fff;height:100%;padding:14px 18px;display:flex;flex-direction:column;gap:14px}.lb{position:relative;height:calc(18px*var(--f))}.lb span{position:absolute;white-space:nowrap;color:#5C5C5C}.tr{position:relative;height:46px;margin:2px 0}.tr>*{position:absolute}.tr i{top:0;bottom:0}.tr u{top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#1A1A1A}.tr em{bottom:2px;font-style:normal;font-weight:600;font-size:calc(11px*var(--f));line-height:1.1}.tr s{top:21px;height:4px;background:#B3B3B3}.tr q{top:14px;width:18px;height:18px;margin-left:-9px;border-radius:50%;quotes:none}.tr q:before,.tr q:after{content:none}.tr .h{top:15px;width:16px;height:16px;margin-left:-8px;background:transparent;border:2.5px solid #1A1A1A}.k{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.k.o{border:2px solid #1A1A1A;background:none}.vd{font-weight:600;font-size:calc(16px*var(--f));display:flex;flex-direction:column;align-items:flex-start;gap:9px}.pl{color:#fff;padding:3px 14px;border-radius:14px;font-size:calc(17px*var(--f))}.x table{border-collapse:collapse;width:100%}.x td,.x th{padding:calc(4px*var(--f)) 0;text-align:right;border-bottom:1px solid #EFEFEF;font-variant-numeric:tabular-nums}.x th{color:#5C5C5C;font-weight:400;font-size:calc(12px*var(--f))}.x td:first-child{text-align:left}.x td:last-child{font-weight:600}.x .s td{font-weight:700;border-top:1px solid #8C8C8C;border-bottom:1px solid #8C8C8C}.x small{color:#5C5C5C}.ft{margin-top:auto;color:#5C5C5C;font-size:calc(12px*var(--f));line-height:1.4}</style>"
+RETURN
+    css & "<div class='x'>"
+        & IF ( ISBLANK ( p1 ) || p1 <= 0, "<div>No business expected" & IF ( NOT ISBLANK ( [Forecast Year] ), " in " & yNext ) & " for this selection.</div>",
+            "<div class='vd'>" & verdict & "</div><div>" & bar & "</div><table><tr><th></th><th>Current " & yNow & "</th><th>Expected " & yNext & "</th></tr>" & moneyRows & lr & "</table>"
+                & IF ( hasNow, "<div class='ft'>" & rel & " reliability: " & FORMAT ( n, "#,0" ) & IF ( ROUND ( n, 0 ) = 1, " claim", " claims" ) & " in " & yNow & ".</div>" ) )
+        & "</div>"

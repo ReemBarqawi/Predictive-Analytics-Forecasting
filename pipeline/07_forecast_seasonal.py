@@ -321,7 +321,7 @@ def premium_cohorts(cars: bool = False) -> pd.DataFrame:
     """
     p = pd.read_csv(FACTS_DIR / "fact_policy.csv",
                     usecols=["CLASS_DESC", "POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE", "TOTAL_PREMIUM"],
-                    parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"], low_memory=False)
+                    parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"])
     # Same classes as fact_earned_premium (its builder may use another class list than this run)
     classes = pd.read_csv(FACTS_DIR / "fact_earned_premium.csv", usecols=["CLASS_DESC"])["CLASS_DESC"].unique()
     p = p[p["CLASS_DESC"].isin(classes) & (p["POLICY_EXPIRY_DATE"] > p["POLICY_EFFECTIVE_DATE"])]
@@ -980,7 +980,7 @@ def _written_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         pp = pd.read_csv(FACTS_DIR / "fact_policy_pricing.csv",
                          usecols=["POLICY_NO", "POLICY_YEAR", "CLASS_DESC", "POLICY_EFFECTIVE_DATE", "TOTAL_PREMIUM",
                                   "charged_premium", "EXPOSURE_YEARS", "pure_premium_period", "expected_frequency_period"],
-                         parse_dates=["POLICY_EFFECTIVE_DATE"], low_memory=False)
+                         parse_dates=["POLICY_EFFECTIVE_DATE"])
         eff = pp["POLICY_EFFECTIVE_DATE"]
         number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
         pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")
@@ -1071,7 +1071,7 @@ def known_share(months: pd.PeriodIndex, data_end: pd.Timestamp) -> pd.DataFrame:
     """
     pp = pd.read_csv(FACTS_DIR / "fact_policy_pricing.csv",
                      usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE", "TOTAL_PREMIUM"],
-                     parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"], low_memory=False)
+                     parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"])
     eff = pp["POLICY_EFFECTIVE_DATE"]
     number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
     pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")

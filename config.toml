@@ -241,6 +241,46 @@ send_when = "if_any"          # "always" (also "No segment needs action now") | 
 # Fields: {act_now} {open} {critical} {warning} {cutoff}
 subject   = "Management alerts: {act_now} to act on now · data to {cutoff}"
 
+[scenarios]
+# What-If saved scenarios (v2 P1-17, step 27). A scenario is one value for each What-If slider; picking it in the
+# report's Scenario slicer sets every page to it. Saved scenarios live in the results database (dbo.Scenarios,
+# pipeline/settings_db.py; later the product's Oracle schema, written by an APEX page). Without [results_db] they live
+# in <data>/scenarios_saved.csv. Add one from the command line:
+#   python pipeline/27_scenarios.py add --name "Growth plan" --price 0.05 --nb-growth 0.10
+# save_url: the APEX page that saves a scenario straight from the What-If page's Save link (the link adds the slider
+# values as p_price, p_comm, p_admin, p_nb, p_freq, p_infl, p_case). "" = no Save link yet.
+save_url = ""
+# The save service (pipeline/save_service.py) is the stand-in for the APEX page: it receives the Save link, checks the
+# values and adds the row. Point save_url at it per machine in config.local.toml, e.g.
+#   [scenarios]
+#   save_url = "http://localhost:8050/save"
+# service_host = "127.0.0.1" accepts only this computer; "0.0.0.0" lets other computers reach it (only behind IIS with
+# Windows sign-in, which passes the user in user_header). user_header = "" records the account running the service.
+service_host = "127.0.0.1"
+service_port = 8050
+user_header = ""
+duplicate_seconds = 10       # the same values saved again by the same user within this time = a double click, ignored
+# After each save, reload only the Scenario slicer's table in the open Power BI Desktop (tools/refresh_scenarios_desktop.ps1),
+# so the scenario shows on the next click. Report Server cannot mix DirectQuery with import tables (tried 2026-11-29),
+# so the published report shows new scenarios after its scheduled refresh.
+refresh_desktop = true
+# Presets shown beside the saved ones, every run. "No change" (every slider at 0%, base price reaction) is always there.
+# [DEMO DEFAULT 2026-11-29, decision pack D8: reset with the manager] Values are shares (0.05 = +5%). Leave a slider
+# out for 0. price_case is one of [optimizer.sensitivity_cases]; price_change must be on the optimizer's price grid.
+[[scenarios.presets]]
+name = "Conservative"
+price_change = 0.10
+claims_inflation = 0.05
+price_case = "high"
+note = "Price up 10% while claims cost rises 5% and customers react strongly to price"
+
+[[scenarios.presets]]
+name = "Growth"
+price_change = 0.0
+nb_growth = 0.10
+price_case = "low"
+note = "Hold the price and grow new business 10%, customers reacting little to price"
+
 [reconcile]
 # Step 13: two amounts agree within the larger of these
 tolerance_sar = 1.0

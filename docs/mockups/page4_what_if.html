@@ -1,0 +1,204 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page 4 What-If: mockup (P1-13, P1-14)</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#E9EAEC;font:14px 'Segoe UI',Arial,sans-serif;color:#101828;padding:16px}
+.note{max-width:1920px;margin:0 auto 10px;color:#475467;font-size:13px;display:flex;gap:16px;align-items:center}
+.note b{color:#101828}
+.toggle{display:inline-flex;border:1px solid #D0D5DD;border-radius:8px;overflow:hidden;background:#fff}
+.toggle button{border:0;background:#fff;padding:6px 14px;font:600 13px 'Segoe UI';color:#344054;cursor:pointer}
+.toggle button.on{background:#101828;color:#fff}
+.stage{width:100%;max-width:1920px;margin:0 auto;aspect-ratio:16/9;position:relative}
+.page{position:absolute;inset:0;width:1920px;height:1080px;transform-origin:0 0;background:#F6F7F9;display:grid;grid-template-columns:500px 1fr;gap:20px;padding:20px 24px}
+/* left */
+.left{display:flex;flex-direction:column;gap:12px;min-height:0}
+.brand h1{font-size:26px;font-weight:700}
+.brand p{color:#475467;font-size:14px;margin-top:2px}
+.card{background:#fff;border:1px solid #EAECF0;border-radius:10px;padding:14px 16px}
+.scope{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.dd{border:1px solid #D0D5DD;border-radius:6px;padding:6px 9px;font-size:13px;background:#fff}
+.dd small{display:block;color:#667085;font-size:11px}
+.mode{display:flex;gap:6px;margin-top:10px}
+.mode span{flex:1;text-align:center;padding:7px 0;border-radius:6px;border:1px solid #D0D5DD;font-weight:600;font-size:13px;color:#344054}
+.mode span.on{background:#101828;color:#fff;border-color:#101828}
+.sec h2{font-size:13px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.sec h2 i{font-style:normal;width:22px;height:22px;border-radius:50%;background:#101828;color:#fff;display:grid;place-items:center;font-size:12px}
+.sec.mkt h2 i{background:#B54708}
+.sec .sub{color:#667085;font-size:12.5px;margin:3px 0 8px;min-height:32px}
+.sl{display:grid;grid-template-columns:1fr 84px;gap:2px 10px;align-items:center;padding:7px 0;border-top:1px solid #F2F4F7}
+.sl .lab{font-weight:600;font-size:13.5px}
+.sl .hint{grid-column:1/2;color:#667085;font-size:11.5px}
+.sl input[type=text]{grid-row:1/3;grid-column:2;width:84px;border:1px solid #D0D5DD;border-radius:6px;padding:6px 8px;text-align:right;font:600 14px 'Segoe UI';font-variant-numeric:tabular-nums}
+.track{grid-column:1/3;height:6px;border-radius:3px;background:#EAECF0;position:relative;margin:6px 0 2px}
+.track b{position:absolute;top:-5px;width:16px;height:16px;border-radius:50%;background:#101828;border:3px solid #fff;box-shadow:0 0 0 1px #98A2B3}
+.track em{position:absolute;top:0;height:6px;background:#101828;border-radius:3px}
+.rng{grid-column:1/3;display:flex;justify-content:space-between;color:#98A2B3;font-size:10.5px}
+.seg3{display:flex;gap:6px;grid-column:1/3;margin-top:4px}
+.seg3 span{flex:1;text-align:center;padding:6px 0;border:1px solid #D0D5DD;border-radius:6px;font-size:12.5px;font-weight:600;color:#344054}
+.seg3 span.on{background:#B54708;border-color:#B54708;color:#fff}
+.off{opacity:.38}
+.off .track b,.off .track em{background:#98A2B3}
+/* right */
+.right{display:grid;grid-template-rows:auto auto 1fr;gap:14px;min-height:0}
+.top{display:flex;justify-content:flex-end;gap:10px;font-size:13px;color:#475467}
+.top span{background:#fff;border:1px solid #EAECF0;border-radius:999px;padding:4px 12px}
+.impact{display:grid;grid-template-columns:1.65fr 1fr;gap:20px}
+.hd{display:flex;align-items:center;gap:10px}
+.hd .t{font-size:19px;font-weight:700}
+.badge{padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.3px}
+.ok{background:#ECFDF3;color:#067647}.no{background:#FEF3F2;color:#B42318}.rp{background:#FEF0C7;color:#93370D}
+.meta{color:#475467;font-size:13px;margin:2px 0 10px}.meta b{color:#101828}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;table-layout:fixed}
+.tw{border:1px solid #EAECF0;border-radius:8px;overflow:hidden}
+th{background:#F2F4F7;font-size:12px;text-align:right;padding:7px 12px;color:#344054;border-bottom:1px solid #D0D5DD}
+th:first-child,td:first-child{text-align:left;width:26%}
+th.sv{background:#E4E7EC;color:#101828}
+td{padding:6px 12px;border-top:1px solid #F2F4F7;text-align:right;font-size:14px}
+td.sv{font-weight:600;background:#F9FAFB}
+tr.hl td{font-weight:700;border-top:1px solid #D0D5DD;background:#F9FAFB}
+.g{color:#067647;font-weight:600}.r{color:#B42318;font-weight:600}.n{color:#667085}
+.h3{font-size:11px;font-weight:700;color:#667085;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
+.rule{display:flex;gap:8px;padding:6px 0;border-top:1px solid #F2F4F7;font-size:13px}
+.rule .ic{color:#067647;font-weight:700;width:14px}.rule .rr{margin-left:auto;color:#667085}
+.rule.est .ic{color:#B54708}
+.rec{margin-top:10px;background:#F2F4F7;border-radius:8px;padding:10px 12px;font-size:13.5px}
+.rec small{display:block;color:#667085;font-size:10.5px;font-weight:700;letter-spacing:.4px}
+.rec.rpn{background:#FFFAEB;color:#93370D}
+.lower{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;min-height:0}
+.lower .card{display:flex;flex-direction:column;min-height:0}
+.ct{font-size:16px;font-weight:700}.cs{color:#667085;font-size:12.5px;margin:2px 0 6px}
+svg{width:100%;flex:1;min-height:0;font-family:'Segoe UI'}
+.stress td{text-align:center;font-weight:700;font-size:15px;padding:10px 6px;border:3px solid #fff;border-radius:6px}
+.stress th{text-align:center;background:#fff;border:0;font-size:12px}
+.stress th.rh{text-align:left;width:30%}
+.stress td small{display:block;font-weight:500;font-size:11px;opacity:.85}
+.stress .blank{background:#F2F4F7;color:#98A2B3;font-weight:500}
+.foot{color:#667085;font-size:11.5px;margin-top:6px}
+</style></head><body>
+<div class="note"><span><b>Page 4 What-If</b>: mockup with real Oracle figures from <i>clean model.pbix</i> (all segments, price +5%, every other slider 0%, base price reaction).</span>
+<span class="toggle"><button id="bPlan" class="on">Next year plan</button><button id="bRp">Replay last year</button></span></div>
+<div class="stage" id="stage"><div class="page" id="page">
+
+<div class="left">
+  <div class="brand"><h1>What-If Pricing Simulator</h1><p>Set your plan, then see how it holds up if the market moves.</p></div>
+  <div class="card">
+    <div class="scope">
+      <div class="dd"><small>Zone</small>All</div>
+      <div class="dd"><small>Business class</small>All</div>
+      <div class="dd"><small>Policy type</small>All</div>
+    </div>
+    <div class="mode"><span id="mPlan" class="on">Next year plan</span><span id="mRp">Replay last year</span></div>
+  </div>
+
+  <div class="card sec">
+    <h2><i>1</i>Your decisions</h2>
+    <div class="sub" id="decNote">Your plan for next year. Type a value or drag; all start at 0% = the forecast.</div>
+    <div class="sl"><span class="lab">Price change</span><input type="text" value="+5.00%"><span class="hint">Renewals and new business</span>
+      <div class="track"><em style="left:16.7%;width:8.3%"></em><b style="left:calc(25% - 8px)"></b></div><div class="rng"><span>-10%</span><span>+50%</span></div></div>
+    <div class="sl"><span class="lab">Commission change</span><input type="text" value="0.00%"><span class="hint">Change in the commission rate</span>
+      <div class="track"><b style="left:calc(50% - 8px)"></b></div><div class="rng"><span>-100%</span><span>+100%</span></div></div>
+    <div class="sl"><span class="lab">Admin change</span><input type="text" value="0.00%"><span class="hint">Staff, systems, rent, overheads</span>
+      <div class="track"><b style="left:calc(33.3% - 8px)"></b></div><div class="rng"><span>-50%</span><span>+100%</span></div></div>
+    <div class="sl" id="slNB"><span class="lab">New business growth</span><input type="text" value="0.00%"><span class="hint">More or fewer new customers than the forecast</span>
+      <div class="track"><b style="left:calc(50% - 8px)"></b></div><div class="rng"><span>-100%</span><span>+100%</span></div></div>
+  </div>
+
+  <div class="card sec mkt" id="mkt">
+    <h2><i>2</i>Market and claims conditions</h2>
+    <div class="sub" id="mktNote">Outside your control. Move these to see how your plan holds up; your decisions above stay as set.</div>
+    <div class="sl mc"><span class="lab">Claim frequency trend</span><input type="text" value="0.00%"><span class="hint">How often customers claim</span>
+      <div class="track"><b style="left:calc(50% - 8px)"></b></div><div class="rng"><span>-50%</span><span>+50%</span></div></div>
+    <div class="sl mc"><span class="lab">Claims inflation</span><input type="text" value="0.00%"><span class="hint">Average cost of each claim</span>
+      <div class="track"><b style="left:calc(28.6% - 8px)"></b></div><div class="rng"><span>-20%</span><span>+50%</span></div></div>
+    <div class="sl" style="grid-template-columns:1fr"><span class="lab">Customers' price reaction</span><span class="hint">No quote data: a company setting, shown as low / base / high</span>
+      <div class="seg3"><span>Low</span><span class="on">Base</span><span>High</span></div></div>
+  </div>
+</div>
+
+<div class="right">
+  <div class="top"><span>Report years 2008–2024</span><span>Data to 20 Jan 2025</span></div>
+
+  <div class="card impact" id="impact"></div>
+
+  <div class="lower">
+    <div class="card"><div class="ct" id="brT">Profit bridge: today to next year</div><div class="cs" id="brS">What each step adds to or takes from the result (SAR M). Steps with no effect are hidden.</div><svg id="br" viewBox="0 0 860 420" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div class="card"><div class="ct" id="stT">Your plan if the market moves</div><div class="cs" id="stS">Result (SAR M) and combined ratio, your decisions held as set. Claims: P10–P90 of the Forecast page (311.70M to 598.95M).</div>
+      <table class="stress" id="st"></table>
+      <div class="foot" id="stF">Price reaction moves the result little (most of next year's book is new business); the claims level moves it most.</div></div>
+  </div>
+</div>
+</div></div>
+
+<script>
+const M=v=>(v<0?'-':'')+Math.abs(v).toFixed(2)+'M', D=v=>(v>0?'+':v<0?'-':'')+Math.abs(v).toFixed(2)+'M', P=v=>(v*100).toFixed(2)+'%';
+const plan={
+ rows:[['Premium',435.44,427.14,438.09,'+2.56%','g'],['Expected claims',477.65,412.27,402.71,'-2.32%','g'],['Expenses',70.66,69.27,68.97,'-0.44%','g'],
+  ['Underwriting result',-112.87,-54.40,-33.60,'+20.81M','g',1],['Combined ratio','125.92%','112.74%','107.67%','-5.07 pts','g'],['Renewers kept','100.00%','100.00%','97.60%','-2.40 pts','r'],['Policies','435,934','432,296','421,876','-2.41%','r']],
+ bridge:[["Today's profit",-21.19,1],['Price change on renewals',21.77],['Commission on price change',-1.36],['Renewals lost or gained',1.74],['New customers',-29.10],['Who renews: premium',0.41],['Who renews: claims',-0.35],['Who renews: expenses',-0.08],['Claims cost trend',-5.44],["Next year's profit",-33.60,1]],
+ stress:[['Low',[72.51,'83.60%'],[-33.91,'107.67%'],[-204.04,'146.14%']],['Base',[71.83,'83.60%'],[-33.60,'107.67%'],[-202.14,'146.14%']],['High',[70.81,'83.61%'],[-33.14,'107.67%'],[-199.32,'146.15%']]]
+};
+const rp={
+ rows:[['Premium',435.44,null,446.17,'+2.46%','g'],['Claims',477.65,null,466.10,'-2.42%','g'],['Expenses',70.66,null,71.32,'+0.94%','r'],
+  ['Underwriting result',-112.87,null,-91.26,'+21.62M','g',1],['Combined ratio','125.92%',null,'120.45%','-5.47 pts','g'],['Customers kept*','100.00%',null,'97.60%','-2.40 pts','r'],['Policies kept*','436,285',null,'425,820','-10,465','r']],
+ bridge:[['Actual result 2024',-112.87,1],['Price and customers',21.62],['With your changes',-91.26,1]],
+ stress:[['Low',null,[-91.73,'120.36%'],null],['Base',null,[-91.26,'120.45%'],null],['High',null,[-90.55,'120.60%'],null]]
+};
+function cell(v){return typeof v==='number'?M(v):v}
+function impact(rpMode){
+ const d=rpMode?rp:plan;
+ const head=rpMode?`<tr><th></th><th>2024 actual</th><th class="sv">With your changes</th><th>Change</th></tr>`:`<tr><th></th><th>Today</th><th>Plan, no change</th><th class="sv">Scenario</th><th>vs plan</th></tr>`;
+ const body=d.rows.map(r=>`<tr${r[6]?' class="hl"':''}><td>${r[0]}</td><td>${cell(r[1])}</td>${rpMode?'':`<td class="n">${cell(r[2])}</td>`}<td class="sv">${cell(r[3])}</td><td class="${r[5]}">${r[4]}</td></tr>`).join('');
+ const side=rpMode?`<div class="h3">How this replay works</div>
+   <div class="rule"><span class="ic">&#10003;</span>Premium, claims and expenses: actual 2024 figures</div>
+   <div class="rule"><span class="ic">&#10003;</span>Claims happened: the claims sliders are not used</div>
+   <div class="rule"><span class="ic">&#10003;</span>Customers who leave take their premium, claims and commission</div>
+   <div class="rule est"><span class="ic">*</span>Customers kept: estimated from the base price reaction</div>
+   <div class="rec rpn">For learning how your decisions would have worked last year. Not a forecast.</div>`
+  :`<div class="h3">Optimizer rules at this price</div>
+   <div class="rule"><span class="ic">&#10003;</span>Segment retention at least 89.00%<span class="rr">all 88 segments</span></div>
+   <div class="rule"><span class="ic">&#10003;</span>Portfolio retention at least 94.00%<span class="rr">97.60%</span></div>
+   <div class="rule"><span class="ic">&#10003;</span>Price within technical price + 5.00 pts<span class="rr">all 88 segments</span></div>
+   <div class="rule"><span class="ic">&#10003;</span>Profit at least the no-price-change level<span class="rr">all 88 segments</span></div>
+   <div class="rec"><small>ENGINE RECOMMENDATION</small><b>+11.37%</b> &rarr; result <b>-2.86M</b></div>`;
+ document.getElementById('impact').innerHTML=`<div><div class="hd"><span class="t">${rpMode?'What-if replay, 2024':'What-if impact'}</span>
+   ${rpMode?'<span class="badge rp">REPLAY 2024</span>':'<span class="badge ok">PASSES ALL RULES</span>'}<span class="badge ok">PROFIT UP</span></div>
+   <div class="meta"><b>All 88 segments</b> &middot; Price +5.00% &middot; Base price reaction${rpMode?' &middot; claims as they happened':''}</div>
+   <div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div><div>${side}</div>`;
+}
+function bridge(rpMode){
+ const s=(rpMode?rp:plan).bridge, W=860,H=420,top=24,bot=70,left=8,n=s.length,bw=(W-left)/n;
+ let cum=0;const bars=s.map((b,i)=>{let y0,y1;if(b[2]){y0=0;y1=b[1];if(i===0)cum=b[1];}else{y0=cum;y1=cum+b[1];cum=y1;}return{l:b[0],v:b[1],t:b[2],y0,y1};});
+ const vals=bars.flatMap(b=>[b.y0,b.y1,0]),mn=Math.min(...vals)*1.12,mx=Math.max(...vals,0)+8;
+ const y=v=>top+(mx-v)/(mx-mn)*(H-top-bot);
+ let g=`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#D0D5DD"/>`;
+ bars.forEach((b,i)=>{const x=left+i*bw+bw*.14,w=bw*.72,ya=y(Math.max(b.y0,b.y1)),yb=y(Math.min(b.y0,b.y1));
+  const c=b.t?(b.v<0?'#A13C35':'#202124'):(b.v>=0?'#2E7D32':'#DB0032');
+  g+=`<rect x="${x}" y="${ya}" width="${w}" height="${Math.max(yb-ya,1.5)}" fill="${c}" rx="2"/>`;
+  g+=`<text x="${x+w/2}" y="${ya-5}" text-anchor="middle" font-size="12" font-weight="600" fill="#344054">${b.t?M(b.v):D(b.v)}</text>`;
+  const words=b.l.split(' '),lines=[];let cur='';words.forEach(wd=>{if((cur+' '+wd).trim().length>13){lines.push(cur.trim());cur=wd}else cur+=' '+wd});lines.push(cur.trim());
+  lines.forEach((ln,k)=>g+=`<text x="${x+w/2}" y="${H-bot+18+k*13}" text-anchor="middle" font-size="11" fill="#475467" font-weight="${b.t?700:400}">${ln}</text>`);
+ });
+ document.getElementById('br').innerHTML=g;
+}
+function stress(rpMode){
+ const d=(rpMode?rp:plan).stress;
+ const col=v=>{if(!v)return '<td class="blank">not used<small>claims are actual</small></td>';const a=v[0],bg=a>=0?(a>50?'#D1FADF':'#ECFDF3'):(a<-100?'#FDA29B':'#FEE4E2'),fc=a>=0?'#067647':'#B42318';return `<td style="background:${bg};color:${fc}">${M(a)}<small>CR ${v[1]}</small></td>`};
+ document.getElementById('st').innerHTML=`<tr><th class="rh">Price reaction</th><th>Claims lower (P10)</th><th>Claims as set</th><th>Claims higher (P90)</th></tr>`+
+  d.map(r=>`<tr><th class="rh" style="${r[0]==='Base'?'color:#101828':'color:#475467'}">${r[0]}${r[0]==='Base'?' (set)':''}</th>${col(r[1])}${col(r[2])}${col(r[3])}</tr>`).join('');
+}
+function setMode(rpMode){
+ document.getElementById('bPlan').classList.toggle('on',!rpMode);document.getElementById('bRp').classList.toggle('on',rpMode);
+ document.getElementById('mPlan').classList.toggle('on',!rpMode);document.getElementById('mRp').classList.toggle('on',rpMode);
+ document.querySelectorAll('.mc').forEach(e=>e.classList.toggle('off',rpMode));document.getElementById('slNB').classList.toggle('off',rpMode);
+ document.getElementById('mktNote').textContent=rpMode?"Not used in replay: last year's claims happened, so they stay at the actual figure. Only the price reaction changes the customers kept.":"Outside your control. Move these to see how your plan holds up; your decisions above stay as set.";
+ document.getElementById('decNote').textContent=rpMode?"Applied to last year's actual book. New business growth is not used in replay (last year's new customers are in the actual figures).":"Your plan for next year. Type a value or drag; all start at 0% = the forecast.";
+ document.getElementById('brT').textContent=rpMode?'Profit bridge: 2024 actual to 2024 with your changes':'Profit bridge: today to next year';
+ document.getElementById('stT').textContent=rpMode?'Replay 2024 under each price reaction':'Your plan if the market moves';
+ document.getElementById('stS').textContent=rpMode?'Result (SAR M) and combined ratio. Claims are actual, so only the middle column applies.':"Result (SAR M) and combined ratio, your decisions held as set. Claims: P10–P90 of the Forecast page (311.70M to 598.95M).";
+ document.getElementById('stF').style.visibility=rpMode?'hidden':'visible';
+ impact(rpMode);bridge(rpMode);stress(rpMode);
+}
+document.getElementById('bPlan').onclick=()=>setMode(false);document.getElementById('bRp').onclick=()=>setMode(true);
+function fit(){const st=document.getElementById('stage');document.getElementById('page').style.transform=`scale(${st.clientWidth/1920})`}
+window.addEventListener('resize',fit);fit();setMode(false);
+</script></body></html>

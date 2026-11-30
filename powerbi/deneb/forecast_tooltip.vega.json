@@ -1,906 +1,167 @@
 {
   "$schema": "https://vega.github.io/schema/vega/v5.json",
-  "description": "Forecast chart tooltip card. Provider: Vega. Goes on a Tooltip page of 320 x 210 with the visual filling the page. Fields, all measures from 03 Forecast\\Tooltip plus two chart measures: Tip Month, Tip View, Tip State, Tip Value, Tip Recorded, Tip Known Share, Tip Prior Year, Chart CI Lower, Chart CI Upper, Chart Target. Actual and Estimate months show a 24-block meter of the recorded and estimated parts, which add up to the main number. Forecast months show the P10-P90 range, or the gap to target in the Loss Ratio view. Every card ends with last year and the change. For the sharpest text set Deneb's render mode to SVG.",
-  "width": {
-    "signal": "boxW"
-  },
-  "height": {
-    "signal": "boxH"
-  },
+  "description": "Forecast chart tooltip card, compact. Provider: Vega. Goes on a Tooltip page of 220 x 140 with the visual filling the page. Fields, all measures from 03 Forecast\\Tooltip plus two chart measures: Tip Month, Tip View, Tip State, Tip Value, Tip Recorded, Tip Known Share, Tip Prior Year, Chart CI Lower, Chart CI Upper, Chart Target. Actual and Estimate months show a 24-block meter of the recorded and estimated parts, which add up to the main number. Forecast months show the P10-P90 range, or the gap to target in the Loss Ratio view. Every card ends with last year and the change. For the sharpest text set Deneb's render mode to SVG.",
+  "width": {"signal": "boxW"},
+  "height": {"signal": "boxH"},
   "padding": 0,
-  "autosize": {
-    "type": "none"
-  },
-  "background": "#1A1A1A",
-  "config": {
-    "text": {
-      "font": "Segoe UI",
-      "baseline": "top"
-    }
-  },
+  "autosize": {"type": "none"},
+  "background": "#FFFFFF",
+  "config": {"text": {"font": "Segoe UI", "baseline": "top"}},
   "signals": [
-    {
-      "name": "boxW",
-      "init": "containerSize()[0] || 320",
-      "on": [
-        {
-          "events": "window:resize",
-          "update": "containerSize()[0] || boxW"
-        }
-      ]
-    },
-    {
-      "name": "boxH",
-      "init": "containerSize()[1] || 210",
-      "on": [
-        {
-          "events": "window:resize",
-          "update": "containerSize()[1] || boxH"
-        }
-      ]
-    },
-    {
-      "name": "pad",
-      "value": 18
-    },
-    {
-      "name": "inner",
-      "update": "boxW - 2 * pad"
-    },
-    {
-      "name": "hasRow",
-      "update": "length(data('dataset')) > 0 && isValid(data('dataset')[0]['Tip State'])"
-    },
-    {
-      "name": "r",
-      "update": "hasRow ? data('dataset')[0] : {}"
-    },
-    {
-      "name": "state",
-      "update": "hasRow ? r['Tip State'] : ''"
-    },
-    {
-      "name": "view",
-      "update": "hasRow ? r['Tip View'] : ''"
-    },
-    {
-      "name": "isActual",
-      "update": "state == 'Actual'"
-    },
-    {
-      "name": "isEstimate",
-      "update": "state == 'Estimate'"
-    },
-    {
-      "name": "isForecast",
-      "update": "state == 'Forecast'"
-    },
-    {
-      "name": "isRatio",
-      "update": "view == 'Loss Ratio'"
-    },
-    {
-      "name": "value",
-      "update": "hasRow ? r['Tip Value'] : null"
-    },
-    {
-      "name": "recorded",
-      "update": "hasRow && isValid(r['Tip Recorded']) ? r['Tip Recorded'] : 0"
-    },
-    {
-      "name": "known",
-      "update": "hasRow && isValid(r['Tip Known Share']) ? r['Tip Known Share'] : 0"
-    },
-    {
-      "name": "isFull",
-      "update": "isEstimate && known >= 0.9995"
-    },
-    {
-      "name": "prior",
-      "update": "hasRow && isValid(r['Tip Prior Year']) ? r['Tip Prior Year'] : null"
-    },
-    {
-      "name": "low",
-      "update": "hasRow && isValid(r['Chart CI Lower']) ? r['Chart CI Lower'] : null"
-    },
-    {
-      "name": "high",
-      "update": "hasRow && isValid(r['Chart CI Upper']) ? r['Chart CI Upper'] : null"
-    },
-    {
-      "name": "target",
-      "update": "hasRow && isValid(r['Chart Target']) ? r['Chart Target'] : null"
-    },
-    {
-      "name": "showRange",
-      "update": "isForecast && low !== null && high !== null"
-    },
-    {
-      "name": "showTarget",
-      "update": "isForecast && isRatio && target !== null"
-    },
-    {
-      "name": "accent",
-      "update": "isActual || isFull ? '#28A745' : isEstimate ? '#F2A900' : '#D9D9D9'"
-    },
-    {
-      "name": "ink",
-      "value": "#FFFFFF"
-    },
-    {
-      "name": "muted",
-      "value": "#B3B3B3"
-    },
-    {
-      "name": "valueText",
-      "update": "value === null ? '' : isRatio ? format(value, '.1%') : format(value / 1e6, '.1f') + 'M'"
-    },
-    {
-      "name": "stateText",
-      "update": "isFull ? 'RECORDED' : upper(state)"
-    },
-    {
-      "name": "pillW",
-      "update": "length(stateText) * 7 + 20"
-    },
-    {
-      "name": "headText",
-      "update": "hasRow ? r['Tip Month'] + '  ·  ' + view : ''"
-    },
-    {
-      "name": "knownText",
-      "update": "!hasRow || isForecast ? '' : 'Recorded ' + (isRatio ? format(recorded, '.1%') : format((recorded) / 1e6, '.1f') + 'M')"
-    },
-    {
-      "name": "restText",
-      "update": "isEstimate && !isFull ? 'Estimated ' + (isRatio ? format(max(0, value - recorded), '.1%') : format((max(0, value - recorded)) / 1e6, '.1f') + 'M') : ''"
-    },
-    {
-      "name": "blockCount",
-      "value": 24
-    },
-    {
-      "name": "blockGap",
-      "value": 2
-    },
-    {
-      "name": "blockW",
-      "update": "(inner - (blockCount - 1) * blockGap) / blockCount"
-    },
-    {
-      "name": "blocksOn",
-      "update": "known <= 0 ? 0 : known >= 0.9995 ? blockCount : clamp(round(known * blockCount), 1, blockCount - 1)"
-    },
-    {
-      "name": "statLabels",
-      "update": "prior === null ? ['Last year'] : ['Last year', 'Change']"
-    },
-    {
-      "name": "statValues",
-      "update": "prior === null ? ['n/a'] : [isRatio ? format(prior, '.1%') : format((prior) / 1e6, '.1f') + 'M', isRatio ? format((value - prior) * 100, '+.1f') + ' pts' : format(value / prior - 1, '+.1%')]"
-    },
-    {
-      "name": "statCount",
-      "update": "length(statLabels)"
-    },
-    {
-      "name": "statY",
-      "update": "isForecast ? 156 : 145"
-    },
-    {
-      "name": "rangePos",
-      "update": "showRange ? pad + inner * clamp((value - low) / (high - low), 0, 1) : pad"
-    },
-    {
-      "name": "gapPts",
-      "update": "showTarget ? (value - target) * 100 : 0"
-    },
-    {
-      "name": "gapText",
-      "update": "showTarget ? format(gapPts, '+.1f') + ' pts' : ''"
-    },
-    {
-      "name": "gapColor",
-      "update": "gapPts > 0 ? '#DB0032' : '#28A745'"
-    },
-    {
-      "name": "trackLow",
-      "update": "showTarget ? min(value, target) - 0.06 : 0"
-    },
-    {
-      "name": "trackHigh",
-      "update": "showTarget ? max(value, target) + 0.06 : 1"
-    },
-    {
-      "name": "valueX",
-      "update": "showTarget ? pad + inner * (value - trackLow) / (trackHigh - trackLow) : pad"
-    },
-    {
-      "name": "targetX",
-      "update": "showTarget ? pad + inner * (target - trackLow) / (trackHigh - trackLow) : pad"
-    }
+    {"name": "boxW", "init": "containerSize()[0] || 220", "on": [{"events": "window:resize", "update": "containerSize()[0] || boxW"}]},
+    {"name": "boxH", "init": "containerSize()[1] || 140", "on": [{"events": "window:resize", "update": "containerSize()[1] || boxH"}]},
+    {"name": "pad", "value": 10},
+    {"name": "inner", "update": "boxW - 2 * pad"},
+    {"name": "hasRow", "update": "length(data('dataset')) > 0 && isValid(data('dataset')[0]['Tip State'])"},
+    {"name": "r", "update": "hasRow ? data('dataset')[0] : {}"},
+    {"name": "state", "update": "hasRow ? r['Tip State'] : ''"},
+    {"name": "view", "update": "hasRow ? r['Tip View'] : ''"},
+    {"name": "isActual", "update": "state == 'Actual'"},
+    {"name": "isEstimate", "update": "state == 'Estimate'"},
+    {"name": "isForecast", "update": "state == 'Forecast'"},
+    {"name": "isRatio", "update": "view == 'Loss Ratio'"},
+    {"name": "value", "update": "hasRow ? r['Tip Value'] : null"},
+    {"name": "recorded", "update": "hasRow && isValid(r['Tip Recorded']) ? r['Tip Recorded'] : 0"},
+    {"name": "known", "update": "hasRow && isValid(r['Tip Known Share']) ? r['Tip Known Share'] : 0"},
+    {"name": "isFull", "update": "isEstimate && known >= 0.9995"},
+    {"name": "prior", "update": "hasRow && isValid(r['Tip Prior Year']) ? r['Tip Prior Year'] : null"},
+    {"name": "low", "update": "hasRow && isValid(r['Chart CI Lower']) ? r['Chart CI Lower'] : null"},
+    {"name": "high", "update": "hasRow && isValid(r['Chart CI Upper']) ? r['Chart CI Upper'] : null"},
+    {"name": "target", "update": "hasRow && isValid(r['Chart Target']) ? r['Chart Target'] : null"},
+    {"name": "showRange", "update": "isForecast && low !== null && high !== null"},
+    {"name": "showTarget", "update": "isForecast && isRatio && target !== null"},
+    {"name": "accent", "update": "isActual || isFull ? '#28A745' : isEstimate ? '#B98100' : '#6E6E6E'"},
+    {"name": "ink", "value": "#1A1A1A"},
+    {"name": "muted", "value": "#6B6B6B"},
+    {"name": "paper", "value": "#FFFFFF"},
+    {"name": "line", "value": "#E1E1E1"},
+    {"name": "valueText", "update": "value === null ? '' : isRatio ? format(value, '.2%') : format(value / 1e6, '.2f') + 'M'"},
+    {"name": "stateText", "update": "isFull ? 'RECORDED' : upper(state)"},
+    {"name": "pillW", "update": "length(stateText) * 5.2 + 12"},
+    {"name": "headText", "update": "hasRow ? r['Tip Month'] + ' · ' + view : ''"},
+    {"name": "knownText", "update": "!hasRow || isForecast ? '' : 'Recorded ' + (isRatio ? format(recorded, '.2%') : format(recorded / 1e6, '.2f') + 'M')"},
+    {"name": "restText", "update": "isEstimate && !isFull ? 'Estimated ' + (isRatio ? format(max(0, value - recorded), '.2%') : format(max(0, value - recorded) / 1e6, '.2f') + 'M') : ''"},
+    {"name": "blockCount", "value": 24},
+    {"name": "blockGap", "value": 1.5},
+    {"name": "blockW", "update": "(inner - (blockCount - 1) * blockGap) / blockCount"},
+    {"name": "blocksOn", "update": "known <= 0 ? 0 : known >= 0.9995 ? blockCount : clamp(round(known * blockCount), 1, blockCount - 1)"},
+    {"name": "statLabels", "update": "prior === null ? ['Last year'] : ['Last year', 'Change']"},
+    {"name": "statValues", "update": "prior === null ? ['n/a'] : [isRatio ? format(prior, '.2%') : format(prior / 1e6, '.2f') + 'M', isRatio ? format((value - prior) * 100, '+.2f') + ' pts' : format(value / prior - 1, '+.2%')]"},
+    {"name": "statCount", "update": "length(statLabels)"},
+    {"name": "statY", "update": "isForecast ? 98 : 88"},
+    {"name": "rangePos", "update": "showRange ? pad + inner * clamp((value - low) / (high - low), 0, 1) : pad"},
+    {"name": "gapPts", "update": "showTarget ? (value - target) * 100 : 0"},
+    {"name": "gapText", "update": "showTarget ? format(gapPts, '+.2f') + ' pts' : ''"},
+    {"name": "gapColor", "update": "gapPts > 0 ? '#C8002D' : '#28A745'"},
+    {"name": "trackLow", "update": "showTarget ? min(value, target) - 0.06 : 0"},
+    {"name": "trackHigh", "update": "showTarget ? max(value, target) + 0.06 : 1"},
+    {"name": "valueX", "update": "showTarget ? pad + inner * (value - trackLow) / (trackHigh - trackLow) : pad"},
+    {"name": "targetX", "update": "showTarget ? pad + inner * (target - trackLow) / (trackHigh - trackLow) : pad"}
   ],
   "data": [
-    {
-      "name": "dataset"
-    },
+    {"name": "dataset"},
     {
       "name": "blocks",
       "transform": [
-        {
-          "type": "sequence",
-          "start": 0,
-          "stop": 24,
-          "as": "i"
-        },
-        {
-          "type": "formula",
-          "as": "x",
-          "expr": "pad + datum.i * (blockW + blockGap)"
-        },
-        {
-          "type": "formula",
-          "as": "on",
-          "expr": "datum.i < blocksOn"
-        }
+        {"type": "sequence", "start": 0, "stop": 24, "as": "i"},
+        {"type": "formula", "as": "x", "expr": "pad + datum.i * (blockW + blockGap)"},
+        {"type": "formula", "as": "on", "expr": "datum.i < blocksOn"}
       ]
     },
     {
       "name": "stats",
       "transform": [
-        {
-          "type": "sequence",
-          "start": 0,
-          "stop": 3,
-          "as": "i"
-        },
-        {
-          "type": "filter",
-          "expr": "datum.i < statCount"
-        },
-        {
-          "type": "formula",
-          "as": "x",
-          "expr": "pad + datum.i * inner / statCount"
-        },
-        {
-          "type": "formula",
-          "as": "label",
-          "expr": "statLabels[datum.i]"
-        },
-        {
-          "type": "formula",
-          "as": "text",
-          "expr": "statValues[datum.i]"
-        }
+        {"type": "sequence", "start": 0, "stop": 3, "as": "i"},
+        {"type": "filter", "expr": "datum.i < statCount"},
+        {"type": "formula", "as": "x", "expr": "pad + datum.i * inner / statCount"},
+        {"type": "formula", "as": "label", "expr": "statLabels[datum.i]"},
+        {"type": "formula", "as": "text", "expr": "statValues[datum.i]"}
       ]
     }
   ],
   "marks": [
-    {
-      "type": "rect",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "value": 0
-          },
-          "y": {
-            "value": 0
-          },
-          "width": {
-            "signal": "boxW"
-          },
-          "height": {
-            "value": 4
-          },
-          "fill": {
-            "signal": "accent"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 20
-          },
-          "text": {
-            "signal": "headText"
-          },
-          "fontSize": {
-            "value": 12
-          },
-          "fill": {
-            "signal": "muted"
-          }
-        }
-      }
-    },
-    {
-      "type": "rect",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "boxW - pad - pillW"
-          },
-          "y": {
-            "value": 17
-          },
-          "width": {
-            "signal": "pillW"
-          },
-          "height": {
-            "value": 21
-          },
-          "cornerRadius": {
-            "value": 11
-          },
-          "fill": {
-            "signal": "accent"
-          },
-          "opacity": {
-            "signal": "hasRow ? 0.16 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "boxW - pad - pillW / 2"
-          },
-          "y": {
-            "value": 21
-          },
-          "align": {
-            "value": "center"
-          },
-          "text": {
-            "signal": "stateText"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 10.5
-          },
-          "fill": {
-            "signal": "accent"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 42
-          },
-          "text": {
-            "signal": "valueText"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 38
-          },
-          "fill": {
-            "signal": "ink"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 96
-          },
-          "text": {
-            "signal": "knownText"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 13
-          },
-          "fill": {
-            "signal": "accent"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "boxW - pad"
-          },
-          "y": {
-            "value": 96
-          },
-          "align": {
-            "value": "right"
-          },
-          "text": {
-            "signal": "restText"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 13
-          },
-          "fill": {
-            "signal": "muted"
-          }
-        }
-      }
-    },
-    {
-      "type": "rect",
-      "interactive": false,
-      "from": {
-        "data": "blocks"
-      },
-      "encode": {
-        "update": {
-          "x": {
-            "field": "x"
-          },
-          "y": {
-            "value": 117
-          },
-          "width": {
-            "signal": "blockW"
-          },
-          "height": {
-            "value": 11
-          },
-          "cornerRadius": {
-            "value": 1.5
-          },
-          "fill": {
-            "signal": "accent"
-          },
-          "opacity": {
-            "signal": "hasRow && !isForecast ? (datum.on ? 1 : 0.22) : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "from": {
-        "data": "stats"
-      },
-      "encode": {
-        "update": {
-          "x": {
-            "field": "x"
-          },
-          "y": {
-            "signal": "statY"
-          },
-          "text": {
-            "field": "label"
-          },
-          "fontSize": {
-            "value": 11
-          },
-          "fill": {
-            "signal": "muted"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "from": {
-        "data": "stats"
-      },
-      "encode": {
-        "update": {
-          "x": {
-            "field": "x"
-          },
-          "y": {
-            "signal": "statY + 17"
-          },
-          "text": {
-            "field": "text"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 18
-          },
-          "fill": {
-            "signal": "ink"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 98
-          },
-          "text": {
-            "signal": "showRange ? 'P10 - P90 range' : ''"
-          },
-          "fontSize": {
-            "value": 11
-          },
-          "fill": {
-            "signal": "muted"
-          }
-        }
-      }
-    },
-    {
-      "type": "rect",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 118
-          },
-          "width": {
-            "signal": "inner"
-          },
-          "height": {
-            "value": 6
-          },
-          "cornerRadius": {
-            "value": 3
-          },
-          "fill": {
-            "signal": "accent"
-          },
-          "opacity": {
-            "signal": "showRange ? 0.32 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "symbol",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "rangePos"
-          },
-          "y": {
-            "value": 121
-          },
-          "size": {
-            "value": 130
-          },
-          "shape": {
-            "value": "circle"
-          },
-          "fill": {
-            "signal": "ink"
-          },
-          "stroke": {
-            "signal": "accent"
-          },
-          "strokeWidth": {
-            "value": 3
-          },
-          "opacity": {
-            "signal": "showRange ? 1 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 132
-          },
-          "text": {
-            "signal": "showRange ? format(low / 1e6, '.1f') + 'M' : ''"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 13
-          },
-          "fill": {
-            "signal": "ink"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "boxW - pad"
-          },
-          "y": {
-            "value": 132
-          },
-          "align": {
-            "value": "right"
-          },
-          "text": {
-            "signal": "showRange ? format(high / 1e6, '.1f') + 'M' : ''"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 13
-          },
-          "fill": {
-            "signal": "ink"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 98
-          },
-          "text": {
-            "signal": "showTarget ? (gapPts > 0 ? 'Above target' : 'Below target') : ''"
-          },
-          "fontSize": {
-            "value": 11
-          },
-          "fill": {
-            "signal": "muted"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "boxW - pad"
-          },
-          "y": {
-            "value": 92
-          },
-          "align": {
-            "value": "right"
-          },
-          "text": {
-            "signal": "gapText"
-          },
-          "font": {
-            "value": "Segoe UI Semibold"
-          },
-          "fontSize": {
-            "value": 18
-          },
-          "fill": {
-            "signal": "gapColor"
-          }
-        }
-      }
-    },
-    {
-      "type": "rect",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 122
-          },
-          "width": {
-            "signal": "inner"
-          },
-          "height": {
-            "value": 6
-          },
-          "cornerRadius": {
-            "value": 3
-          },
-          "fill": {
-            "signal": "muted"
-          },
-          "opacity": {
-            "signal": "showTarget ? 0.22 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "rect",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "min(valueX, targetX)"
-          },
-          "y": {
-            "value": 122
-          },
-          "width": {
-            "signal": "abs(valueX - targetX)"
-          },
-          "height": {
-            "value": 6
-          },
-          "fill": {
-            "signal": "gapColor"
-          },
-          "opacity": {
-            "signal": "showTarget ? 1 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "rect",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "targetX - 1"
-          },
-          "y": {
-            "value": 116
-          },
-          "width": {
-            "value": 2
-          },
-          "height": {
-            "value": 18
-          },
-          "fill": {
-            "signal": "ink"
-          },
-          "opacity": {
-            "signal": "showTarget ? 1 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "symbol",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "valueX"
-          },
-          "y": {
-            "value": 125
-          },
-          "size": {
-            "value": 130
-          },
-          "shape": {
-            "value": "circle"
-          },
-          "fill": {
-            "signal": "ink"
-          },
-          "stroke": {
-            "signal": "gapColor"
-          },
-          "strokeWidth": {
-            "value": 3
-          },
-          "opacity": {
-            "signal": "showTarget ? 1 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "targetX"
-          },
-          "y": {
-            "value": 137
-          },
-          "align": {
-            "signal": "targetX < boxW / 2 ? 'left' : 'right'"
-          },
-          "text": {
-            "signal": "showTarget ? 'Target ' + format(target, '.1%') : ''"
-          },
-          "fontSize": {
-            "value": 11.5
-          },
-          "fill": {
-            "signal": "ink"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "pad"
-          },
-          "y": {
-            "value": 70
-          },
-          "text": {
-            "signal": "hasRow ? '' : 'Add the Tip measures to this visual.'"
-          },
-          "fontSize": {
-            "value": 13
-          },
-          "fill": {
-            "signal": "ink"
-          }
-        }
-      }
-    }
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"value": 0.5}, "y": {"value": 0.5}, "width": {"signal": "boxW - 1"}, "height": {"signal": "boxH - 1"},
+      "fill": {"value": "transparent"}, "stroke": {"signal": "line"}, "strokeWidth": {"value": 1}}}},
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"value": 0}, "y": {"value": 0}, "width": {"signal": "boxW"}, "height": {"value": 3}, "fill": {"signal": "accent"}}}},
+
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 11}, "text": {"signal": "headText"},
+      "limit": {"signal": "inner - pillW - 6"}, "fontSize": {"value": 10}, "fill": {"signal": "muted"}}}},
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"signal": "boxW - pad - pillW"}, "y": {"value": 9}, "width": {"signal": "pillW"}, "height": {"value": 15},
+      "cornerRadius": {"value": 7.5}, "fill": {"signal": "accent"}, "opacity": {"signal": "hasRow ? 0.16 : 0"}}}},
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "boxW - pad - pillW / 2"}, "y": {"value": 11.5}, "align": {"value": "center"}, "text": {"signal": "stateText"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 8.5}, "fill": {"signal": "accent"}}}},
+
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 27}, "text": {"signal": "valueText"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 24}, "fill": {"signal": "ink"}}}},
+
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 59}, "text": {"signal": "knownText"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 10}, "fill": {"signal": "accent"}}}},
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "boxW - pad"}, "y": {"value": 59}, "align": {"value": "right"}, "text": {"signal": "restText"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 10}, "fill": {"signal": "muted"}}}},
+    {"type": "rect", "interactive": false, "from": {"data": "blocks"}, "encode": {"update": {
+      "x": {"field": "x"}, "y": {"value": 74}, "width": {"signal": "blockW"}, "height": {"value": 7},
+      "cornerRadius": {"value": 1}, "fill": {"signal": "accent"},
+      "opacity": {"signal": "hasRow && !isForecast ? (datum.on ? 1 : 0.22) : 0"}}}},
+
+    {"type": "text", "interactive": false, "from": {"data": "stats"}, "encode": {"update": {
+      "x": {"field": "x"}, "y": {"signal": "statY"}, "text": {"field": "label"},
+      "fontSize": {"value": 9}, "fill": {"signal": "muted"}}}},
+    {"type": "text", "interactive": false, "from": {"data": "stats"}, "encode": {"update": {
+      "x": {"field": "x"}, "y": {"signal": "statY + 12"}, "text": {"field": "text"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 13}, "fill": {"signal": "ink"}}}},
+
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 60}, "text": {"signal": "showRange ? 'P10 - P90 range' : ''"},
+      "fontSize": {"value": 9}, "fill": {"signal": "muted"}}}},
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 75}, "width": {"signal": "inner"}, "height": {"value": 4},
+      "cornerRadius": {"value": 2}, "fill": {"signal": "accent"}, "opacity": {"signal": "showRange ? 0.32 : 0"}}}},
+    {"type": "symbol", "interactive": false, "encode": {"update": {
+      "x": {"signal": "rangePos"}, "y": {"value": 77}, "size": {"value": 60}, "shape": {"value": "circle"},
+      "fill": {"signal": "paper"}, "stroke": {"signal": "accent"}, "strokeWidth": {"value": 2},
+      "opacity": {"signal": "showRange ? 1 : 0"}}}},
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 84}, "text": {"signal": "showRange ? format(low / 1e6, '.2f') + 'M' : ''"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 10}, "fill": {"signal": "ink"}}}},
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "boxW - pad"}, "y": {"value": 84}, "align": {"value": "right"},
+      "text": {"signal": "showRange ? format(high / 1e6, '.2f') + 'M' : ''"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 10}, "fill": {"signal": "ink"}}}},
+
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 60}, "text": {"signal": "showTarget ? (gapPts > 0 ? 'Above target' : 'Below target') : ''"},
+      "fontSize": {"value": 9}, "fill": {"signal": "muted"}}}},
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "boxW - pad"}, "y": {"value": 56}, "align": {"value": "right"}, "text": {"signal": "gapText"},
+      "font": {"value": "Segoe UI Semibold"}, "fontSize": {"value": 13}, "fill": {"signal": "gapColor"}}}},
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 76}, "width": {"signal": "inner"}, "height": {"value": 4},
+      "cornerRadius": {"value": 2}, "fill": {"signal": "muted"}, "opacity": {"signal": "showTarget ? 0.22 : 0"}}}},
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"signal": "min(valueX, targetX)"}, "y": {"value": 76}, "width": {"signal": "abs(valueX - targetX)"}, "height": {"value": 4},
+      "fill": {"signal": "gapColor"}, "opacity": {"signal": "showTarget ? 1 : 0"}}}},
+    {"type": "rect", "interactive": false, "encode": {"update": {
+      "x": {"signal": "targetX - 1"}, "y": {"value": 72}, "width": {"value": 2}, "height": {"value": 12},
+      "fill": {"signal": "ink"}, "opacity": {"signal": "showTarget ? 1 : 0"}}}},
+    {"type": "symbol", "interactive": false, "encode": {"update": {
+      "x": {"signal": "valueX"}, "y": {"value": 78}, "size": {"value": 60}, "shape": {"value": "circle"},
+      "fill": {"signal": "paper"}, "stroke": {"signal": "gapColor"}, "strokeWidth": {"value": 2},
+      "opacity": {"signal": "showTarget ? 1 : 0"}}}},
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "targetX"}, "y": {"value": 86}, "align": {"signal": "targetX < boxW / 2 ? 'left' : 'right'"},
+      "text": {"signal": "showTarget ? 'Target ' + format(target, '.2%') : ''"},
+      "fontSize": {"value": 9}, "fill": {"signal": "ink"}}}},
+
+    {"type": "text", "interactive": false, "encode": {"update": {
+      "x": {"signal": "pad"}, "y": {"value": 50}, "text": {"signal": "hasRow ? '' : 'Add the Tip measures to this visual.'"},
+      "fontSize": {"value": 10}, "fill": {"signal": "ink"}}}}
   ]
 }

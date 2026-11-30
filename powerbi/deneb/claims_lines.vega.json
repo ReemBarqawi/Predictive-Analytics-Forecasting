@@ -1,0 +1,194 @@
+{
+  "$schema": "https://vega.github.io/schema/vega/v5.json",
+  "description": "Claims drivers page (2b): line table, clickable. Provider: Vega. Fields: dim_business_class[CLASS_DESC] (Don't summarize), then the measures CD Premium 0, CD Claims 0, CD Count 0, CD Premium 1, CD Claims 1, CD Count 1, and optionally Current Year and Forecast Year for the headers. One row per line: final claims, number of claims and cost per claim, this year and next, and the main reason for the change (the largest of three parts of an exact log-mean split: premium, claims per premium, cost per claim; the lines add up). The All lines row is the sum of the rows. Click a line to filter the other visuals (Settings > Interactivity > Cross-filtering on); right-click for drill-through (Context menu on). The Large claims slicer works through the measures.",
+  "width": {"signal": "boxW - 8"},
+  "height": {"signal": "headH + (nLines + 1) * rowH"},
+  "padding": {"left": 4, "right": 4, "top": 4, "bottom": 4},
+  "autosize": {"type": "pad", "resize": false},
+  "background": "transparent",
+  "config": {"text": {"font": "Segoe UI", "fontSize": 16, "fill": "#1A1A1A", "baseline": "middle"}},
+  "signals": [
+    {"name": "boxW", "init": "containerSize()[0] || 1240", "on": [{"events": "window:resize", "update": "containerSize()[0] || boxW"}]},
+    {"name": "rowH", "value": 31},
+    {"name": "headH", "value": 60},
+    {"name": "nLines", "update": "length(data('lines'))"},
+    {"name": "nRows", "update": "length(data('dataset'))"},
+    {"name": "hasFields", "update": "nRows > 0 && isDefined(data('dataset')[0]['CD Claims 0']) && isDefined(data('dataset')[0]['CD Claims 1']) && isDefined(data('dataset')[0]['CD Count 1'])"},
+    {"name": "y0", "update": "nRows > 0 && isValid(data('dataset')[0]['Current Year']) ? '' + data('dataset')[0]['Current Year'] : 'This year'"},
+    {"name": "y1", "update": "nRows > 0 && isValid(data('dataset')[0]['Forecast Year']) ? '' + data('dataset')[0]['Forecast Year'] : 'Next year'"},
+    {"name": "anySel", "update": "length(data('lines')) > 0 && indata('lines', '__selected__', 'on')"},
+    {"name": "lineW", "update": "max(150, width * 0.15)"},
+    {"name": "reasonW", "update": "max(130, width * 0.12)"},
+    {"name": "numW", "update": "(width - lineW - reasonW) / 9"}
+  ],
+  "data": [
+    {"name": "dataset"},
+    {
+      "name": "lines",
+      "source": "dataset",
+      "transform": [
+        {"type": "filter", "expr": "hasFields && isValid(datum.CLASS_DESC) && ((datum['CD Claims 0'] || 0) > 0 || (datum['CD Claims 1'] || 0) > 0)"},
+        {"type": "formula", "as": "C0", "expr": "datum['CD Claims 0'] || 0"},
+        {"type": "formula", "as": "C1", "expr": "datum['CD Claims 1'] || 0"},
+        {"type": "formula", "as": "N0", "expr": "datum['CD Count 0'] || 0"},
+        {"type": "formula", "as": "N1", "expr": "datum['CD Count 1'] || 0"},
+        {"type": "formula", "as": "P0", "expr": "datum['CD Premium 0'] || 0"},
+        {"type": "formula", "as": "P1", "expr": "datum['CD Premium 1'] || 0"},
+        {"type": "formula", "as": "ok", "expr": "datum.C0 > 0 && datum.C1 > 0 && datum.N0 > 0 && datum.N1 > 0 && datum.P0 > 0 && datum.P1 > 0"},
+        {"type": "formula", "as": "K", "expr": "!datum.ok ? 0 : datum.C0 == datum.C1 ? datum.C0 : (datum.C1 - datum.C0) / log(datum.C1 / datum.C0)"},
+        {"type": "formula", "as": "XA", "expr": "datum.ok ? datum.K * log(datum.P1 / datum.P0) : 0"},
+        {"type": "formula", "as": "XB", "expr": "datum.ok ? datum.K * log((datum.N1 / datum.P1) / (datum.N0 / datum.P0)) : 0"},
+        {"type": "formula", "as": "XC", "expr": "datum.ok ? datum.K * log((datum.C1 / datum.N1) / (datum.C0 / datum.N0)) : 0"},
+        {"type": "formula", "as": "label", "expr": "datum.CLASS_DESC"},
+        {"type": "window", "sort": {"field": "C1", "order": "descending"}, "ops": ["row_number"], "as": ["ord"]}
+      ]
+    },
+    {
+      "name": "total",
+      "source": "lines",
+      "transform": [
+        {"type": "aggregate", "ops": ["sum", "sum", "sum", "sum", "sum", "sum", "sum", "count"], "fields": ["C0", "C1", "N0", "N1", "XA", "XB", "XC", "C0"], "as": ["C0", "C1", "N0", "N1", "XA", "XB", "XC", "n"]},
+        {"type": "filter", "expr": "datum.n > 1"},
+        {"type": "formula", "as": "label", "expr": "'All lines'"},
+        {"type": "formula", "as": "ok", "expr": "true"},
+        {"type": "formula", "as": "ord", "expr": "nLines + 1"}
+      ]
+    },
+    {
+      "name": "shown",
+      "source": ["lines", "total"],
+      "transform": [
+        {"type": "formula", "as": "isTot", "expr": "datum.label === 'All lines' && datum.ord > nLines"},
+        {"type": "formula", "as": "S0", "expr": "datum.N0 > 0 ? datum.C0 / datum.N0 : null"},
+        {"type": "formula", "as": "S1", "expr": "datum.N1 > 0 ? datum.C1 / datum.N1 : null"},
+        {"type": "formula", "as": "t_c0", "expr": "(datum.C0 < 0 ? '−' : '') + (abs(datum.C0) >= 999.5e6 ? format(abs(datum.C0) / 1e9, ',.2f') + 'B' : abs(datum.C0) >= 999500 ? format(abs(datum.C0) / 1e6, ',.2f') + 'M' : abs(datum.C0) >= 1000 ? format(abs(datum.C0) / 1e3, ',.2f') + 'K' : format(abs(datum.C0), ',.0f'))"},
+        {"type": "formula", "as": "t_c1", "expr": "(datum.C1 < 0 ? '−' : '') + (abs(datum.C1) >= 999.5e6 ? format(abs(datum.C1) / 1e9, ',.2f') + 'B' : abs(datum.C1) >= 999500 ? format(abs(datum.C1) / 1e6, ',.2f') + 'M' : abs(datum.C1) >= 1000 ? format(abs(datum.C1) / 1e3, ',.2f') + 'K' : format(abs(datum.C1), ',.0f'))"},
+        {"type": "formula", "as": "t_cd", "expr": "((datum.C1 - datum.C0) < 0 ? '−' : (datum.C1 - datum.C0) > 0 ? '+' : '') + (abs((datum.C1 - datum.C0)) >= 999.5e6 ? format(abs((datum.C1 - datum.C0)) / 1e9, ',.2f') + 'B' : abs((datum.C1 - datum.C0)) >= 999500 ? format(abs((datum.C1 - datum.C0)) / 1e6, ',.2f') + 'M' : abs((datum.C1 - datum.C0)) >= 1000 ? format(abs((datum.C1 - datum.C0)) / 1e3, ',.2f') + 'K' : format(abs((datum.C1 - datum.C0)), ',.0f'))"},
+        {"type": "formula", "as": "k_cd", "expr": "datum.C1 > datum.C0 ? 'r' : 'g'"},
+        {"type": "formula", "as": "t_n0", "expr": "format(datum.N0, ',.0f')"},
+        {"type": "formula", "as": "t_n1", "expr": "format(datum.N1, ',.0f')"},
+        {"type": "formula", "as": "t_nd", "expr": "datum.N0 > 0 ? ((datum.N1 / datum.N0 - 1) < 0 ? '−' : (datum.N1 / datum.N0 - 1) > 0 ? '+' : '') + format(abs(datum.N1 / datum.N0 - 1), '.2%') : '–'"},
+        {"type": "formula", "as": "k_nd", "expr": "datum.N1 > datum.N0 ? 'r' : 'g'"},
+        {"type": "formula", "as": "t_s0", "expr": "datum.S0 == null ? '–' : format(datum.S0, ',.0f')"},
+        {"type": "formula", "as": "t_s1", "expr": "datum.S1 == null ? '–' : format(datum.S1, ',.0f')"},
+        {"type": "formula", "as": "t_sd", "expr": "datum.S0 > 0 && datum.S1 != null ? ((datum.S1 / datum.S0 - 1) < 0 ? '−' : (datum.S1 / datum.S0 - 1) > 0 ? '+' : '') + format(abs(datum.S1 / datum.S0 - 1), '.2%') : '–'"},
+        {"type": "formula", "as": "k_sd", "expr": "datum.S1 > datum.S0 ? 'r' : 'g'"},
+        {"type": "formula", "as": "t_why", "expr": "!datum.ok || (datum.XA == 0 && datum.XB == 0 && datum.XC == 0) ? '–' : abs(datum.XA) >= abs(datum.XB) && abs(datum.XA) >= abs(datum.XC) ? (datum.XA < 0 ? 'Less business' : 'More business') : abs(datum.XB) >= abs(datum.XC) ? (datum.XB < 0 ? 'Fewer claims' : 'More claims') : (datum.XC < 0 ? 'Cheaper claims' : 'More expensive claims')"},
+        {"type": "formula", "as": "y", "expr": "headH + (datum.ord - 1) * rowH"}
+      ]
+    },
+    {
+      "name": "cols",
+      "values": [
+        {"f": "t_c0", "i": 0}, {"f": "t_c1", "i": 1, "bold": true}, {"f": "t_cd", "i": 2, "k": "k_cd"},
+        {"f": "t_n0", "i": 3}, {"f": "t_n1", "i": 4, "bold": true}, {"f": "t_nd", "i": 5, "k": "k_nd"},
+        {"f": "t_s0", "i": 6}, {"f": "t_s1", "i": 7, "bold": true}, {"f": "t_sd", "i": 8, "k": "k_sd"}
+      ]
+    },
+    {
+      "name": "cells",
+      "source": "shown",
+      "transform": [
+        {"type": "fold", "fields": ["t_c0", "t_c1", "t_cd", "t_n0", "t_n1", "t_nd", "t_s0", "t_s1", "t_sd"]},
+        {"type": "lookup", "from": "cols", "key": "f", "fields": ["key"], "values": ["i", "bold", "k"]},
+        {"type": "formula", "as": "colour", "expr": "datum.k ? (datum[datum.k] === 'r' ? '#B8002A' : '#28A745') : '#1A1A1A'"}
+      ]
+    },
+    {
+      "name": "heads",
+      "values": [
+        {"t": "Final claims", "i": 0}, {"t": "Number of claims", "i": 3}, {"t": "Cost per claim (SAR)", "i": 6}
+      ]
+    },
+    {
+      "name": "subheads",
+      "source": "cols",
+      "transform": [{"type": "formula", "as": "t", "expr": "datum.i % 3 == 0 ? y0 : datum.i % 3 == 1 ? y1 : 'Change'"}]
+    }
+  ],
+  "marks": [
+    {
+      "description": "row background: the click and right-click target, bound to the line's data row",
+      "name": "row",
+      "type": "rect",
+      "from": {"data": "lines"},
+      "encode": {
+        "update": {
+          "x": {"value": 0}, "x2": {"signal": "width"},
+          "y": {"signal": "headH + (datum.ord - 1) * rowH"}, "height": {"signal": "rowH"},
+          "fill": {"signal": "datum.__selected__ === 'on' ? '#E9EEF4' : '#FFFFFF'"},
+          "cursor": {"value": "pointer"},
+          "tooltip": {"signal": "datum.label + ': click to filter the page, right-click to drill through'"}
+        },
+        "hover": {"fill": {"signal": "datum.__selected__ === 'on' ? '#E9EEF4' : '#F5F5F5'"}}
+      }
+    },
+    {
+      "type": "rule", "from": {"data": "shown"}, "interactive": false,
+      "encode": {"update": {"x": {"value": 0}, "x2": {"signal": "width"}, "y": {"signal": "datum.y + rowH"}, "stroke": {"value": "#EFEFEF"}}}
+    },
+    {
+      "type": "rule", "from": {"data": "total"}, "interactive": false,
+      "encode": {"update": {"x": {"value": 0}, "x2": {"signal": "width"}, "y": {"signal": "headH + nLines * rowH"}, "stroke": {"value": "#8C8C8C"}}}
+    },
+    {
+      "description": "group dividers",
+      "type": "rule", "from": {"data": "heads"}, "interactive": false,
+      "encode": {"update": {"x": {"signal": "lineW + datum.i * numW"}, "y": {"value": 0}, "y2": {"signal": "height"}, "stroke": {"value": "#D5D5D5"}, "strokeWidth": {"value": 2}}}
+    },
+    {
+      "type": "rule", "interactive": false,
+      "encode": {"update": {"x": {"signal": "lineW + 9 * numW"}, "y": {"value": 0}, "y2": {"signal": "height"}, "stroke": {"value": "#D5D5D5"}, "strokeWidth": {"value": 2}}}
+    },
+    {
+      "type": "text", "from": {"data": "heads"}, "interactive": false,
+      "encode": {"update": {"x": {"signal": "lineW + (datum.i + 1.5) * numW"}, "y": {"value": 14}, "text": {"field": "t"}, "align": {"value": "center"}, "fontWeight": {"value": 600}}}
+    },
+    {
+      "type": "text", "interactive": false,
+      "encode": {"update": {"x": {"signal": "lineW + 9 * numW + 10"}, "y": {"value": 14}, "text": {"value": "Main reason"}, "fontWeight": {"value": 600}}}
+    },
+    {
+      "type": "text", "from": {"data": "subheads"}, "interactive": false,
+      "encode": {"update": {"x": {"signal": "lineW + (datum.i + 1) * numW - 10"}, "y": {"value": 44}, "text": {"field": "t"}, "align": {"value": "right"}, "fill": {"value": "#5C5C5C"}}}
+    },
+    {
+      "type": "text", "interactive": false,
+      "encode": {"update": {"x": {"value": 6}, "y": {"value": 44}, "text": {"value": "Line"}, "fill": {"value": "#5C5C5C"}}}
+    },
+    {
+      "type": "text", "from": {"data": "shown"}, "interactive": false,
+      "encode": {"update": {
+        "x": {"value": 6}, "y": {"signal": "datum.y + rowH / 2"}, "text": {"field": "label"},
+        "limit": {"signal": "lineW - 10"},
+        "fontWeight": {"signal": "datum.isTot || datum.__selected__ === 'on' ? 700 : 400"},
+        "opacity": {"signal": "anySel && !datum.isTot && datum.__selected__ !== 'on' ? 0.45 : 1"}
+      }}
+    },
+    {
+      "type": "text", "from": {"data": "cells"}, "interactive": false,
+      "encode": {"update": {
+        "x": {"signal": "lineW + (datum.i + 1) * numW - 10"}, "y": {"signal": "datum.y + rowH / 2"},
+        "text": {"field": "value"}, "align": {"value": "right"}, "fill": {"field": "colour"},
+        "fontWeight": {"signal": "datum.isTot || datum.bold ? (datum.isTot ? 700 : 600) : 400"},
+        "opacity": {"signal": "anySel && !datum.isTot && datum.__selected__ !== 'on' ? 0.45 : 1"}
+      }}
+    },
+    {
+      "type": "text", "from": {"data": "shown"}, "interactive": false,
+      "encode": {"update": {
+        "x": {"signal": "lineW + 9 * numW + 10"}, "y": {"signal": "datum.y + rowH / 2"}, "text": {"field": "t_why"},
+        "limit": {"signal": "reasonW - 14"},
+        "fontWeight": {"signal": "datum.isTot ? 700 : 400"},
+        "opacity": {"signal": "anySel && !datum.isTot && datum.__selected__ !== 'on' ? 0.45 : 1"}
+      }}
+    },
+    {
+      "type": "text", "interactive": false,
+      "encode": {"update": {
+        "x": {"signal": "width / 2"}, "y": {"value": 80}, "align": {"value": "center"}, "fill": {"value": "#A13C35"},
+        "text": {"signal": "nRows == 0 ? 'No rows reached this visual. Add CLASS_DESC and the CD measures listed in the spec description.' : !hasFields ? 'Rows arrived without CD Claims 0, CD Claims 1 or CD Count 1. Check the field names.' : nLines == 0 ? 'No claims in this selection.' : ''"}
+      }}
+    }
+  ]
+}

@@ -1,23 +1,28 @@
 /// Motor forecast with and without the moving holidays: error, the one used, and whether it passes the backtest rule (step 07).
 table fact_forecast_holidays
+	lineageTag: 555cb78d-6aec-4efa-bf8b-6822036c1d49
 
 	column METHOD
 		dataType: string
+		lineageTag: bf5399bd-6745-41f9-b9c7-3d2bca129d5f
 		summarizeBy: none
 		sourceColumn: METHOD
 
 	column ERROR
 		dataType: double
+		lineageTag: 0f65703f-dc67-4daa-bfd2-5c453e37c9af
 		summarizeBy: none
 		sourceColumn: ERROR
 
 	column CHOSEN
 		dataType: boolean
+		lineageTag: 5626ba22-6b8e-4227-a2b8-d87fdf27883b
 		summarizeBy: none
 		sourceColumn: CHOSEN
 
 	column PASSES_RULE
 		dataType: boolean
+		lineageTag: be4b4ab2-623a-43e5-97ec-faa8c1f4ff84
 		summarizeBy: none
 		sourceColumn: PASSES_RULE
 

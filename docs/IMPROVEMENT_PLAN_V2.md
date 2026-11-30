@@ -1,0 +1,386 @@
+# Improvement plan v2: after the demo (2026-11-22)
+
+The demo is done. This plan takes the manager's feedback, checks each point against how the model is built today,
+adds what is missing to make the report a decision tool, and carries over what is still open from
+`docs/MODEL_IMPROVEMENT_PLAN.md` (v1, items A–H).
+
+**Ratings used below**
+
+| Field | Scale |
+|---|---|
+| **Impact** | ★ to ★★★★★: how much it changes what the manager can decide or trust |
+| **Effort** | S (≤ 1 day), M (2–5 days), L (1–2 weeks), XL (more, or needs someone outside the team) |
+| **Priority** | **P1** before the next showing · **P2** next phase · **P3** later / needs outside input |
+| **Source** | **M** = manager's point · **A** = added by this plan · **V1** = carried over from v1 |
+
+## 1. Overall rating
+
+| | Now | After P1 | After P2 |
+|---|---|---|---|
+| Model and numbers (forecast, reserving, pricing) | 7.5 / 10 | 7.5 | 8.5 |
+| Report as a decision tool (flow, clarity, print, scenarios) | 5 / 10 | 7.5 | 9 |
+| Fit to the real use case (a company in mid-year asking about the rest of the year and next year) | 3 / 10 | 6 | 9 |
+| **Overall** | **5.5 / 10** | **7 / 10** | **9 / 10** |
+
+The model work (v1) is strong and tested. What holds the report back is presentation and fit: it explains itself too
+little, the page order breaks the story, scenarios do not travel between pages, it cannot be printed cleanly, and it
+only works when the data ends on a complete year. The manager's points are mostly about these things, and they are
+right.
+
+## 2. Answers to the manager's questions (checked in the code)
+
+| Question | Answer today | What changes |
+|---|---|---|
+| **Are the expenses from a verified warehouse column?** | **Half.** Commission comes from the warehouse (`COMMISSION` per policy; 1.6% of motor policies have none). Admin expense is **not** from data: a flat **10% of premium** set in `config.toml` (`admin_expense_rate`), the same for every line | P1-1, P2-4: remove expenses from the forecast headline; show commission as "from data" and admin as "assumed"; ask finance for the real admin rate per line |
+| **Does the repricing engine ever suggest a decrease (e.g. −3%)?** | **No.** The engine can test −10% to +50%, but the rule in use (`selection_rule = "reach_target"`) gives "no increase when already under target", so a profitable segment is held, never cut. Also a small inconsistency: `config.toml` says the minimum is −20% but the code fixes the grid at −10% | P1-9: let a segment well under target take a decrease when it brings back more customers and keeps the target (a "grow" rule), and read the grid limits from config |
+| **Does the solution include renewals and new business?** | **Yes, partly.** The premium forecast is renewals + new business (v1 B1). The optimizer's next-year book is renewals + new business (v1 E4), but new business is assumed to react to price like renewers, and the retention floors apply to renewers only. **No page shows the split**, so the user cannot see it | P1-10: a "Renewal / New business" split on every page that has a book; P2-8: separate settings for new business |
+| **What is "ultimate claim"?** | Paid + outstanding (case reserve) + **claims still to come** (IBNR, Bornhuetter-Ferguson). No recoveries deducted | P1-6: rename it "Expected final claims" and show paid / outstanding / still to come / recoveries in the tooltip |
+| **Claim cost = estimate − paid + recovery?** | Today: claim cost = paid + outstanding, where outstanding = estimate − paid, so it equals the **estimate**; recoveries are **not** deducted (gross; 2021–23 later recovered 4–6%) | **Needs one confirmation** (P1-11): as written, *estimate − paid* is only the outstanding part, and *+ recovery* would raise the cost. The usual net definition is **paid + (estimate − paid) − recovery = estimate − recovery**. Confirm which is meant |
+| **Can the model work in mid-year (June 2026: rest of 2026 and 2027)?** | **No.** The current year is always "the last calendar year the claims cover fully" (`current_year()`), so a cut-off of 30 June 2026 would make 2025 current and forecast 2026 as a whole year, ignoring the six months already known | P1-12 (the most important item in this plan) |
+| **Large claims: remove or weight?** | Built and tested (v1 C4): the 99.5th percentile (SAR 63,000) holds 5.1% of claims cost; capping and reloading them scored slightly better (14.2% against 15.3% error, within the test's own uncertainty), so it stays off. Pricing caps large claims for the other lines only | P2-6: a page switch "with / without large claims" so the manager sees their effect, and a weight setting for pricing (the forecast keeps what tests best) |
+| **Safe Zone shows +5 when the optimum is +7** | Confirmed: the matrix columns are steps of 5%, the star goes to the nearest column | P1-15 |
+
+## 3. New report flow
+
+The story the report tells, in order. Every page leads to the next one, and each answers one question.
+
+| # | Page | Question it answers | Replaces |
+|---|---|---|---|
+| 1 | **Forecast** | Where are premium and claims heading for the rest of this year and next year? | Forecast |
+| 2 | **Expected profitability** | At today's prices, which lines and zones will make or lose money? | Profitability (current values move to 2a) |
+| ~~2a~~ | ↳ *Current year* (dropped 2026-11-25: the page 2 detail card shows current and expected side by side) | How did we actually do this year so far? | the "current value" part of Profitability |
+| 2b | ↳ *Claims drivers (sub-page)* | Is it more claims or dearer claims? (claim count, cost per claim, frequency per car) | cards moved off the Forecast page |
+| 3 | **Optimal price** | What price change per segment fixes it, with renewals and new business shown apart? | Optimal |
+| 4 | ↳ **What-If (sub-page)** | What if we choose differently, and what if the market moves? Save it as a scenario | What-If |
+| 5 | **Safe Zone** | How much room is there around the optimum, for the saved scenarios too? | Safe Zone |
+| 6 | **Action plan / Path to Profitability, Alerts** | What do we do, by when? | unchanged, read the selected scenario |
+| 7 | **Print pack** (paginated) | One document with the story above, for the chosen scenario | new |
+
+A **Scenario** slicer (P1-17) sits on every page from 2 to 7. "Model recommendation" is the default scenario.
+
+## 4. Items by page
+
+### Page 1: Forecast
+
+| # | Item | Src | Impact | Effort | Pri |
+|---|---|---|---|---|---|
+| P1-1 | **Headline without expenses.** The cards show premium, claims and **technical result = premium − claims** (and loss ratio), so every card adds up from the numbers on the page. Expenses leave this page; they appear only on Expected profitability, labelled "commission (data) + admin (assumed 10%)". One line under the cards says so | M | ★★★★★ | S | P1 |
+| P1-2 | **Move expected claim count and cost per claim** to the Claims drivers sub-page (2b), where they explain the claims (more claims vs dearer claims, per car) | M | ★★★ | S | P1 |
+| P1-3 | **"How the model sees it" detail tab**, hidden by default (button, as the existing open/close bookmarks): the forecast split into its parts on the same line chart: renewals vs new business, the season pattern (monthly index), the trend factor (1.094) with its frequency and severity parts, the method chosen this run and its tested error at 3 / 6 / 12 months. All already written by step 07; only the visuals are new | M | ★★★★ | M | P1 |
+| P1-4 | **Year-to-date + rest of year + next year** on one chart once P1-12 exists: actual to the cut-off, forecast to December, then next year, with a vertical "today" line | A | ★★★★★ | M | P1 (after P1-12) |
+| P1-5 | **Forecast vs actual tracker**: when a newer extract arrives, show how the last run's forecast did month by month. Builds trust over time, and the manager can see when to stop trusting it | A | ★★★★ | M | P2 |
+
+### Page 2: Expected profitability (+ sub-pages)
+
+| # | Item | Src | Impact | Effort | Pri |
+|---|---|---|---|---|---|
+| P1-6 | **Rename and explain "ultimate claims"** → "Expected final claims". Tooltip / data label: paid, outstanding, still to come (IBNR), recoveries, and the basis (gross). Same wording in every page and the glossary | M | ★★★★ | S | P1 |
+| P1-7 | **Page leads with next year at today's prices** (expected profitability); the current year is shown beside the expected year in the detail card (sub-page 2a dropped, 2026-11-25) | M | ★★★★ | M | P1 |
+| P1-8 | **Replace the zone × line matrix.** Today each cell holds many values and no direction. Replace with (a) a **heat map of one value** (profit/loss in SAR, picked by a switch: profit, loss ratio, premium) with zone rows × line columns, and (b) a **"from premium to result" bar** for the selected cell, read left to right: premium → claims → commission → admin → result. Details in the tooltip, not in the cell | M | ★★★★ | M | P1 |
+| P2-4 | **Expenses from data.** Admin expense from the general ledger / finance per line instead of 10%; commission already from data. Until then each expense figure carries "data" or "assumed" | M+V1 | ★★★ | M | P2 (needs finance) |
+
+### Page 3: Optimal price
+
+| # | Item | Src | Impact | Effort | Pri |
+|---|---|---|---|---|---|
+| P1-9 | **Allow decreases.** New rule option: a segment well under target may take a decrease (down to the configured minimum) when it gains profit through more customers and stays under target. Show it as "Grow" beside "Fix" and "Hold". Read the grid limits from `config.toml` (today −10% is fixed in code). Gated on the same backtest as every change | M | ★★★★ | M | P1 |
+| P1-10 | **Renewals and new business shown apart**: on this page, the premium, customers and result of each segment's renewals and new business at the recommended price. The same split as a slicer on Forecast and Expected profitability | M | ★★★★ | M | P1 |
+| P2-8 | **New business has its own price reaction and floor** (today: like renewers; floors on renewers only). Settings per book, shown as low / base / high like the renewers' (no quote data, still an assumption) | M+V1 | ★★★ | M | P2 |
+| P3-1 | **A price inside each segment** (v1 H5): risk-based relativities per policy from the GLM | V1 | ★★★ | L | P3 (manager) |
+
+### Page 4: What-If (sub-page of Optimal)
+
+| # | Item | Src | Impact | Effort | Pri |
+|---|---|---|---|---|---|
+| P1-13 | **Two slider sections.** **(1) Your decisions:** price change, commission change, admin change, new-business growth; free range, the user can type any value. **(2) Market and claims conditions:** claim frequency trend, claims inflation, customers' price reaction (low / base / high). Section 1 stays fixed while section 2 moves, so the user sees how **their** plan holds up when the market changes. A small table under the bridge: the plan's result at section 2's low / base / high ("stress test") | M | ★★★★★ | M | P1 |
+| P1-14 | **Replay last year: actual claims fixed.** In replay the claims happened, so they stay at the actual figure; the section 2 sliders are greyed out; only the user's decisions change the result. Confirm whether customers lost to a price change should take their actual claims with them (option B) or not (option A: claims fixed, simplest to read) | M | ★★★ | S | P1 |
+| P1-16 | **Save the scenario** (see cross-page P1-17): a "Save as scenario" action with a name, so the choice reaches every other page and the print pack | M | ★★★★★ | L | P1 |
+
+### Page 5: Safe Zone
+
+| # | Item | Src | Impact | Effort | Pri |
+|---|---|---|---|---|---|
+| P1-15 | **Exact optimum on the matrix.** Add the optimum's own column (e.g. +7%) between the 5% steps, or use 1% columns around the optimum (±5 points) and 5% steps beyond. The star sits on the real value, never rounded | M | ★★★★ | S | P1 |
+| P1-18 | **Saved scenarios as tabs/buttons**: selecting a scenario marks its price on the matrix and shows its result beside the optimum's | M | ★★★★ | M | P1 (with P1-17) |
+
+## 5. Across all pages
+
+| # | Item | Src | Impact | Effort | Pri |
+|---|---|---|---|---|---|
+| **P1-12** | **Mid-year as-of date (the main use case).** As-of = the data's cut-off, any day (e.g. 30 June 2026). The current year becomes the year of the cut-off: **actual year-to-date + forecast for the rest of the year = expected full year**, then next year. Claims for the months so far developed as today (BF); premium for the rest of the year from the renewals that fall due (known from the book) + new business. Steps 05, 07, 09, 11, 12, 14 move from "last complete year" to "year of the cut-off". **Tested by cutting the Oracle data at 30 June 2024**: the forecast for H2 2024 is compared with the actual H2 2024 (the data has it), which is also the strongest proof we can show the manager | M | ★★★★★ | XL | P1 |
+| **P1-17** | **Saved scenarios across pages.** Power BI cannot write data back by itself, so a scenario is stored as a row in a database table (name, author, date, every slider value) through **APEX** (the product architecture already has Power BI reading through APEX). The What-If page sends its values with a "Save" link to an APEX form; every page has a **Scenario** slicer; measures read the chosen row's values. Demo fallback while APEX is not ready: a scenarios table in `settings_db.py` + 3–5 preset scenarios (Model recommendation, Conservative, Growth) | M | ★★★★★ | L | P1 |
+| **P1-24** | **The client's data never leaves the client's database** (section 5a). The pipeline runs inside the client's network on a read-only account to the DTWCDE views; every file a step writes today (`data/raw`, `02_facts/*.csv`) becomes a table in a product schema in the client's Oracle; raw extracts sit in staging tables cleared after each run; Power BI and APEX read the tables. One read/write module for every step with a `files` / `database` setting (files stay for development and the made-up-company tests); each step switched only when both modes give identical results. Interim safeguards now. Without this, most companies cannot accept the product | A | ★★★★★ | L | P1 |
+| **P1-25** | **Commission: one company setting, every number follows it (manager, 2026-11-26; section 6g).** With commission: full premium, and commission deducted as an expense in every result, ratio, price and alert. Without commission: premium after commission everywhere, and commission never shown or deducted. No page may mix the two. Every output that shows commission or admin (Power BI visuals, Deneb, paginated reports, the alert email and other HTML, mockups) shows it when the setting is "with" and drops it with no gap when "without" (user, 2026-11-30). Admin follows the same rule with its own setting (`include_admin`); both are company settings, no live page switch. The pipeline already has the commission switch (`[business] premium_basis`); Power BI does not follow it yet, and page 2's result breaks the rule today | M (manager) | ★★★★★ | M | P1 |
+| P1-11 | **Claim cost definition (net of recoveries)**, after the manager confirms the formula (section 2). Recoveries are in the extract (`RECOVERY_AMT`); the switch exists in principle (decision B3). Affects reserving, forecast, pricing: a full re-run and gate | M | ★★★★ | M | P1 |
+| P1-19 | **A clearer measure than combined ratio.** Lead with **profit / loss in SAR** and **"out of every SAR 100 of premium"**: claims X, commission Y, admin Z, **result W** (a 100% bar). CR stays in the tooltip and the detail. The same three figures on every page: premium, result (SAR), result per SAR 100 | M | ★★★★★ | M | P1 |
+| P1-20 | **Print-ready.** Every page laid out for A4 / letter landscape (no scroll, no hidden-only content, slicer state written on the page: as-of date, scenario, lines). Plus a **paginated print pack** (Report Builder, like `Management Alerts.rdl`) in the page order of section 3, for the chosen scenario, with a one-paragraph summary per page | M | ★★★★ | L | P1 (layout) / P2 (pack) |
+| P1-21 | **Renewals and new business in every model and page** (with P1-10): business type as a dimension (Renewal / New business) on the segment, forecast, optimizer and alerts tables | M | ★★★★ | M | P1 |
+| P2-6 | **Large claims** (*rules and the 5-year spread built 2026-11-24, decision pack C7; the Power BI part still to do: the page must show all claims first and "without" only as claims - LARGE_CLAIMS + LARGE_SPREAD*): a threshold setting per line (default from the data: the 99.5th percentile), a page switch "with / without large claims", and a weight for pricing (large claims spread over 5 years instead of their year). The forecast keeps the option that tests best (today: raw) | M | ★★★ | M | P2 |
+| P1-22 | **"How is this calculated" on every card** (A): the tooltip states the formula with the numbers (e.g. *Result = 349.2M − 357.0M = −7.8M*). This fixes the "numbers don't match" complaint for good | A | ★★★★★ | M | P1 |
+| P1-23 | **Glossary page** (A): 15–20 terms the report uses (expected final claims, still to come, technical result, renewal, new business, scenario, P10–P90), one sentence each | A | ★★★ | S | P1 |
+| P2-9 | **Compare scenarios side by side** (A): two or three saved scenarios in one table (premium, customers, result, per SAR 100) | A | ★★★★ | M | P2 |
+| P2-10 | **Budget vs forecast** (A): load the company's plan / budget per line and show forecast against it; the first question a mid-year management meeting asks | A | ★★★★ | M | P2 |
+| P2-11 | **Auto summary text per page** (A): two sentences written from the numbers ("Motor is expected to lose 7.8M next year, mostly in Central Private TP…"), so the printed pack reads on its own | A | ★★★★ | M | P2 |
+| P2-12 | **Net of reinsurance view** (V1 F1 / D1): premium and claims after reinsurance, as finance reports profit | V1 | ★★★★ | L | P2 (needs reinsurance data) |
+| P3-2 | **Live data through APEX** (V1 architecture): the client's warehouse instead of a backup, so the as-of date moves every month and P1-5 tracks itself | V1 | ★★★★★ | XL | P3 |
+| P3-3 | **IFRS 17 view** (A): the result shown as insurance service result, if finance reports on it. Ask finance first | A | ★★★ | L | P3 |
+
+## 5a. Client data handling (P1-24)
+
+**The problem.** Today the extract copies policy, claim and vehicle rows out of the client's Oracle into files
+(`data/raw/*.parquet`, `02_facts/*.csv`). Chassis numbers are hashed and birth dates leave only as ages, but the files
+still hold full policy, claim and premium detail per customer, with no access control, audit trail or encryption.
+Saudi Arabia's Personal Data Protection Law (enforced since September 2024), the regulators' cyber rules and most insurers'
+data classification expect such data to stay in controlled systems. The manager's "warehouse only" rule points the same way.
+
+**The fix, in order**
+
+| Step | What | Size |
+|---|---|---|
+| 1 | **Interim safeguards (now):** encrypt the data folder (BitLocker), access for the user's account only, delete the raw extracts after each run, stop extracting columns nothing uses (e.g. vehicle make and body type, until a step uses them) | S |
+| 2 | **One read/write module** (`pipeline/store.py`): `read_table(name)` / `write_table(name, df)`, backend set in config (`[store] backend = "files"` or `"database"`). Every step goes through it; no step names a path | M |
+| 3 | **Database backend:** a product schema in the client's Oracle (`AMAN_*` tables), staging tables for the raw extract cleared after each run, results written in place of CSVs. Steps switched one at a time; each must give identical results on both backends (checked by the reconcile gate and the made-up-company scenarios) | L |
+| 4 | **Power BI and APEX read the tables.** Power BI already reads every CSV by column name (v1 G8), so each query changes its source only. Step 18 and `settings_db.py` already write to a database | M |
+| 5 | **Run inside the client's network**, on their server, under a read-only account that sees only the DTWCDE views (see `docs/NON_WAREHOUSE_SOURCES.md`) plus write access to the product schema. Support is given by looking at the client's report, never by copying their data | M |
+
+**Checklist for each client (before any extract)**
+
+| # | Ask the client | Why it matters |
+|---|---|---|
+| 1 | Your data classification policy: how are policy, claim and customer data classified? | Decides whether any copy outside the database is allowed at all |
+| 2 | May an outside party process this data inside your network? Is a data processing agreement (DPA) or NDA required? | Legal basis for us to run the product |
+| 3 | Can you provide a server inside your network to run the pipeline (Windows or Linux, Python 3.11, about 16 GB RAM, about 50 GB disk)? | The pipeline must run where the data is |
+| 4 | Can you create a product schema in your Oracle (or another approved database) for staging and results? | Replaces the CSV files |
+| 5 | Can you create a read-only service account that sees only the warehouse views we need? | Least access; the warehouse-only rule |
+| 6 | Are the views in `docs/NON_WAREHOUSE_SOURCES.md` (or their equivalents) available in your warehouse? | Everything must come from the warehouse |
+| 7 | Which personal fields must never leave the source system (national ID, names, phone, chassis, birth date)? Must hashing or ages be done in the view? | Data minimisation; we already hash the chassis number and use age only |
+| 8 | Is remote access allowed for support (VPN, screen sharing), or on-site only? | Decides how we install and support |
+| 9 | Who may see the report (roles), and must access be logged? | Power BI / APEX roles and audit |
+| 10 | How long may results and models be kept, and who deletes them at the end of the contract? | Retention and exit |
+| 11 | Must the data stay in Saudi Arabia (no cloud, or only an approved cloud region)? | Rules out tools or hosting outside the country |
+| 12 | Does your security team need to review the product first (code, packages, network access)? Do the pinned packages and the TimesFM model download need approval or an offline copy? | TimesFM is downloaded from Hugging Face; an offline copy may be required |
+
+## 6. Carried over from v1 (still open, still fits)
+
+| v1 | Item | Fits the new plan because | Pri |
+|---|---|---|---|
+| G4 | **Manager review of the decision pack** (`docs/MANAGER_DECISION_PACK.md`): target CR, price reaction, floors, renewal window, expenses, gross vs net | Every price on pages 3–5 depends on A1–A4; this meeting can answer section 2's questions too | P1 |
+| B3 (pack) | **Recoveries, report and close dates** (DBA) | Needed for P1-11 and the paid / outstanding tooltip (P1-6) | P1 |
+| C3 (pack) | **Premium needed to reach the target** line on the Forecast page | Fits P1-3's detail tab as one line; manager to say yes / no | P2 |
+| H5 | **A price inside each segment** | = P3-1 | P3 |
+| A9 (pack) | **GLM or LightGBM** inside segments | Report shows the GLM; decide once | P2 |
+| F1 / F2 / F3 | **DBA questions:** Fire 2026 rows, FGA 2024 policies, Cargo and Liabilities triangles, Medical claims | The other lines' figures on every page | P3 (DBA) |
+| D1 / D2 (pack) | **Other lines: gross vs net, benchmark loss ratios, trend, price reaction** | = P2-12 plus settings | P2 |
+| D3 (pack) | **Lever wording and sizes per department** ("Mandatory garage list" on Fire) | Shows on the printed action plan, so it matters more now | P2 |
+| H12 | **Reserving: the 2023 break** (actuary) | Affects expected final claims shown on page 2 | P2 |
+| B2 | New business by channel | Switches on by itself for a company with stable channels; nothing to do | — |
+| A1 | **A newer data backup** | Makes P1-12 real instead of simulated (cut at June 2024) | P2 |
+| E1 (pack) | Alerts email recipients | Unchanged | P3 |
+
+## 6a. To solve: the "Unspecified" zone (found 2026-11-25)
+
+**Why it exists.** Power BI's `dim_zone_summary` query always adds an "Unspecified" zone by hand (step `WithUnspecified`),
+so that a row with no office shows by name instead of (Blank). Steps 01 and 21 use that name for such rows.
+
+**What was found**
+
+| Check | Result |
+|---|---|
+| Rows in Power BI filed under "Unspecified" | **None**: no segment, price or claim rows |
+| Zone column of every result file | Only Central, Western, Eastern, Northern, Southern |
+| Other lines' claims kept that matched no policy | 0 of 2,337 |
+| Claims with no office name | **384** of 764,021 motor claims (SAR 5.1M expected final cost), 321 of them from 2008. Power BI's claim table holds 12; they fall under **(Blank)**, not "Unspecified", because the claim table links to a zone by office name |
+| Can they be given a zone? | 292 of the 384 match a policy that has one (Western 285, Central 4, Eastern 3); 92 match none |
+
+**To do (P2, effort S)**
+
+1. Give a claim with no office name its policy's zone, and file the rest under "Unspecified" (a pipeline rule for any company).
+2. In `dim_zone_summary`, list "Unspecified" only when a row really uses it. Do this after 1, or the 12 claims show as (Blank).
+3. Report how many rows each run leaves without a zone (`13_reconcile.py`), so a client with bad office data sees it.
+4. Check that the zone slicers no longer show "Unspecified" or (Blank).
+
+Until then the expected result matrix leaves out any zone, and any line, with no expected premium (`Exp Cell` and
+`segment_grid.vega.json`). Other slicers and visuals still list "Unspecified".
+
+## 6b. Status check (2026-11-25)
+
+Checked in the open `clean model.pbix` (measures), its page layout as saved 2026-11-24, the user's page 2 screenshot and
+the pipeline code. Not checked: print layout and how each page looks today.
+
+| Page | Done | Still open |
+|---|---|---|
+| 1 Forecast | P1-1, P1-2 (cards off the page), P1-3 | P1-4 and P1-5 (need P1-12); C3 target line is a manager question |
+| 2 Expected profitability | P1-7 and P1-8 (matrix, detail card, region chart), cards aligned with page 1 (user to swap the fields) | P1-6 wording on the card, P1-19 per SAR 100, sub-page 2b (2a dropped), P2-4, zone issue 6a, large-claims switch (P2-6) |
+| 3 Optimal price | - | P1-9 (rule and code unchanged: grid fixed at -10%), P1-10, P2-8; its "if we do nothing" must use the Forecast totals (see below) |
+| 4 What-If | Replay mode; P1-13 and P1-14 in the model (2026-11-29, `docs/WHAT_IF_REPLAY.md`, mockup `docs/mockups/page4_what_if.html`): two slider sections, new-business growth slider, wider ranges, stress table, replay claims fixed (option B, decision pack D6) | Page layout in Desktop (steps in `docs/WHAT_IF_REPLAY.md`); P1-16: Save link built, APEX page to do (`docs/SCENARIOS.md`) |
+| 5 Safe Zone | P1-15 (the optimum has its own column) | P1-18 |
+| 6 Action plan, Alerts | unchanged by plan | read the scenario (P1-17); D3 wording |
+| 7 Print pack | - | P1-20 |
+| All | P1-22 in part (Forecast); P1-17 basic (2026-11-29: `dbo.Scenarios`, presets, step 27, `dim_scenario`, What-If reads it; `docs/SCENARIOS.md`) | P1-11 (manager), P1-12, P1-17 (APEX page, other pages reading the scenario), P1-19, P1-21, P1-23 glossary, P1-24 |
+
+**Page 2 against page 1.** Each line's expected premium and claims on page 2 now equal the Forecast page (12 months); the
+pricing book only shares them between zones and types (`Exp Premium Factor`, `Exp Claims Factor`). Result -68.3M with admin (-26.0M without, see below), was
+-54.4M on the pricing book. **To do:** Optimal price, What-If and Safe Zone still start from the pricing book (claims
+412.3M against 422.2M on page 1; largest gaps Fire +7.8M, Engineering +5.1M, Liabilities +2.8M, Motor -5 to +4M by class),
+because steps 21/24 price the other lines with large claims capped and no forecast, and motor's classes are split
+differently. Reconcile in the pipeline (step 09's no-change book to the forecast totals), not in DAX: it changes the
+recommended prices, so it needs the backtest gate.
+
+*Superseded by section 6g (manager, 2026-11-26).* **Expenses on page 2 (user decision 2026-11-25).** Commission only, deducted from the premium; the assumed admin is left out of
+page 2 for both years. Result -26.0M (2024 on the same basis: -69.3M). Alerts, Optimal price, What-If, Safe Zone and the
+95% target still include admin 10%, because it changes recommended prices. Confirm with the manager, and with the DBA that
+`VUW_TOTAL_PREM` is before commission.
+
+## 7. Order of work
+
+**Phase 1 (P1, about 4–5 weeks):** the page fixes first because they are quick and visible, then the two big builds.
+
+1. Week 1, quick wins (S/M): P1-1, P1-2, P1-6, P1-15, P1-14, P1-22, P1-23, page order (section 3).
+2. Week 1–2: P1-8 (new matrix), P1-19 (result per SAR 100), P1-7, P1-3 (detail tab), P1-13 (two slider sections).
+3. Week 2–4: **P1-12 mid-year as-of** (pipeline + gate + tested on a June 2024 cut), then P1-4.
+4. Week 3–5: **P1-17 saved scenarios** (APEX table or the demo fallback), then P1-16, P1-18.
+5. Week 1–2: **P1-25 commission setting** (section 6g): Power BI follows the pipeline's setting, page 2 deducts commission,
+   then both settings run on Oracle and pass the checks. Before P1-19, because "per SAR 100" depends on it.
+6. Week 4–5: P1-9 (decreases), P1-10 / P1-21 (renewal / new business split), P1-11 (after the manager confirms), P1-20 layout.
+7. In parallel: the manager review (G4) and the DBA questions, so P1-11 and P2-4 are not blocked.
+8. P1-24 client data handling: interim safeguards in week 1; the read/write module and the database backend over
+   weeks 2–5, before any other company's data is extracted. The client checklist (section 5a) goes to each new client
+   at the first meeting.
+
+**Phase 2 (P2):** print pack, scenario compare, budget vs forecast, summary text, large claims switch, new-business
+settings, net of reinsurance, forecast vs actual tracker.
+
+**Phase 3 (P3):** live data through APEX, a price inside each segment, IFRS 17 view, the other lines' DBA fixes.
+
+Every model change keeps v1's rule: it is tested on the made-up companies and must pass the backtest gate on Oracle
+before it replaces what runs now.
+
+## 8. Questions for the manager (one meeting)
+
+1. Claim cost: **estimate − recovery** (paid + outstanding − recovery)? Or something else? (P1-11)
+2. Replay last year: claims fully fixed (A), or lost customers take their claims with them (B)? (P1-14)
+3. Decreases: allowed for segments under target, and down to how much (−5%, −10%, −20%)? (P1-9)
+4. The real admin expense rate per line, or who in finance has it? (P2-4)
+5. Is a mid-year cut-off at the end of a month enough (e.g. 30 June), or any day? (P1-12)
+6. The decision pack rows A1–A4 (target, price reaction, floors, renewal window). (G4)
+7. Commission and admin (answered 2026-11-26, section 6g): each all in or all out, admin by the same rule; company
+   settings, no live page switch. (P1-25)
+
+## 6c. Full premium on every page (2026-11-25, provisional until the manager answers)
+
+*Superseded by section 6g: the manager answered on 2026-11-26. Page 2's result without commission (below) is no longer allowed
+when the premium includes commission.*
+
+- Premium is the **full premium, before commission**, on every page. Loss ratio = claims / that same premium.
+  Page 2 and Forecast agree: 422.8M premium, 422.2M claims, 99.9%, for every line.
+- Page 2's result = full premium - claims, before commission and admin (user, 2026-11-25): +0.56M. Commission (26.53M) is shown on the detail card, not deducted. Pricing pages still deduct commission and admin.
+- The premium-after-commission trial (`data/trial_net`) was not made live. The code stays, off by default
+  (`[business] premium_basis = "before_commission"`).
+- **Open:** the pricing pages (Optimal Price, What-If, Safe Zone) use the same full premium but another total:
+  427.1M and 96.5% loss ratio against 422.8M and 99.9%. The gap is mostly FGA claims (31.2M in the pricing book, 48.0M on
+  Forecast). It needs step 09's no-change book scaled to each line's Forecast total, tested and through the gate.
+
+## 6d. One number format (user rule, 2026-11-25)
+
+Every percent, point, factor and short amount (M/K/B) has two decimals on every page, in cards, tooltips, Deneb visuals and alert texts.
+Full riyal amounts, counts and years stay whole; chart axis ticks may be whole; claim frequency keeps three decimals (0.05 would hide differences).
+
+## 6e. Page 2 status (user checklist, 2026-11-25; file saved 13:47)
+
+Confirmed in the saved file: matrix and segment label specs current, three cards (Exp Result, Exp Premium, Exp Claims), old margin and loss-ratio tables removed.
+User reports the label click and drill-through work. Open: claims card and matrix titles, region chart label decimals, 2b (2a dropped by the user, 2026-11-25), final claims tooltip,
+result per SAR 100, renewals / new business slicer; later P2-6 and 6a. Waiting: manager (premium basis, recoveries), finance (admin), P1-12.
+
+## 6f. Claims drivers page, 2b (2026-11-26)
+
+Design: `docs/mockups/page2b_claims_drivers_v2.html`. Measures (folder 14 Claims Drivers) and the slicer table `CD Large Claims` are built by
+`powerbi/claims_drivers/build_measures.py` + `apply.ps1`. Current year = paid + outstanding + still to come; forecast = premium x claims per 1M premium
+x cost per claim (an explanation of the forecast, not how the model computes it). Without large claims = the part above each claim's limit taken off
+(2024) and the forecast's large-claim load (2025); the claim count does not change. Checks: totals equal page 2 and the Forecast page; zones add up.
+Known limits: motor classes share one motor claim-count forecast (same % change); non-motor counts are thin (Fire 85 -> 213).
+
+**Manager formula for claims (2026-11-26).** Total Claims Amount = Paid + Outstanding + IBNR - Recovery. IBNR keeps the reserving
+estimate (step 14; the manager's "IBNR rate x paid" is not used, user's choice). So far only the Claims drivers current-year card deducts
+recovery (2024: 477.65M - 3.85M = 473.80M); every other figure, the forecast and prices are still before recovery. Deducting it everywhere is
+P1-11: a pipeline change (reserving, forecast, pricing) through the backtest gate.
+
+## 6g. Commission and admin: all in or all out (manager, 2026-11-26) — P1-25
+
+**The rule.** The company chooses whether its dashboard includes commission. If it does, every calculation in the model
+and on every page includes commission. If it doesn't, none of them does. No page, card, tooltip, price or alert may mix
+the two. This replaces sections 6b ("Expenses on page 2") and 6c.
+
+| | With commission | Without commission |
+|---|---|---|
+| Premium | Full premium, before commission (`VUW_TOTAL_PREM`) | Premium after commission, on every policy, from steps 01 and 20 onward |
+| Commission | Deducted as an expense in every result, ratio, price, optimizer run and alert | Never deducted again and never shown (no card row, no What-If commission slider) |
+| Loss ratio | Claims / full premium | Claims / premium after commission |
+| Page 2 result | Premium - claims - commission (today it leaves commission out: must change) | Premium after commission - claims |
+| Setting | `[business] premium_basis = "before_commission"` | `premium_basis = "after_commission"` |
+
+**Demo default:** with commission (the current setting, and what finance reports). On 2026-11-25 figures page 2's result
+moves from +0.56M to about -25.97M (0.56M - 26.53M commission). The user resets it with the manager.
+
+**Admin follows the same rule (manager, 2026-11-26).** A second setting, `[business] include_admin` (true / false), all in
+or all out like commission. With admin: the assumed admin (`admin_expense_rate`, 10% of the full premium) is deducted in
+every result, ratio, price, optimizer run and alert, page 2 included (today page 2 leaves it out: must change). Without
+admin: it is deducted nowhere and shown nowhere, prices included. Unlike commission, admin is not in the premium, so
+switching it off **does** change profit and the recommended prices. Demo default: with admin (prices and alerts already
+include it). On 2026-11-25 figures page 2's result with commission and admin is about -68.3M.
+
+**Where it is set.** Company settings, like the target: `config.toml` now, an APEX screen later. The pipeline runs once on
+them. **No live page switch** (manager, 2026-11-26): changing a setting means a new pipeline run.
+
+**How Power BI follows the setting (user question, 2026-11-26).** Order: the user saves the setting in APEX → the
+pipeline runs on it → Power BI refreshes. The pipeline writes two things to the report table: the setting it **ran
+on** and the time. Power BI reads only that, never the APEX value directly, so pages and numbers always match one run.
+If APEX holds a newer value than the last run, every page shows "Settings changed, figures update after the next run".
+
+| What | Follows the setting? | How |
+|---|---|---|
+| Calculations | Yes | Every measure reads the setting once (one helper measure each: `Incl Commission`, `Incl Admin`). Prices, optimizer and alerts come already computed by the pipeline |
+| Text (titles, subtitles, tooltips, alert wording, "how is this calculated") | Yes | Titles and subtitles use fx (a text measure); tooltips and Deneb text read the same measure; the paginated reports use expressions |
+| Names of fields in tables and matrices | No, fixed in the file | Neutral names ("Premium", "Expenses", "Result") with the basis stated in the subtitle ("Premium before commission"). Row labels inside a matrix can change, because they are data |
+| Layout (moving or adding visuals) | No | Built so nothing leaves a gap: commission and admin are rows in a matrix or bars in a Deneb visual, which drop out when blank; a card that only means something "with" turns blank and transparent. Deneb visuals (bridge, per SAR 100) redraw fully. The What-If commission slider stays but shows "not used". The paginated print pack and Management Alerts can hide whole sections |
+
+**One check that proves it.** With admin held the same, the profit or loss in SAR must be the same in both commission settings: a riyal of commission leaves
+either from the premium or as an expense. Only premium, ratios and "per SAR 100" may change. For this to hold, the admin
+expense and the risk and target margins must stay rates of the **full** premium in both settings (today they are taken on
+whatever premium the run uses, so "without" would show less admin and different prices). Default: keep them on the full
+premium, so the switch changes how the numbers read, never the recommended prices.
+
+**What exists.**
+- Pipeline: steps 01, 05, 06, 09, 10, 13, 15, 20, 21 follow `premium_basis` (`settings.commission_expense`). The
+  "without" setting has only been tried once (`data/trial_net`), never run end to end or through the gate.
+- Power BI: does not know the setting. About 64 references to commission in `measures table.tmdl`, plus the Deneb specs
+  (`segment_grid`, `safe_zone_map`, `what_if_bridge`, `exp_detail_card.dax`), the What-If commission slider
+  (`WI Commission Change`) and `Management Alerts.rdl`.
+
+**Every output follows the settings: shown when "with", gone when "without" (user, 2026-11-30).** Not only the Power BI
+pages: anything that shows commission or admin follows the same rule. If the company wants commission, it shows in Power BI
+and everywhere else; if not, it disappears (no row, bar, card, slider, label, tooltip line or sentence left behind, and no
+empty gap). Admin the same, with its own setting. This covers:
+- Power BI: every measure, card, matrix row, chart bar, tooltip, title / subtitle, the What-If sliders and the Deneb specs
+  (`segment_grid`, `safe_zone_map`, `what_if_bridge`, `lever_panel`, the tooltips, `exp_detail_card.dax`).
+- Paginated reports: the print pack and `Management Alerts.rdl`.
+- HTML the pipeline writes: the alert email (`16_email_alerts.py` → `alert_email_preview.html`) and any later HTML report.
+- Mockups and checklists used to design or check pages (`docs/mockups/page2_*.html`, `page4_what_if*.html`,
+  `docs/PAGE2_CHECKLIST.html`): updated or marked "with commission and admin" so a page is never built from a mockup that
+  ignores the setting.
+- Any new page, visual or HTML from now on: built with the setting from the start (part of its done check).
+
+**Tasks.**
+1. Pipeline: admin and margins on the full premium in both settings (steps 05, 09, 15, 21); check steps 04, 07, 11, 14,
+   17, 25, 26 read the premium of the chosen setting and never deduct commission themselves.
+   Add `include_admin`: when false, steps 05, 09, 11, 15, 21 deduct no admin (and the technical premium has no admin load).
+2. Pipeline writes both settings to the report table (`dim_report_window.PREMIUM_BASIS`, `INCLUDE_ADMIN`), so Power BI
+   reads them, not a guess.
+3. Power BI: page 2 result deducts commission and admin when their settings are "with"; admin rows and the admin
+   bar hide when "without", the same way as commission. Every measure that uses commission reads
+   the setting; commission rows, the commission slider and the "commission" bar in "per SAR 100" (P1-19) hide when "without".
+   Each page's subtitle says "Premium before commission" or "Premium after commission".
+4. Print pack, Management Alerts and the alert email (HTML): the same wording and figures; commission and admin lines drop
+   out when "without". Mockups and checklists marked or updated (list above).
+5. Run the settings on Oracle (with / without commission, with admin; then without admin). Checks: result in SAR equal
+   across the two commission settings (to 0.01M) on every page; no admin anywhere when it is off; page 2 = Forecast = pricing
+   pages within each setting; backtest gate passes in both.

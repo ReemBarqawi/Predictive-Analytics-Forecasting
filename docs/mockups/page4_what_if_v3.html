@@ -1,0 +1,341 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page 4 What-If: mockup v3, pop-up panels</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#D9D9D9;font:14px 'Segoe UI',Arial,sans-serif;color:#1A1A1A;padding:14px}
+.bar{max-width:1920px;margin:0 auto 10px;display:flex;gap:14px;align-items:center;font-size:13px;color:#444;flex-wrap:wrap}
+.bar b{color:#1A1A1A}
+.tg{display:inline-flex;border:1px solid #BDBDBD;border-radius:8px;overflow:hidden;background:#fff}
+.tg button{border:0;background:#fff;padding:6px 12px;font:600 12.5px 'Segoe UI';color:#333;cursor:pointer}
+.tg button.on{background:#1A1A1A;color:#fff}
+.stage{width:100%;max-width:1920px;margin:0 auto;aspect-ratio:16/9;position:relative;overflow:hidden}
+.page{position:absolute;inset:0;width:1920px;height:1080px;transform-origin:0 0;background:#F2F2F2}
+
+/* header: same as the other pages */
+.hdr{position:absolute;left:0;top:0;width:1920px;height:142px;background:#1A1A1A}
+.hdr .acc{position:absolute;left:18px;top:24px;width:24px;height:104px;border-radius:12px;background:#DB0032}
+.hdr h1{position:absolute;left:58px;top:20px;color:#fff;font-size:34px;font-weight:700}
+.hdr p{position:absolute;left:58px;top:68px;color:#E6E6E6;font-size:16px;line-height:1.3;width:460px}
+.nav{position:absolute;right:120px;top:40px;display:flex;gap:10px}
+.nav span{width:185px;height:62px;border-radius:31px;background:#7F7F7F;color:#fff;font-weight:600;font-size:16px;display:grid;place-items:center}
+.nav span.on{background:#DB0032}
+.funnel{position:absolute;right:46px;top:46px;width:44px;height:50px}
+.yr{position:absolute;right:46px;top:112px;color:#fff;font-weight:600;font-size:15px}
+.frame{position:absolute;left:62px;top:162px;width:1796px;height:900px;background:#E6E6E6;border-radius:34px}
+.card{position:absolute;background:#fff;border-radius:18px}
+
+/* toolbar */
+.tool{left:80px;top:180px;width:1758px;height:78px;display:flex;align-items:center;gap:10px;padding:0 14px}
+.chip{position:relative;height:56px;border:1px solid #D0D0D0;border-radius:14px;padding:7px 40px 7px 14px;cursor:pointer;background:#fff;
+  display:flex;flex-direction:column;justify-content:center;min-width:170px;transition:border-color .15s,box-shadow .15s}
+.chip:hover{border-color:#9E9E9E}
+.chip small{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#7F7F7F;display:flex;gap:6px;align-items:center}
+.chip small b{width:17px;height:17px;border-radius:50%;background:#1A1A1A;color:#fff;display:grid;place-items:center;font-size:10px}
+.chip.mk small b{background:#DB0032}
+.chip span{font-size:14.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip:after{content:"";position:absolute;right:16px;top:22px;width:8px;height:8px;border-right:2px solid #555;border-bottom:2px solid #555;transform:rotate(45deg)}
+.chip.open{border-color:#1A1A1A;box-shadow:0 0 0 1px #1A1A1A}
+.chip.open:after{transform:rotate(225deg);top:26px}
+.chip.dim{opacity:.45}
+.chip.lock span{color:#B42318}
+.chip .dot{position:absolute;right:34px;top:9px;width:8px;height:8px;border-radius:50%;background:#DB0032;display:none}
+.chip.changed .dot{display:block}
+.sep{width:1px;height:44px;background:#E6E6E6;margin:0 4px}
+.mode{flex-shrink:0;display:inline-flex;background:#F2F2F2;border-radius:12px;padding:4px;height:48px}
+.mode button{white-space:nowrap;border:0;background:none;padding:0 16px;border-radius:9px;font:600 13.5px 'Segoe UI';color:#666;cursor:pointer}
+.mode button.on{background:#1A1A1A;color:#fff}
+.right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.btn{white-space:nowrap;flex-shrink:0;height:40px;padding:0 18px;border-radius:20px;font:600 13.5px 'Segoe UI';display:grid;place-items:center;border:0;cursor:pointer}
+.btn.red{background:#DB0032;color:#fff}.btn.grey{background:#EDEDED;color:#333}.btn.off{background:#F4F4F4;color:#9E9E9E;cursor:default}
+
+/* pop-up panels */
+.shade{position:absolute;left:0;top:262px;width:1920px;height:818px;background:rgba(26,26,26,.18);display:none;z-index:8}
+.shade.on{display:block}
+.pop{position:absolute;top:264px;width:560px;background:#fff;border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.08);
+  padding:18px 22px 16px;z-index:9;display:none}
+.pop.on{display:block}
+.pop:before{content:"";position:absolute;top:-8px;left:48px;width:16px;height:16px;background:#fff;transform:rotate(45deg);border-radius:3px}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.ph h3{font-size:18px}.ph .x{margin-left:auto}
+.pn{font-size:12.5px;color:#666;margin-bottom:8px}
+.sl{display:grid;grid-template-columns:1fr 96px;column-gap:14px;padding:10px 0 6px;border-top:1px solid #F0F0F0}
+.sl .t{font-weight:700;font-size:14px}.sl .d{font-size:11.5px;color:#888;grid-column:1}
+.sl .v{grid-column:2;grid-row:1/3;align-self:center;height:34px;border:1px solid #BDBDBD;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.sl .trk{grid-column:1/3;display:flex;align-items:center;gap:10px;margin-top:6px;font-size:11px;color:#666}
+.sl.off{opacity:.38}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;background:#333;border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#F4A3B4;border:2px solid #DB0032;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#F4A3B4;border:2px solid #DB0032;cursor:pointer}
+input[type=range]:disabled::-webkit-slider-thumb{background:#ddd;border-color:#999}
+.tiles{display:flex;gap:8px;margin-top:8px;grid-column:1/3}
+.tiles span{flex:1;text-align:center;height:34px;line-height:32px;border:1px solid #BDBDBD;border-radius:8px;font-size:13.5px;font-weight:600;color:#333;cursor:pointer}
+.tiles span.on{background:#DB0032;border-color:#DB0032;color:#fff}
+.pf{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid #F0F0F0}
+.dd{margin-top:6px;border:1px solid #BDBDBD;border-radius:8px;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:14px;cursor:pointer}
+.dd:after{content:"";width:8px;height:8px;border-right:2px solid #555;border-bottom:2px solid #555;transform:rotate(45deg);margin-top:-4px}
+.list{border:1px solid #E6E6E6;border-radius:8px;margin-top:6px;overflow:hidden}
+.list div{padding:8px 12px;font-size:13.5px;cursor:pointer;border-top:1px solid #F2F2F2}.list div:first-child{border-top:0}
+.list div:hover{background:#F7F7F7}.list div.on{background:#FDECEF;font-weight:600}
+.list i{font-style:normal;color:#888;font-size:12px;margin-left:6px}
+.banner{margin-top:10px;font-size:12.5px;color:#555;line-height:1.4;background:#F7F7F7;border-radius:8px;padding:8px 10px}
+.banner.pick{color:#B42318;background:#FEF3F2;font-weight:600}
+
+/* results */
+.imp{left:80px;top:272px;width:1758px;height:372px;padding:16px 24px}
+.imp .top{display:flex;align-items:center;gap:10px}
+.imp .t{font-size:22px;font-weight:700}
+.bd{padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.3px}
+.ok{background:#ECFDF3;color:#067647}.no{background:#FEF3F2;color:#B42318}.rp{background:#FEF0C7;color:#93370D}
+.bds{margin-left:auto;display:flex;gap:6px}
+.meta{font-size:14px;color:#444;margin:2px 0 10px}.meta b{color:#1A1A1A}
+.cols{display:grid;grid-template-columns:1.9fr 1fr;gap:26px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;table-layout:fixed}
+.tw{border:1px solid #EAECF0;border-radius:8px;overflow:hidden}
+th{background:#F2F4F7;font-size:12.5px;text-align:right;padding:7px 12px;color:#344054;border-bottom:1px solid #D0D5DD}
+th:first-child,td:first-child{text-align:left;width:27%}
+th.sv{background:#E4E7EC;color:#101828}
+td{padding:5px 12px;border-top:1px solid #F2F4F7;text-align:right;font-size:14px}
+td.sv{font-weight:600;background:#F9FAFB}
+tr.hl td{font-weight:700;border-top:1px solid #D0D5DD;background:#F9FAFB}
+.g{color:#067647;font-weight:600}.r{color:#B42318;font-weight:600}.n{color:#667085}
+.rh{font-size:11.5px;font-weight:700;color:#667085;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
+.rule{display:flex;gap:8px;padding:6px 0;border-top:1px solid #F2F4F7;font-size:13.5px}
+.rule .ic{color:#067647;font-weight:700;width:14px}.rule .rr{margin-left:auto;color:#667085}
+.rule.est .ic{color:#B54708}
+.rec{margin-top:10px;background:#F2F4F7;border-radius:8px;padding:10px 12px;font-size:14px}
+.rec small{display:block;color:#667085;font-size:10.5px;font-weight:700;letter-spacing:.4px}
+.rec.y{background:#FFFAEB;color:#93370D}
+.brg{left:80px;top:658px;width:1100px;height:388px;padding:16px 20px}
+.str{left:1194px;top:658px;width:644px;height:388px;padding:16px 20px}
+.ct{font-size:16px;font-weight:700}.cs{font-size:12px;color:#777;margin:2px 0 6px}
+svg{width:100%;font-family:'Segoe UI'}
+.st{margin-top:8px;border-collapse:separate;border-spacing:5px}
+.st th{background:#fff;border:0;text-align:center;font-size:12.5px;color:#555;padding:2px}
+.st th.rw{text-align:left;width:22%}
+.st td{text-align:center;font-weight:700;font-size:17px;height:66px;border-radius:8px;padding:4px}
+.st td small{display:block;font-weight:500;font-size:11.5px;opacity:.85;margin-top:2px}
+.st td.blank{background:#F2F2F2;color:#9E9E9E;font-weight:500;font-size:13px}
+.foot{font-size:11.5px;color:#777;margin-top:4px}
+
+/* build notes */
+.pin{position:absolute;z-index:20;width:26px;height:26px;border-radius:50%;background:#0B5FFF;color:#fff;font:700 13px 'Segoe UI';display:none;place-items:center;box-shadow:0 0 0 3px #fff}
+.shownotes .pin{display:grid}
+.notes{max-width:1920px;margin:12px auto 0;background:#fff;border-radius:12px;padding:16px 20px;display:none}
+.notes.on{display:block}
+.notes h3{font-size:15px;margin:10px 0 8px}.notes h3:first-child{margin-top:0}
+.notes ol{padding-left:22px;columns:2;column-gap:40px;font-size:13px;line-height:1.5}
+.notes li{break-inside:avoid;margin-bottom:6px}
+.notes code{background:#F2F4F7;padding:0 4px;border-radius:4px;font-size:12px}
+.notes table{font-size:12.5px;table-layout:auto;margin-top:4px}
+.notes td,.notes th{text-align:left;font-size:12.5px;padding:4px 10px}
+</style></head><body>
+<div class="bar"><span><b>Page 4 What-If, v3</b>: inputs move into pop-up panels; the results get the whole page. Click a chip in the toolbar. Same 1920 × 1080 page and header as the other pages. Figures: Oracle, all segments, price +5%.</span>
+<span class="tg"><button id="bNone" class="on">No scenario</button><button id="bPick">Scenario picked</button></span>
+<span class="tg"><button id="bNotes">Show build notes</button></span></div>
+
+<div class="stage" id="stage"><div class="page" id="page">
+  <div class="hdr"><div class="acc"></div><h1>What-If Pricing Simulator</h1>
+    <p>Set your plan, then see how it holds up if the market moves</p>
+    <div class="nav"><span>Forecast</span><span>Profitability</span><span>Optimal Price</span><span>Safe Zone</span><span>Profitability Path</span></div>
+    <svg class="funnel" viewBox="0 0 44 50"><path d="M2 4h40L27 24v20l-10 5V24z" fill="#fff"/></svg>
+    <div class="yr">Current year: 2024 | Predicting year: 2025</div></div>
+  <div class="frame"></div>
+
+  <!-- toolbar -->
+  <div class="card tool">
+    <div class="chip" data-pop="pScope" style="min-width:170px"><small>Selection</small><span>All segments</span></div>
+    <div class="chip" data-pop="pScn" id="cScn" style="min-width:200px"><small>Scenario</small><span id="cScnV">None: sliders</span></div>
+    <div class="sep"></div>
+    <div class="chip" data-pop="pDec" id="cDec"><small><b>1</b>Your decisions</small><span id="cDecV"></span><i class="dot"></i></div>
+    <div class="chip mk" data-pop="pMkt" id="cMkt"><small><b>2</b>Market and claims</small><span id="cMktV"></span><i class="dot"></i></div>
+    <div class="sep"></div>
+    <div class="mode"><button id="mPlan" class="on">Next year plan</button><button id="mRp">Replay 2024</button></div>
+    <div class="right"><button class="btn red" id="save">Save as scenario</button><button class="btn grey" id="reset">Reset</button></div>
+  </div>
+
+  <div class="shade" id="shade"></div>
+
+  <!-- pop-up: selection -->
+  <div class="pop" id="pScope" style="left:80px;width:420px">
+    <div class="ph"><h3>Selection</h3><button class="btn grey x" data-close>Done</button></div>
+    <div class="pn">Which part of the book the page shows. Same filters as the other pages.</div>
+    <div class="sl" style="grid-template-columns:1fr"><span class="t">Zone</span><div class="dd">All</div></div>
+    <div class="sl" style="grid-template-columns:1fr"><span class="t">Vehicle class</span><div class="dd">All</div></div>
+    <div class="sl" style="grid-template-columns:1fr"><span class="t">Policy type</span><div class="dd">All</div></div>
+  </div>
+
+  <!-- pop-up: scenario -->
+  <div class="pop" id="pScn" style="left:284px;width:470px">
+    <div class="ph"><h3>Scenario</h3><button class="btn grey x" data-close>Done</button></div>
+    <div class="pn">Pick a saved scenario to see its result, or leave it empty to use the sliders.</div>
+    <div class="list" id="scnList">
+      <div data-s="">(none: use the sliders)</div>
+      <div data-s="No change">No change <i>preset</i></div>
+      <div data-s="Conservative">Conservative <i>preset</i></div>
+      <div data-s="Growth">Growth <i>preset</i></div>
+      <div data-s="Growth plan">Growth plan <i>#14, draft</i></div>
+    </div>
+    <div class="banner" id="banner"></div>
+  </div>
+
+  <!-- pop-up: decisions -->
+  <div class="pop" id="pDec">
+    <div class="ph"><h3>Your decisions</h3><button class="btn grey x" data-close>Done</button></div>
+    <div class="pn" id="decNote">Your plan for next year. Type a value or drag; 0% = the forecast.</div>
+    <div id="decS"></div>
+  </div>
+
+  <!-- pop-up: market -->
+  <div class="pop" id="pMkt">
+    <div class="ph"><h3>Market and claims conditions</h3><button class="btn grey x" data-close>Done</button></div>
+    <div class="pn" id="mktNote">Outside your control: move these to test your plan.</div>
+    <div id="mktS"></div>
+    <div class="sl" style="grid-template-columns:1fr" id="slCase"><span class="t">Customers' price reaction</span><span class="d">How strongly customers leave when the price goes up</span>
+      <div class="tiles" id="caseT"><span>Low</span><span class="on">Base</span><span>High</span></div></div>
+  </div>
+
+  <!-- results -->
+  <div class="card imp" id="impact"></div>
+  <div class="card brg"><div class="ct" id="brT">How next year's profit builds up from today</div>
+    <div class="cs">SAR M. Green adds profit, red takes it away; steps with no effect are hidden.</div>
+    <svg id="br" viewBox="0 0 1060 320"></svg></div>
+  <div class="card str"><div class="ct" id="stT">Your plan if the market moves</div>
+    <div class="cs" id="stS"></div>
+    <table class="st" id="st"></table>
+    <div class="foot" id="stF">The claims level moves the result most; the price reaction very little (most of next year's book is new business).</div></div>
+
+  <span class="pin" style="left:66px;top:190px">1</span>
+  <span class="pin" style="left:300px;top:172px">2</span>
+  <span class="pin" style="left:540px;top:172px">3</span>
+  <span class="pin" style="left:975px;top:172px">4</span>
+  <span class="pin" style="left:1335px;top:172px">5</span>
+  <span class="pin" style="left:1580px;top:172px">6</span>
+  <span class="pin" style="left:66px;top:282px">7</span>
+  <span class="pin" style="left:66px;top:668px">8</span>
+  <span class="pin" style="left:1180px;top:668px">9</span>
+</div></div>
+
+<div class="notes" id="notes">
+<h3>Why this layout</h3>
+<ol style="columns:1">
+<li><b>One page size for every page.</b> Put the What-If page back to the same size as the other pages (1920 × 1080, View &gt; Page view &gt; Fit to page). The space comes from moving the sliders into pop-up panels, not from a bigger page.</li>
+<li><b>The toolbar always shows the values.</b> Each chip's second line is a measure, so with every panel closed the reader still sees "Price +5.00% · Commission 0.00% ...". A red dot means a slider is not 0.</li>
+<li><b>Everything here works on Report Server.</b> It uses only buttons, bookmarks, groups and the Selection pane. No custom visual is needed.</li>
+</ol>
+<h3>Build notes: visuals and fields for each numbered area</h3><ol>
+<li><b>Toolbar</b>: one rounded rectangle at (80, 180), 1758 × 78, white, radius 18.</li>
+<li><b>Selection and Scenario chips</b>: blank buttons, 56 high, border #D0D0D0, radius 14. Text fx: the existing segment text, and <code>WI Scenario Chip</code> (new: the scenario name, or "None: sliders"). Action = Bookmark "Open Selection" / "Open Scenario".</li>
+<li><b>Your decisions chip</b>: button 420 wide. Title "1 YOUR DECISIONS" as a small text box over it; value text fx <code>WI Decisions Chip</code> (new), action bookmark "Open Decisions".</li>
+<li><b>Market chip</b>: same, 330 wide; text fx <code>WI Market Chip</code> (new: "Not used in replay" in replay). Font colour fx <code>WI Market Font Color</code>.</li>
+<li><b>Mode</b>: the <code>WI Mode[Mode]</code> slicer as two tiles, selected tile black.</li>
+<li><b>Save / Reset</b>: the existing buttons (Save: URL fx <code>WI Save Link</code>, text fx <code>WI Save Label</code>; Reset: your reset bookmark).</li>
+<li><b>Impact panel</b>: the HTML visual <code>WI Impact HTML</code>, now 1758 × 372 at (80, 272).</li>
+<li><b>Bridge</b>: the Deneb bridge, 1100 × 388 at (80, 658). With the extra width every label fits on one or two lines.</li>
+<li><b>Stress table</b>: the matrix, 644 × 388 at (1194, 658). Same fields as v2.</li>
+</ol>
+<h3>The pop-up panels (Selection pane + bookmarks)</h3><ol>
+<li><b>Panels.</b> Make four groups in the Selection pane: <code>Panel Selection</code>, <code>Panel Scenario</code>, <code>Panel Decisions</code>, <code>Panel Market</code>. Each group is a white rounded rectangle (shadow on, radius 16, width 560), its title, a "Done" button and its slicers (the same slicers as now, moved in). Place each panel just under its chip (top 264) and on top of the results in the layer order.</li>
+<li><b>Shade.</b> One more item, <code>Shade</code>: a blank button covering the page below the toolbar (0, 262, 1920 × 818), fill black at 82% transparency, action = bookmark "Panels closed". Clicking anywhere outside the panel closes it.</li>
+<li><b>Five bookmarks</b>: "Panels closed" (all panels and Shade hidden), then "Open Selection", "Open Scenario", "Open Decisions", "Open Market" (that panel and Shade visible, the other panels hidden).</li>
+<li><b>Important: untick "Data" on all five bookmarks</b> (Bookmark menu ··· &gt; uncheck Data, keep Display; also tick "Selected visuals" with only the panels and Shade selected). If "Data" stays on, opening a panel resets the sliders to the values saved in the bookmark.</li>
+<li><b>Done buttons and the chips</b>: Done = bookmark "Panels closed". A chip opens its panel; clicking another chip switches panel directly.</li>
+<li><b>Open chip look</b> (optional): put a second copy of each chip with a black border inside its panel's group, exactly over the chip. It then shows only while its panel is open.</li>
+<li><b>Save the page with "Panels closed"</b> applied, so the report opens with every panel shut.</li>
+</ol>
+<h3>New measures (I can add these to the model)</h3>
+<table><tr><th>Measure</th><th>Shows</th></tr>
+<tr><td><code>WI Decisions Chip</code></td><td>Price +5.00% · Comm 0.00% · Admin 0.00% · New biz 0.00%</td></tr>
+<tr><td><code>WI Market Chip</code></td><td>Freq 0.00% · Infl 0.00% · Reaction Base; "Not used in replay" in replay</td></tr>
+<tr><td><code>WI Scenario Chip</code></td><td>Scenario name, or "None: sliders"</td></tr>
+<tr><td><code>WI Decisions Changed</code> / <code>WI Market Changed</code></td><td>1 when a slider is not 0, for the red dot (a small circle with transparency fx)</td></tr></table>
+</div>
+
+<script>
+const fmt=v=>(v>0?'+':'')+v.toFixed(2)+'%';
+const DEC=[['price','Price change','Renewals and new business',-10,50,5],['comm','Commission change','Change in the commission rate',-100,100,0],
+ ['admin','Admin change','Staff, systems, rent, overheads',-50,100,0],['nb','New business growth','More or fewer new customers than forecast',-100,100,0]];
+const MKT=[['freq','Claim frequency trend','How often customers claim',-50,50,0],['infl','Claims inflation','Average cost of each claim',-20,50,0]];
+const val={};[...DEC,...MKT].forEach(s=>val[s[0]]=s[5]);let CASE='Base',RP=false,PICK='',OPEN='';
+const SCN={'No change':{price:0,comm:0,admin:0,nb:0,freq:0,infl:0,c:'Base'},'Conservative':{price:10,comm:0,admin:0,nb:0,freq:0,infl:5,c:'High'},
+ 'Growth':{price:0,comm:0,admin:0,nb:10,freq:0,infl:0,c:'Low'},'Growth plan':{price:0,comm:0,admin:0,nb:-28,freq:0,infl:0,c:'Base'}};
+const slider=s=>`<div class="sl" id="sl_${s[0]}"><span class="t">${s[1]}</span><span class="v" id="v_${s[0]}"></span><span class="d">${s[2]}</span>
+ <div class="trk"><span>${s[3]}%</span><input type="range" min="${s[3]}" max="${s[4]}" step="1" value="${s[5]}" data-k="${s[0]}"><span>+${s[4]}%</span></div></div>`;
+decS.innerHTML=DEC.map(slider).join('');mktS.innerHTML=MKT.map(slider).join('');
+document.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{val[r.dataset.k]=+r.value;render()});
+caseT.querySelectorAll('span').forEach(t=>t.onclick=()=>{if(PICK)return;CASE=t.textContent;render()});
+
+/* static results (v2 figures) */
+const M=v=>(v<0?'-':'')+Math.abs(v).toFixed(2)+'M', D=v=>(v>0?'+':v<0?'-':'')+Math.abs(v).toFixed(2)+'M';
+const plan={rows:[['Premium',435.44,427.14,438.09,'+2.56%','g'],['Expected claims',477.65,412.27,402.71,'-2.32%','g'],['Expenses',70.66,69.27,68.97,'-0.44%','g'],
+  ['Underwriting result',-112.87,-54.40,-33.60,'+20.81M','g',1],['Combined ratio','125.92%','112.74%','107.67%','-5.07 pts','g'],['Renewers kept','100.00%','100.00%','97.60%','-2.40 pts','r'],['Policies','435,934','432,296','421,876','-2.41%','r']],
+ bridge:[["Today's profit",-21.19,1],['Price change on renewals',21.77],['Commission on price change',-1.36],['Renewals lost or gained',1.74],['New customers',-29.10],['Who renews',-0.02],['Claims cost trend',-5.44],["Next year's profit",-33.60,1]],
+ stress:[['Low',[72.51,'83.60%'],[-33.91,'107.67%'],[-204.04,'146.14%']],['Base',[71.83,'83.60%'],[-33.60,'107.67%'],[-202.14,'146.14%']],['High',[70.81,'83.61%'],[-33.14,'107.67%'],[-199.32,'146.15%']]]};
+const rp={rows:[['Premium',435.44,null,446.17,'+2.46%','g'],['Claims',477.65,null,466.10,'-2.42%','g'],['Expenses',70.66,null,71.32,'+0.94%','r'],
+  ['Underwriting result',-112.87,null,-91.26,'+21.62M','g',1],['Combined ratio','125.92%',null,'120.45%','-5.47 pts','g'],['Customers kept*','100.00%',null,'97.60%','-2.40 pts','r'],['Policies kept*','436,285',null,'425,820','-10,465','r']],
+ bridge:[['Actual result 2024',-112.87,1],['Price and customers',21.62],['With your changes',-91.26,1]],
+ stress:[['Low',null,[-91.73,'120.36%'],null],['Base',null,[-91.26,'120.45%'],null],['High',null,[-90.55,'120.60%'],null]]};
+const cell=v=>typeof v==='number'?M(v):v;
+function impact(){const d=RP?rp:plan;
+ const head=RP?`<tr><th></th><th>2024 actual</th><th class="sv">With your changes</th><th>Change</th></tr>`:`<tr><th></th><th>Today</th><th>Plan, no change</th><th class="sv">Scenario</th><th>vs plan</th></tr>`;
+ const body=d.rows.map(r=>`<tr${r[6]?' class="hl"':''}><td>${r[0]}</td><td>${cell(r[1])}</td>${RP?'':`<td class="n">${cell(r[2])}</td>`}<td class="sv">${cell(r[3])}</td><td class="${r[5]}">${r[4]}</td></tr>`).join('');
+ const side=RP?`<div class="rh">How this replay works</div><div class="rule"><span class="ic">&#10003;</span>Premium, claims, expenses: actual 2024</div><div class="rule"><span class="ic">&#10003;</span>Claims happened: claims sliders not used</div><div class="rule"><span class="ic">&#10003;</span>Customers who leave take their claims with them</div><div class="rule est"><span class="ic">*</span>Customers kept: estimated, base reaction</div><div class="rec y">For learning how your decisions would have worked last year. Not a forecast.</div>`
+ :`<div class="rh">Optimizer rules at this price</div><div class="rule"><span class="ic">&#10003;</span>Segment retention at least 89.00%<span class="rr">all 88 segments</span></div><div class="rule"><span class="ic">&#10003;</span>Portfolio retention at least 94.00%<span class="rr">97.60%</span></div><div class="rule"><span class="ic">&#10003;</span>Price within technical price + 5.00 pts<span class="rr">all 88 segments</span></div><div class="rule"><span class="ic">&#10003;</span>Profit at least the no-price-change level<span class="rr">all 88 segments</span></div><div class="rec"><small>ENGINE RECOMMENDATION</small><b>+11.37%</b> &rarr; result <b>-2.86M</b></div>`;
+ impact_.innerHTML=`<div class="top"><span class="t">${RP?'What-if replay, 2024':'What-if impact'}</span><span class="bds">${RP?'<span class="bd rp">REPLAY 2024</span>':'<span class="bd ok">PASSES ALL RULES</span>'}<span class="bd ok">PROFIT UP</span></span></div>
+ <div class="meta">${PICK?`<b style="color:#B42318">Scenario: ${PICK}</b> &middot; `:''}<b>All 88 segments</b> &middot; Price +5.00% &middot; Base price reaction${RP?' &middot; claims as they happened':''}</div>
+ <div class="cols"><div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody></table></div><div>${side}</div></div>`;}
+const impact_=document.getElementById('impact');
+function bridge(){const s=(RP?rp:plan).bridge,W=1060,H=320,top=24,bot=48,n=s.length,bw=W/n;let cum=0;
+ const bars=s.map((b,i)=>{let y0,y1;if(b[2]){y0=0;y1=b[1];if(i===0)cum=b[1];}else{y0=cum;y1=cum+b[1];cum=y1;}return{l:b[0],v:b[1],t:b[2],y0,y1};});
+ const vals=bars.flatMap(b=>[b.y0,b.y1,0]),mn=Math.min(...vals)*1.1,mx=Math.max(...vals,0)+6,y=v=>top+(mx-v)/(mx-mn)*(H-top-bot);
+ let g=`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#BDBDBD"/>`;
+ bars.forEach((b,i)=>{const x=i*bw+bw*.18,w=bw*.64,ya=y(Math.max(b.y0,b.y1)),yb=y(Math.min(b.y0,b.y1)),c=b.t?(b.v<0?'#A13C35':'#202124'):(b.v>=0?'#2E7D32':'#DB0032');
+  g+=`<rect x="${x}" y="${ya}" width="${w}" height="${Math.max(yb-ya,2)}" fill="${c}" rx="2"/>`;
+  g+=`<text x="${x+w/2}" y="${ya-6}" text-anchor="middle" font-size="13" font-weight="600" fill="${c}">${b.t?M(b.v):D(b.v)}</text>`;
+  const ws=b.l.split(' '),ls=[];let cur='';ws.forEach(wd=>{if((cur+' '+wd).trim().length>16){ls.push(cur.trim());cur=wd}else cur+=' '+wd});ls.push(cur.trim());
+  ls.forEach((ln,k)=>g+=`<text x="${x+w/2}" y="${H-bot+18+k*15}" text-anchor="middle" font-size="12.5" fill="#555" font-weight="${b.t?700:400}">${ln}</text>`);});
+ br.innerHTML=g;}
+function stress(){const d=(RP?rp:plan).stress;
+ const col=v=>{if(!v)return '<td class="blank">not used<small>claims are actual</small></td>';const a=v[0],bg=a>=0?(a>50?'#C6F0D5':'#E6F6EC'):(a<-100?'#F4A3A3':'#FBE0E0'),fc=a>=0?'#067647':'#9B1C1C';return `<td style="background:${bg};color:${fc}">${M(a)}<small>CR ${v[1]}</small></td>`};
+ st.innerHTML=`<tr><th class="rw">Price reaction</th><th>Claims lower (P10)</th><th>Claims as set</th><th>Claims higher (P90)</th></tr>`+
+  d.map(r=>`<tr><th class="rw" style="color:${r[0]==='Base'?'#1A1A1A':'#666'}">${r[0]}${r[0]==='Base'?' (set)':''}</th>${col(r[1])}${col(r[2])}${col(r[3])}</tr>`).join('');}
+
+function place(){ // panel under its chip
+ document.querySelectorAll('.chip').forEach(c=>{const p=document.getElementById(c.dataset.pop);if(!p)return;
+  if(p.id==='pDec'||p.id==='pMkt'){p.style.left=Math.min(c.offsetLeft+80,1858-560)+'px';}});}
+function render(){
+ const v=PICK?SCN[PICK]:{...val,c:CASE};
+ DEC.concat(MKT).forEach(s=>{const k=s[0],x=v[k];document.getElementById('v_'+k).textContent=fmt(x);const r=document.querySelector(`input[data-k=${k}]`);r.value=x;r.disabled=!!PICK;
+  const off=!!PICK||(RP&&(k==='nb'||k==='freq'||k==='infl'));document.getElementById('sl_'+k).classList.toggle('off',off);r.disabled=off;});
+ caseT.querySelectorAll('span').forEach(t=>t.classList.toggle('on',t.textContent===v.c));slCase.classList.toggle('off',!!PICK);
+ cDecV.textContent=`Price ${fmt(v.price)} · Comm ${fmt(v.comm)} · Admin ${fmt(v.admin)} · NB ${RP?'not used':fmt(v.nb)}`;
+ cMktV.textContent=RP?'Not used in replay':`Freq ${fmt(v.freq)} · Infl ${fmt(v.infl)} · ${v.c} reaction`;
+ cDec.classList.toggle('changed',!PICK&&['price','comm','admin','nb'].some(k=>v[k]!==0));
+ cMkt.classList.toggle('changed',!PICK&&!RP&&(v.freq!==0||v.infl!==0||v.c!=='Base'));
+ cMkt.classList.toggle('dim',RP);[cDec,cMkt].forEach(c=>c.classList.toggle('lock',!!PICK));
+ cScnV.textContent=PICK?PICK:'None: sliders';cScn.classList.toggle('lock',!!PICK);
+ scnList.querySelectorAll('div').forEach(d=>d.classList.toggle('on',d.dataset.s===PICK));
+ banner.className='banner'+(PICK?' pick':'');
+ banner.textContent=PICK?`Scenario: ${PICK}. The sliders are not used while a scenario is picked: pick "(none)" to use them again.`:'No scenario picked: the page uses the sliders. Save keeps them as a scenario.';
+ decNote.textContent=PICK?`Showing ${PICK}'s values. Clear the scenario to move the sliders.`:RP?"Applied to last year's actual book. New business growth is not used in replay.":'Your plan for next year. Type a value or drag; 0% = the forecast.';
+ mktNote.textContent=RP?"Not used in replay: last year's claims happened.":'Outside your control: move these to test your plan.';
+ save.className='btn '+(PICK?'off':'red');save.textContent=PICK?'Clear the scenario to save':'Save as scenario';
+ bNone.classList.toggle('on',!PICK);bPick.classList.toggle('on',!!PICK);
+ mPlan.classList.toggle('on',!RP);mRp.classList.toggle('on',RP);
+ brT.textContent=RP?'2024 actual result to 2024 with your changes':"How next year's profit builds up from today";
+ stT.textContent=RP?'Replay 2024 under each price reaction':'Your plan if the market moves';
+ stS.textContent=RP?'Result (SAR M) and combined ratio. Claims are actual, so only the middle column applies.':"Result (SAR M) and combined ratio, your decisions held as set. Claims P10–P90 = the Forecast page's range (311.70M to 598.95M).";
+ stF.style.visibility=RP?'hidden':'visible';
+ document.querySelectorAll('.pop').forEach(p=>p.classList.toggle('on',p.id===OPEN));
+ document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('open',c.dataset.pop===OPEN));
+ shade.classList.toggle('on',!!OPEN);
+ impact();bridge();stress();}
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{OPEN=OPEN===c.dataset.pop?'':c.dataset.pop;render()});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{OPEN='';render()});
+shade.onclick=()=>{OPEN='';render()};
+scnList.querySelectorAll('div').forEach(d=>d.onclick=()=>{PICK=d.dataset.s;render()});
+mPlan.onclick=()=>{RP=false;render()};mRp.onclick=()=>{RP=true;render()};
+reset.onclick=()=>{[...DEC,...MKT].forEach(s=>val[s[0]]=s[5]);CASE='Base';PICK='';OPEN='';render()};
+bNone.onclick=()=>{PICK='';render()};bPick.onclick=()=>{PICK='Growth plan';render()};
+bNotes.onclick=()=>{const on=!notes.classList.contains('on');notes.classList.toggle('on',on);page.classList.toggle('shownotes',on);bNotes.classList.toggle('on',on)};
+function fit(){page.style.transform=`scale(${stage.clientWidth/1920})`}addEventListener('resize',fit);fit();place();render();
+</script></body></html>

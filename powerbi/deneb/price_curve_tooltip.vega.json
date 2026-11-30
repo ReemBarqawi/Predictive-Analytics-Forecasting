@@ -25,14 +25,14 @@
     { "calculate": "datum.isRec == 1 ? '★ Best pick' : (datum.feasible == 1 ? '✓ Safe' : '✗ At risk')", "as": "status" },
     { "calculate": "datum.statusLabel", "as": "context" },
     { "calculate": "datum.isRec == 1 ? '#ECFDF3' : (datum.feasible == 1 ? '#F2F4F7' : '#FEF3F2')", "as": "pillBg" },
-    { "calculate": "datum.isRec == 1 ? '#067647' : (datum.feasible == 1 ? '#344054' : '#B42318')", "as": "pillFg" },
-    { "calculate": "format(datum.pc, '+.0%')", "as": "pcTxt" },
+    { "calculate": "datum.isRec == 1 ? '#28A745' : (datum.feasible == 1 ? '#344054' : '#B42318')", "as": "pillFg" },
+    { "calculate": "format(datum.pc, '+.2%')", "as": "pcTxt" },
     { "calculate": "'SAR ' + format(datum.profit, ',.0f')", "as": "profitTxt" },
     { "calculate": "(datum.delta >= 0 ? '+' : '') + format(datum.delta, ',.0f')", "as": "deltaTxt" },
-    { "calculate": "datum.delta >= 0 ? '#067647' : '#B42318'", "as": "deltaColor" },
-    { "calculate": "format(datum.retained, '.1%')", "as": "retTxt" },
+    { "calculate": "datum.delta >= 0 ? '#28A745' : '#B42318'", "as": "deltaColor" },
+    { "calculate": "format(datum.retained, '.2%')", "as": "retTxt" },
     { "calculate": "datum.retained >= datum.floor ? '#101828' : '#B42318'", "as": "retColor" },
-    { "calculate": "format(datum.floor, '.0%')", "as": "floorTxt" }
+    { "calculate": "format(datum.floor, '.2%')", "as": "floorTxt" }
   ],
 
   "layer": [
@@ -99,7 +99,7 @@
 
     {
       "mark": { "type": "text", "align": "left", "baseline": "middle", "fontSize": 8.5, "color": "#667085" },
-      "encoding": { "x": { "value": 10 }, "y": { "value": 99 }, "text": { "value": "Extra profit vs today" } }
+      "encoding": { "x": { "value": 10 }, "y": { "value": 99 }, "text": { "value": "Profit vs doing nothing" } }
     },
     {
       "mark": { "type": "text", "align": "right", "baseline": "middle", "fontSize": 9, "fontWeight": 600 },
@@ -112,7 +112,7 @@
 
     {
       "mark": { "type": "text", "align": "left", "baseline": "middle", "fontSize": 8.5, "color": "#667085" },
-      "encoding": { "x": { "value": 10 }, "y": { "value": 116 }, "text": { "value": "Customers retained" } }
+      "encoding": { "x": { "value": 10 }, "y": { "value": 116 }, "text": { "value": "Kept vs doing nothing" } }
     },
     {
       "mark": { "type": "text", "align": "right", "baseline": "middle", "fontSize": 9, "fontWeight": 600 },

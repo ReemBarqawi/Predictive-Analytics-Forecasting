@@ -3,7 +3,7 @@ table 'WI Price Change'
 	lineageTag: 662dd519-6160-49f2-96d5-d85ec5954a94
 
 	column 'Price change'
-		formatString: +0%;-0%;0%
+		formatString: +0.00%;-0.00%;0.00%
 		lineageTag: 3df65f6a-5cd6-4856-bb1b-b322fd872d9f
 		summarizeBy: none
 		isNameInferred

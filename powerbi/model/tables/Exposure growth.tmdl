@@ -2,7 +2,7 @@ table 'Exposure growth'
 	lineageTag: fcd327b8-9263-4cfc-927e-818ac2806f1f
 
 	column 'Exposure growth'
-		formatString: 0%;-0%;0%
+		formatString: 0.00%;-0.00%;0.00%
 		lineageTag: 9e963ad7-b410-4f0e-a284-1513b767fc80
 		summarizeBy: none
 		sourceColumn: [Value]

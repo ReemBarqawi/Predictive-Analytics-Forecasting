@@ -127,8 +127,7 @@ def main() -> None:
     cutoff, _ = current_year()
     v = pd.read_parquet(path, columns=["VEHICLE_ID", "POLICY_NO", "POLICY_YEAR", "COVER_START", "COVER_END",
                                        "GROSS_PREMIUM"])
-    seg = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG,
-                      low_memory=False).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
+    seg = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
     r = renewals(v).merge(seg, on=["POLICY_NO", "POLICY_YEAR"], how="inner")
 
     observable_end = cutoff - pd.Timedelta(RENEW_AFTER_DAYS, unit="D")

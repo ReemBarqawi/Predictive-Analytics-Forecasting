@@ -3,7 +3,7 @@ table 'Plan New Business Growth'
 	lineageTag: 48214bfc-3530-4e32-a68e-e8f453968a88
 
 	column 'New business growth'
-		formatString: +0%;-0%;0%
+		formatString: +0.00%;-0.00%;0.00%
 		lineageTag: 625a75d3-9682-4ccc-8415-553fa32245f7
 		summarizeBy: none
 		isNameInferred

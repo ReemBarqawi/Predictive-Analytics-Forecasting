@@ -327,3 +327,45 @@ step 16  asks Report Server for /Management Alerts as MHTML (body) and PDF (atta
   file. That account needs read access to `AmanResults` and Browser rights on the report.
 - **Publishing note:** this Report Server ignores a REST `PATCH` of a report's content (returns 204, keeps the
   old file). Replace the item (delete, then upload) or save from Report Builder.
+
+### 11.3 Settings tables and the hourly schedule (2026-11-15)
+
+Who receives the alerts and when the pipeline runs are **data, not files**: no code change, commit or
+redeploy to add a recipient or move the schedule. `pipeline/settings_db.py` keeps three tables in the
+results database (`[results_db]`, today SQL Server Express `AmanResults`; later the product's Oracle schema
+with an APEX screen on the same tables):
+
+| Table | Holds |
+|---|---|
+| `dbo.AmanSettings` | `schedule_frequency` (manual / daily / weekly / monthly), `schedule_time`, `schedule_weekday`, `schedule_monthday`, `run_now`, `alerts_email_enabled`, `alerts_email_send_when`, `alerts_email_subject`; who changed each and when |
+| `dbo.AlertRecipients` | `EMAIL`, `KIND` (to / cc / admin = failure notices), `ACTIVE`, `NOTE`, who added it and when |
+| `dbo.RunLog` | every scheduled run: start, end, reason, status, steps |
+
+Created on first use with defaults (schedule manual, email off). A key missing from the table falls back to
+its default. Edit with any SQL tool, for example:
+```sql
+INSERT dbo.AlertRecipients (EMAIL, KIND) VALUES ('ceo@company.com', 'to');
+UPDATE dbo.AmanSettings SET SETTING_VALUE = '1' WHERE SETTING_KEY = 'alerts_email_enabled';
+UPDATE dbo.AmanSettings SET SETTING_VALUE = 'daily' WHERE SETTING_KEY = 'schedule_frequency';
+UPDATE dbo.AmanSettings SET SETTING_VALUE = '1' WHERE SETTING_KEY = 'run_now';   -- run at the next check
+```
+
+**Schedule.** Windows Task Scheduler task *Aman alerts (hourly check)* runs `run_all.py --scheduled` every
+hour (pythonw, no window; only while the user is logged on, which Outlook mode needs; a server task runs
+under the service account whether logged on or not). Each check runs only if: `run_now` = 1 (then reset),
+or the schedule time has passed since the last run, or the report's alert data files
+(`fact_alert_basis`, `fact_segment_performance_by_year`, `fact_optimal_scenarios`) changed since the last
+run. Otherwise it exits at once. A run is steps **15 → 13 → 18 → 16** on the files the report already reads:
+**no warehouse extract and no models**, so no Oracle password is needed. The full pipeline (extract and
+models) is still run by hand; the next hourly check then picks up the new files and emails them. Output:
+`data/scheduled_runs.log`; history: `dbo.RunLog`. The email is still sent only once per set of alerts.
+
+Notes (2026-11-15):
+- **`run_now` always sends**, even if the same alerts went out before (to reach a recipient just added). A
+  schedule or data-change run never sends the same alerts twice.
+- Every hourly check writes one line to `data/scheduled_checks.log` (due or not), so a check that never ran
+  is visible. A run writes its full output to `data/scheduled_runs.log`.
+- **Laptops:** Windows creates tasks that do not start on battery. The task is set to *allow start on
+  battery*; without that it is "launched" but never runs, with result 0.
+- A trigger stamps `UPDATED_BY` / `UPDATED_AT` in `AmanSettings` on every change, also for edits made by
+  hand in a SQL tool.

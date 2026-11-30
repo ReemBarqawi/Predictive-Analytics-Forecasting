@@ -1,6 +1,12 @@
 table ActionLevers
 	lineageTag: 206fb260-a9af-41a9-8491-bea59df37876
 
+	measure 'Is Arabic' =
+			
+			IF ( SELECTEDVALUE ( 'Language'[Button Label], "English" ) = "العربية", 1, 0 )
+		formatString: 0
+		lineageTag: 07041f69-4a3c-44bf-b97e-73ca2e53e8be
+
 	column Lever
 		lineageTag: ed07ef50-c63d-44e8-9819-c92fcbf56f17
 		summarizeBy: none

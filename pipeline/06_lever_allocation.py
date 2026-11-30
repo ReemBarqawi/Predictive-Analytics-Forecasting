@@ -20,7 +20,7 @@ import pandas as pd
 # ─────────────────────────────────────────────────────────────
 # Paths
 # ─────────────────────────────────────────────────────────────
-from settings import S, is_motor, current_year  # folders + motor classes for the active data source
+from settings import S, is_motor, current_year, commission_expense  # folders + motor classes for the active data source
 FACTS_DIR  = str(S.facts_dir)
 
 INPUT_PATH  = os.path.join(FACTS_DIR, "fact_segment_performance_by_year.csv")
@@ -57,7 +57,7 @@ def aggregate_segments(df):
     # Step 2: recalculate ratios from aggregated totals (never average ratios)
     ep   = agg['EARNED_PREMIUM']
     uc   = agg['ULTIMATE_CLAIMS']
-    comm = agg['COMMISSION_SUM']
+    comm = commission_expense(agg['COMMISSION_SUM'])
     adm  = agg['ADMIN_EXPENSE']
     cc   = agg['CLAIM_COUNT']
     expy = agg['EXPOSURE_YEARS']
@@ -95,7 +95,7 @@ def build_lever_allocation(seg_perf_df):
         uc      = seg['ULTIMATE_CLAIMS']
         cc      = seg['CLAIM_COUNT']
         exp_yrs = seg['EXPOSURE_YEARS']
-        comm    = seg['COMMISSION_SUM']
+        comm    = commission_expense(seg['COMMISSION_SUM'])
         admin   = seg['ADMIN_EXPENSE']
         cr      = seg['COMBINED_RATIO']
         pp      = seg['PURE_PREMIUM_PER_YEAR']

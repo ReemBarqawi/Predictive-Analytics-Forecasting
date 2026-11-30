@@ -233,7 +233,7 @@ ORDER BY ALERT_RANK</CommandText>
             <CanGrow>true</CanGrow>
             <KeepTogether>true</KeepTogether>
             <Paragraphs><Paragraph>
-              <TextRuns><TextRun><Value>="Open the report for every alert and the details."</Value>
+              <TextRuns><TextRun><Value>="View alerts with full details in the report."</Value>
                 <ActionInfo><Actions><Action><Hyperlink>=Parameters!ReportUrl.Value</Hyperlink></Action></Actions></ActionInfo>
                 <Style><FontFamily>Segoe UI</FontFamily><FontSize>9pt</FontSize><Color>#1A1A1A</Color>
                   <TextDecoration>=IIF(IsNothing(Parameters!ReportUrl.Value), "None", "Underline")</TextDecoration></Style>

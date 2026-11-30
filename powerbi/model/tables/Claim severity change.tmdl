@@ -2,7 +2,7 @@ table 'Claim severity change'
 	lineageTag: f23b3db5-77fe-4fdd-a652-3e1c4706469e
 
 	column 'Claim severity change'
-		formatString: 0%;-0%;0%
+		formatString: 0.00%;-0.00%;0.00%
 		lineageTag: f82cea68-3ab8-4695-8867-69a8c5ec1841
 		summarizeBy: none
 		sourceColumn: [Value]

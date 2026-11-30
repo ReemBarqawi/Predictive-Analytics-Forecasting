@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 # ------------------------------------------------------------------ CONFIG
-from settings import S, is_motor, expected_claims_basis  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, commission_expense  # folders + motor classes for the active data source
 BASE = str(S.facts_dir)
 if len(sys.argv) > 1:               # allows: python pipeline/09_profit_optimizer.py <folder>
     BASE = sys.argv[1]
@@ -155,7 +155,7 @@ def load_policies(a, path=None, book=None, experience=True):
                                 * (1 + a["ext_freq_trend"])
                                 * df["expected_severity"] * (1 + a["ext_severity_inflation"]))
     # D. technical premium = expected claims / (1 - commission - admin - margin)
-    load = (1 - df["commission_rate"] - a["admin_rate_of_baseline_premium"]
+    load = (1 - commission_expense(df["commission_rate"]) - a["admin_rate_of_baseline_premium"]
             - a["target_margin"]).clip(lower=0.30)
     df["technical_premium"] = df["claims_if_retained"] / load
     # risk percentile inside segment (0 = lowest risk, 1 = highest) from pure premium
@@ -247,7 +247,7 @@ def evaluate(g, pc, k, a, nb0=0.0):
     nb_admin = nb0 * volume * a["admin_rate_of_baseline_premium"]
     premium, claims = ren_premium + nb_premium, ren_claims + nb_claims
     commission, admin = ren_commission + nb_commission, ren_admin + nb_admin
-    expenses = commission + admin
+    expenses = commission_expense(commission) + admin     # commission stays in its own column either way
     profit = premium - claims - expenses
     ret_expo_total = retained_expo.sum()
     return {
@@ -271,8 +271,8 @@ def evaluate(g, pc, k, a, nb0=0.0):
         "combined_ratio": (claims + expenses) / premium if premium > 0 else np.nan,
         "underwriting_profit": profit,
         # E4 parts, after the original columns (written last: Power BI reads these files by position)
-        "renewal_premium": ren_premium, "renewal_claims": ren_claims, "renewal_expenses": ren_commission + ren_admin,
-        "nb_premium": nb_premium, "nb_claims": nb_claims, "nb_expenses": nb_commission + nb_admin,
+        "renewal_premium": ren_premium, "renewal_claims": ren_claims, "renewal_expenses": commission_expense(ren_commission) + ren_admin,
+        "nb_premium": nb_premium, "nb_claims": nb_claims, "nb_expenses": commission_expense(nb_commission) + nb_admin,
     }
 
 

@@ -3,7 +3,7 @@ table 'Plan Price Change'
 	lineageTag: a6211349-c5d6-496d-a222-35e6e8aac736
 
 	column 'Plan price change'
-		formatString: +0%;-0%;0%
+		formatString: +0.00%;-0.00%;0.00%
 		lineageTag: 1476fbe8-945b-4902-bd11-204ca916cf1d
 		summarizeBy: none
 		isNameInferred

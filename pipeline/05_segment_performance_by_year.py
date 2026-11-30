@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 # ---- settings -------------------------------------------------------------
-from settings import S, is_motor, expected_claims_basis, current_year  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, current_year, commission_expense  # folders + motor classes for the active data source
 FACTS = Path(sys.argv[1]) if len(sys.argv) > 1 else S.facts_dir
 LATEST_MATURE_YEAR = current_year()[1] - 1      # years after this use model-expected claims
 ADMIN_RATE = S.config["business"]["admin_expense_rate"]
@@ -96,12 +96,13 @@ div = lambda a, b: np.where(b != 0, a / b.replace(0, np.nan), np.nan)
 df["ADMIN_EXPENSE"] = P * ADMIN_RATE
 df["LOSS_RATIO"] = div(df.ULTIMATE_CLAIMS, P)
 df["COMMISSION_RATIO"] = div(df.COMMISSION_SUM, P)
-df["EXPENSE_RATIO"] = div(df.COMMISSION_SUM + df.ADMIN_EXPENSE, P)
+charged = commission_expense(df.COMMISSION_SUM)      # 0 when the premium is already after commission
+df["EXPENSE_RATIO"] = div(charged + df.ADMIN_EXPENSE, P)
 df["COMBINED_RATIO"] = df.LOSS_RATIO + df.EXPENSE_RATIO
-df["UW_PROFIT"] = P - df.ULTIMATE_CLAIMS - df.COMMISSION_SUM - df.ADMIN_EXPENSE
+df["UW_PROFIT"] = P - df.ULTIMATE_CLAIMS - charged - df.ADMIN_EXPENSE
 df["PURE_PREMIUM_PER_YEAR"] = div(df.ULTIMATE_CLAIMS, df.EXPOSURE_YEARS)
 df["AVG_PREMIUM_PER_POLICY"] = div(P, df.POLICY_COUNT)
-df["BREAK_EVEN_TOTAL"] = (df.ULTIMATE_CLAIMS * (1 + RISK_MARGIN) + df.COMMISSION_SUM) / (1 - ADMIN_RATE)
+df["BREAK_EVEN_TOTAL"] = (df.ULTIMATE_CLAIMS * (1 + RISK_MARGIN) + charged) / (1 - ADMIN_RATE)
 df["BREAK_EVEN_PER_EXPOSURE"] = div(df.BREAK_EVEN_TOTAL, df.EXPOSURE_YEARS)
 df["MAX_SAFE_DISCOUNT"] = 1 - div(df.BREAK_EVEN_TOTAL, P)
 cr = df.COMBINED_RATIO

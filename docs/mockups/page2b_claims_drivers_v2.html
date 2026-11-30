@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page 2b claims drivers v2</title>
+<style>
+/* 1280x720 Power BI page. Figures read from the open model on 2026-11-25 */
+:root{--ink:#1A1A1A;--mid:#5C5C5C;--good:#1E7E34;--bad:#B8002A}
+*{box-sizing:border-box}body{margin:0;background:#EDEDED;color:var(--ink);font:13px 'Segoe UI',Arial,sans-serif}
+.wrap{overflow-x:auto;padding:16px}.page{width:1280px;height:720px;margin:auto;background:#E7E7E7;display:grid;grid-template:62px 268px minmax(0,1fr)/1fr 1fr;gap:12px;padding:0 18px 14px}
+header{grid-column:1/3;margin:0 -18px;background:#1A1A1A;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 18px}h1{font-size:21px;margin:0;line-height:1.2}header span{color:#D0D0D0}
+button{font:inherit;cursor:pointer}button:focus-visible,tr:focus-visible{outline:3px solid #4a90d9}
+.sw{display:flex;align-items:center;gap:10px}.sw button{border:0;padding:8px 16px;background:#7C7C7C;color:#fff;margin:0}.sw div{display:flex}.sw div button:first-child{border-radius:16px 0 0 16px}.sw div button:last-child{border-radius:0 16px 16px 0}.sw .on{background:#DB0032}
+section,.bx{background:#fff;border-radius:10px;padding:12px 18px;min-width:0;overflow:hidden}h2{font-size:17px;margin:0}
+section{display:flex;flex-direction:column;gap:8px}
+.f{display:flex;align-items:center;gap:7px}.f>div{flex:1;border:1px solid #DDD;border-radius:8px;padding:6px 4px;text-align:center;min-width:0}.f>div.t{border-color:#1A1A1A;background:#F2F4F7}.f>i{font-style:normal;font-size:20px;color:var(--mid)}
+.f span{display:block;color:var(--mid);font-size:12px;white-space:nowrap}.f b{font-size:18px;font-variant-numeric:tabular-nums}
+.r3{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #E0E0E0;padding-top:7px;margin-top:auto}.r3 span{display:block;color:var(--mid);font-size:12px}.r3 b{font-size:17px;font-variant-numeric:tabular-nums}
+.nt{color:var(--mid);font-size:12.5px}.g{color:var(--good)}.r{color:var(--bad)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:0 10px;height:25px;border-bottom:1px solid #EFEFEF}th{font-weight:400;color:var(--mid)}thead tr:first-child th{font-weight:600;color:var(--ink);text-align:center}td:first-child,th:first-child,.left{text-align:left!important}
+.gl{border-left:2px solid #D5D5D5}td.k{font-weight:600}
+tbody tr{cursor:pointer}tbody tr:hover{background:#F5F5F5}.on td{background:#E9EEF4}.all td{font-weight:700;border-top:1px solid #8C8C8C}
+</style></head><body><div class="wrap"><div class="page">
+<header><div><h1>Claims drivers</h1><span id="sel"></span></div><div class="sw"><span>Large claims</span><div role="group" aria-label="Large claims"><button data-b="0">With</button><button data-b="1">Without</button></div></div></header>
+<section><h2>Current year 2024</h2><div class="nt">How the claims add up</div><div class="f" id="f0"></div><div class="nt" id="t0"></div><div class="r3" id="r0"></div></section>
+<section><h2>Forecast 2025</h2><div class="nt">How we get the value</div><div class="f" id="f1"></div><div class="f" id="f2"></div><div class="r3" id="r1"></div></section>
+<div class="bx" style="grid-column:1/3"><table id="t"></table></div>
+</div></div><script>
+// line; premium, claims, count 24; premium, claims, count 25; paid, reported 24; large part of claims 24, of paid 24, of claims 25; recovery received
+const D=[['Motor Private',284983948.28,272810347.55,49220,277246342.51,289662679.45,56962.09,124723271.72,126199544.36,3358052.84,2916561.97,3565490.06,2762917.93],['Motor Commercial',42711491.42,44508805.89,5610,41551830.66,47258251.34,6492.43,22466654.65,24964054.92,1966595.53,1473845.28,2088078.17,1023627.25],['Motor Rent a Car',31233299.67,31410368.74,3839,30385283.55,33350683.56,4442.86,6873908,8349200.54,8641.65,8389.07,9175.48,65809],['Marine Cargo',6462122.46,6651171.56,162,6373360.67,3395827.04,110.63,333283.71,4873226.71,3350104.54,0,1346290.71,0],['Marine Hull',1e6,620454.53,11,1e6,524577.52,16.84,0,0,0,0,201092.63,0],['Fire',32525324.96,111527838.18,85,32377682.82,33404762.22,212.94,604315.68,93553346.68,91661357.89,0,25778046.03,0],['General Accident',2261905.72,377385.91,18,2246086.22,1730426.67,16.51,3989,25489,0,0,1258768.2,0],['Liabilities',23448285.45,2738905.12,464,21640529.57,5001981.46,441.17,706260,1582906.3,0,0,2471799.53,0],['Engineering',10816381.56,7008600.63,32,9972037.3,7906588.35,71.15,0,4661800,3085711.11,0,5796964.27,0]]
+ .map(a=>Object.fromEntries(['l','p0','c0','n0','p1','c1','n1','pd','rp','L0','LP','L1','rc'].map((k,i)=>[k,a[i]])));
+let line='',wo=0;const $=i=>document.getElementById(i);
+const m=(x,s)=>{const a=Math.abs(x),t=a>=999500?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(2)+'K':a.toFixed(0);return(x<0?'−':s&&x>0?'+':'')+t};
+const n=x=>Math.round(x).toLocaleString('en-US'),pc=x=>(x<0?'−':x>0?'+':'')+Math.abs(x*100).toFixed(2)+'%',col=x=>x>0?'r':'g';
+const sum=x=>{const o={};for(const k in D[0])if(k!='l')o[k]=x.reduce((s,d)=>s+d[k],0);o.C0=o.c0-(wo?o.L0:0);o.C1=o.c1-(wo?o.L1:0);o.PD=o.pd-(wo?o.LP:0);o.RP=o.rp-(wo?o.L0:0);return o};
+// main reason: the largest of three parts (log-mean split; lines add up)
+function why(x){const s=[0,0,0];x.forEach(q=>{const d=sum([q]),k=d.C0==d.C1?d.C0:(d.C1-d.C0)/Math.log(d.C1/d.C0);s[0]+=k*Math.log(d.p1/d.p0);s[1]+=k*Math.log(d.n1/d.p1/(d.n0/d.p0));s[2]+=k*Math.log(d.C1/d.n1/(d.C0/d.n0))});const i=s.map(Math.abs).indexOf(Math.max(...s.map(Math.abs)));return[s[0]<0?'Less business':'More business',s[1]<0?'Fewer claims':'More claims',s[2]<0?'Cheaper claims':'More expensive claims'][i]}
+const c=(l,v,t)=>`<div class="${t?'t':''}"><span>${l}</span><b>${v}</b></div>`,op=x=>`<i>${x}</i>`;
+function draw(){const T=sum(D.filter(d=>!line||d.l==line));
+ document.querySelectorAll('[data-b]').forEach((b,i)=>{b.className=i==wo?'on':'';b.setAttribute('aria-pressed',i==wo)});
+ $('sel').textContent=(line||'All lines')+', all zones';
+ $('f0').innerHTML=c('Paid',m(T.PD))+op('+')+c('Outstanding',m(T.RP-T.PD))+op('+')+c('Still to come',m(T.C0-T.RP))+op('=')+c('Final claims',m(T.C0),1);
+ $('t0').innerHTML=`Large claims ${wo?'left out':'included'}: <b>${m(T.L0)}</b> in 2024, <b>${m(T.L1)}</b> in 2025.<br>Recovery received: <b>${m(T.rc)}</b>, not deducted.`;
+ $('r0').innerHTML=`<div><span>Number of claims</span><b>${n(T.n0)}</b></div><div><span>Cost per claim</span><b>${n(T.C0/T.n0)}</b></div><div><span>Claims per 1M premium</span><b>${(T.n0/T.p0*1e6).toFixed(2)}</b></div>`;
+ $('f1').innerHTML=c('Expected premium',m(T.p1))+op('×')+c('Claims per 1M premium',(T.n1/T.p1*1e6).toFixed(2))+op('=')+c('Number of claims',n(T.n1),1);
+ $('f2').innerHTML=c('Number of claims',n(T.n1))+op('×')+c('Cost per claim',n(T.C1/T.n1))+op('=')+c('Final claims',m(T.C1),1);
+ const ch=(l,a,b)=>`<div><span>${l} vs 2024</span><b class="${col(a-b)}">${pc(a/b-1)}</b></div>`;
+ $('r1').innerHTML=ch('Number of claims',T.n1,T.n0)+ch('Cost per claim',T.C1/T.n1,T.C0/T.n0)+ch('Final claims',T.C1,T.C0);
+ const row=(nm,x,k)=>{const d=sum(x);return`<tr class="${k}" tabindex="0" data-l="${k=='all'?'':nm}"><td>${nm}</td><td class="gl">${m(d.C0)}</td><td class="k">${m(d.C1)}</td><td class="${col(d.C1-d.C0)}">${m(d.C1-d.C0,1)}</td><td class="gl">${n(d.n0)}</td><td class="k">${n(d.n1)}</td><td class="${col(d.n1-d.n0)}">${pc(d.n1/d.n0-1)}</td><td class="gl">${n(d.C0/d.n0)}</td><td class="k">${n(d.C1/d.n1)}</td><td class="${col(d.C1/d.n1-d.C0/d.n0)}">${pc(d.C1/d.n1/(d.C0/d.n0)-1)}</td><td class="gl left">${why(x)}</td></tr>`};
+ const h='<th class="gl">2024</th><th>2025</th><th>Change</th>';
+ $('t').innerHTML='<thead><tr><th></th><th colspan="3" class="gl">Final claims</th><th colspan="3" class="gl">Number of claims</th><th colspan="3" class="gl">Cost per claim (SAR)</th><th class="gl left">Main reason</th></tr><tr><th>Line</th>'+h+h+h+'<th class="gl"></th></tr></thead><tbody>'+[...D].sort((a,b)=>b.c1-a.c1).map(d=>row(d.l,[d],line==d.l?'on':'')).join('')+row('All lines',D,'all')+'</tbody>'}
+const pick=r=>{line=line==r.dataset.l?'':r.dataset.l;draw()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-b]'),r=e.target.closest('[data-l]');if(b){wo=+b.dataset.b;draw()}else if(r)pick(r)});
+document.addEventListener('keydown',e=>{const r=e.target.closest('[data-l]');if(r&&(e.key=='Enter'||e.key==' ')){e.preventDefault();pick(r)}});
+draw();
+</script></body></html>

@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from settings import S
+from settings import S, commission_expense
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 
@@ -71,21 +71,21 @@ def _round(x: float, places: int = 0) -> Decimal:
 
 
 def pct(x: float) -> str:
-    """FORMAT ( x, "0%" )"""
-    return f"{_round(x * 100)}%"
+    """FORMAT ( x, "0.00%" )"""
+    return f"{_round(x * 100, 2)}%"
 
 
 def signed_pct(x: float) -> str:
-    """FORMAT ( x, "+0%;-0%;0%" )"""
-    v = _round(x * 100)
-    return f"+{v}%" if v > 0 else (f"{v}%" if v < 0 else "0%")
+    """FORMAT ( x, "+0.00%;-0.00%;0.00%" )"""
+    v = _round(x * 100, 2)
+    return f"+{v}%" if v > 0 else (f"{v}%" if v < 0 else "0.00%")
 
 
 def sar(x: float) -> str:
-    """FORMAT ( x, IF ( x >= 1E6, "#,0,,.0\\M", "#,0,\\K" ) )"""
+    """FORMAT ( x, IF ( x >= 1E6, "#,0.00,,\\M", "#,0.00,\\K" ) )"""
     if x >= 1e6:
-        return f"{_round(x / 1e6, 1):,}M"
-    return f"{_round(x / 1e3):,}K"
+        return f"{_round(x / 1e6, 2):,}M"
+    return f"{_round(x / 1e3, 2):,}K"
 
 
 def count(x: float) -> str:
@@ -140,7 +140,7 @@ def decide(df: pd.DataFrame, win: dict) -> pd.DataFrame:
     d = df.copy()
 
     ep = d.EP_L12.replace(0, np.nan)
-    d["IN_YEAR_EXPENSES"] = d.COMMISSION_L12 + d.ADMIN_L12
+    d["IN_YEAR_EXPENSES"] = commission_expense(d.COMMISSION_L12) + d.ADMIN_L12
     d["EXPENSE_RATIO"] = d.IN_YEAR_EXPENSES / ep                                   # [Alert Expense Ratio]
     d["IN_YEAR_CR"] = (d.CLAIMS_L12 + d.IN_YEAR_EXPENSES) / ep                      # [In-Year Combined Ratio]
     blended_lr = d.CRED_Z * (d.CLAIMS_L12 / ep) + (1 - d.CRED_Z) * d.CLASS_LR_L12
@@ -165,7 +165,7 @@ def decide(df: pd.DataFrame, win: dict) -> pd.DataFrame:
     d = d[d.LEVEL > 0].copy()
 
     # Today figures, [Alert SAR Above Target], [Alert Sort]
-    d["TODAY_EXPENSES"] = d.TODAY_COMMISSION + d.TODAY_ADMIN
+    d["TODAY_EXPENSES"] = commission_expense(d.TODAY_COMMISSION) + d.TODAY_ADMIN
     d["TODAY_CR"] = (d.TODAY_CLAIMS + d.TODAY_EXPENSES) / d.TODAY_PREMIUM.replace(0, np.nan)
     d["SAR_ABOVE_TARGET"] = (d.TODAY_CR - target) * d.TODAY_PREMIUM
     d["SORT"] = d.LEVEL * 1e12 + d.SAR_ABOVE_TARGET.fillna(0)

@@ -1,9 +1,9 @@
-/// What-if slider: relative change in admin expense.
+/// What-if slider (your decisions): relative change in admin expense.
 table 'WI Admin Change'
 	lineageTag: 6aec5e0e-2681-4c74-818c-7e803f507465
 
 	column 'Admin change'
-		formatString: +0%;-0%;0%
+		formatString: +0.00%;-0.00%;0.00%
 		lineageTag: 06fdfeae-e217-4d07-8ae9-a8d381645a43
 		summarizeBy: none
 		isNameInferred
@@ -13,5 +13,5 @@ table 'WI Admin Change'
 
 	partition 'WI Admin Change' = calculated
 		mode: import
-		source = SELECTCOLUMNS ( GENERATESERIES ( -30, 30, 1 ), "Admin change", [Value] / 100 )
+		source = SELECTCOLUMNS ( GENERATESERIES ( -50, 100, 1 ), "Admin change", [Value] / 100 )
 

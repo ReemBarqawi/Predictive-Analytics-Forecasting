@@ -2,7 +2,7 @@ table 'Claim frequency change'
 	lineageTag: 3df013e5-ade1-4cce-be43-8441c617ddb8
 
 	column 'Claim frequency change'
-		formatString: 0%;-0%;0%
+		formatString: 0.00%;-0.00%;0.00%
 		lineageTag: 14311b4d-4afa-4027-ab43-e7b9d01d7bb6
 		summarizeBy: none
 		sourceColumn: [Value]

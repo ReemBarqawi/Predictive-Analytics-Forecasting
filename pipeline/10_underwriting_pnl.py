@@ -18,7 +18,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from settings import S, is_motor  # folders + motor classes for the active data source
+from settings import S, is_motor, commission_expense  # folders + motor classes for the active data source
 BASE = str(S.facts_dir)
 if len(sys.argv) > 1:
     BASE = sys.argv[1]
@@ -43,6 +43,8 @@ def load():
     if rec["scenario_premium"].isna().any():
         raise ValueError("Recommended scenario not found in fact_scenario_results")
     seg = nochg.merge(rec, on=ID, suffixes=("_0", "_1"), validate="1:1")
+    for x in ("_0", "_1"):      # not an expense when the premium is already after commission
+        seg[f"expected_commission{x}"] = commission_expense(seg[f"expected_commission{x}"])
     return seg
 
 

@@ -44,7 +44,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from settings import S, current_year
+from settings import S, current_year, premium_after_commission
 
 # Method constants
 MAX_TERM_DAYS = 2 * 366
@@ -272,6 +272,10 @@ def main() -> None:
     c.loc[own & (c["POLICY_YEAR"] > cur), "EXCLUDE_REASON"] = "after cut-off"
     c.loc[own & c["YEAR_STATUS"].eq("possibly incomplete"), "EXCLUDE_REASON"] = "possibly incomplete"
     c.loc[own & c["YEAR_STATUS"].isna() & (c["POLICY_YEAR"] <= cur), "EXCLUDE_REASON"] = "no policies in class-year"
+
+    if premium_after_commission():      # after the rules (they compare the sources' own premiums) and the added policies
+        p["COMMISSION"] = p["COMMISSION"].fillna(0.0)
+        p["TOTAL_PREMIUM"] = p["TOTAL_PREMIUM"] - p["COMMISSION"]
 
     # One row per department x class x policy year: everything extracted = used + left out
     k = CLASS + ["POLICY_YEAR"]

@@ -1,0 +1,172 @@
+table dim_scenario
+	lineageTag: 1c465040-c0f0-493c-b5ee-c67e5d952ff8
+
+	column SCENARIO_KEY
+		dataType: string
+		lineageTag: 07b49d48-0a9e-417c-b8fd-592ced910936
+		summarizeBy: none
+		sourceColumn: SCENARIO_KEY
+
+		annotation SummarizationSetBy = Automatic
+
+	column SCENARIO_LABEL
+		dataType: string
+		lineageTag: de18d05f-646d-401a-bb7b-efae39574523
+		summarizeBy: none
+		sourceColumn: SCENARIO_LABEL
+
+		annotation SummarizationSetBy = Automatic
+
+	column SCENARIO_NAME
+		dataType: string
+		lineageTag: 5c5dfd1e-cd4b-44bf-ac31-45844e2322fe
+		summarizeBy: none
+		sourceColumn: SCENARIO_NAME
+
+		annotation SummarizationSetBy = Automatic
+
+	column KIND
+		dataType: string
+		lineageTag: afa02fb5-24ef-440f-8d7f-403437889374
+		summarizeBy: none
+		sourceColumn: KIND
+
+		annotation SummarizationSetBy = Automatic
+
+	column STATUS
+		dataType: string
+		lineageTag: 08ed661a-a781-46a7-88ec-3213aca57127
+		summarizeBy: none
+		sourceColumn: STATUS
+
+		annotation SummarizationSetBy = Automatic
+
+	column PRICE_CHANGE
+		dataType: double
+		lineageTag: 32f61718-8cb8-4074-8c1f-9a89e4ad1407
+		summarizeBy: sum
+		sourceColumn: PRICE_CHANGE
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column COMMISSION_CHANGE
+		dataType: int64
+		formatString: 0
+		lineageTag: 0bababcd-7e91-4165-bbaa-bf7bf581b17e
+		summarizeBy: sum
+		sourceColumn: COMMISSION_CHANGE
+
+		annotation SummarizationSetBy = Automatic
+
+	column ADMIN_CHANGE
+		dataType: int64
+		formatString: 0
+		lineageTag: 3ae1097a-4b14-4520-8934-35815eab23a6
+		summarizeBy: sum
+		sourceColumn: ADMIN_CHANGE
+
+		annotation SummarizationSetBy = Automatic
+
+	column NB_GROWTH
+		dataType: double
+		lineageTag: 1fc9e120-8092-4402-837d-0cebe845a502
+		summarizeBy: sum
+		sourceColumn: NB_GROWTH
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column FREQUENCY_TREND
+		dataType: int64
+		formatString: 0
+		lineageTag: 526936fe-9fb0-4569-a8f5-f4cbcb6e0be0
+		summarizeBy: sum
+		sourceColumn: FREQUENCY_TREND
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLAIMS_INFLATION
+		dataType: double
+		lineageTag: ef521996-b707-4a03-ac9f-d43d6ff697cf
+		summarizeBy: sum
+		sourceColumn: CLAIMS_INFLATION
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column PRICE_CASE
+		dataType: string
+		lineageTag: 421d579e-60d9-4f43-9940-5678b9270d23
+		summarizeBy: none
+		sourceColumn: PRICE_CASE
+
+		annotation SummarizationSetBy = Automatic
+
+	column SCOPE
+		dataType: string
+		lineageTag: 8880137a-f832-4b98-9a6c-17c9ab599c58
+		summarizeBy: none
+		sourceColumn: SCOPE
+
+		annotation SummarizationSetBy = Automatic
+
+	column NOTE
+		dataType: string
+		lineageTag: 34d47cd5-d9d4-4b50-9739-d9a1910f348a
+		summarizeBy: none
+		sourceColumn: NOTE
+
+		annotation SummarizationSetBy = Automatic
+
+	column SAVED_BY
+		dataType: string
+		lineageTag: 30b56067-062f-458b-9147-cc0f4d1744f6
+		summarizeBy: none
+		sourceColumn: SAVED_BY
+
+		annotation SummarizationSetBy = Automatic
+
+	column SAVED_AT
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 52f97c8e-a67e-4c60-8d6e-a3eb1c76c05e
+		summarizeBy: none
+		sourceColumn: SAVED_AT
+
+		annotation SummarizationSetBy = Automatic
+
+	column SORT
+		dataType: int64
+		formatString: 0
+		lineageTag: 4cf64c39-3be9-49c5-aa00-674a65f1aaa9
+		summarizeBy: sum
+		sourceColumn: SORT
+
+		annotation SummarizationSetBy = Automatic
+
+	column SAVE_URL
+		dataType: string
+		lineageTag: c63666fb-3e42-4dae-a413-6b56f247d763
+		summarizeBy: none
+		sourceColumn: SAVE_URL
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_scenario = m
+		mode: import
+		source =
+				let
+				    Source = Csv.Document(File.Contents("C:\Users\rbarqawi\Projects\Predictive-Analytics-Forecasting\data\real\03_dims\dim_scenario.csv"),[Delimiter=",", Columns=18, Encoding=1252, QuoteStyle=QuoteStyle.None]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"SCENARIO_KEY", type text}, {"SCENARIO_LABEL", type text}, {"SCENARIO_NAME", type text}, {"KIND", type text}, {"STATUS", type text}, {"PRICE_CHANGE", type number}, {"COMMISSION_CHANGE", Int64.Type}, {"ADMIN_CHANGE", Int64.Type}, {"NB_GROWTH", type number}, {"FREQUENCY_TREND", Int64.Type}, {"CLAIMS_INFLATION", type number}, {"PRICE_CASE", type text}, {"SCOPE", type text}, {"NOTE", type text}, {"SAVED_BY", type text}, {"SAVED_AT", type datetime}, {"SORT", Int64.Type}, {"SAVE_URL", type text}})
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

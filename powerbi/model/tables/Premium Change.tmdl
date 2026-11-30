@@ -3,7 +3,7 @@ table 'Premium Change'
 
 	column PC
 		dataType: double
-		formatString: 0%;-0%;0%
+		formatString: 0.00%;-0.00%;0.00%
 		lineageTag: 4480db32-786d-4d33-9a97-bba789e81b38
 		summarizeBy: sum
 		sourceColumn: PC

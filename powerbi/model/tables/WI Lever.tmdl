@@ -1,4 +1,4 @@
-/// One row per scenario slider. Used as a visual-level filter so WI Lever Min/Max show the range of that slider. Not related to any table.
+/// One row per scenario slider, in page order: Section 1 = your decisions, Section 2 = market and claims conditions. Used as a visual-level filter so WI Lever Min/Max show the range of that slider. Not related to any table.
 table 'WI Lever'
 	lineageTag: c6da4ae4-bfd9-43ad-b6e1-e626101ed71e
 
@@ -14,7 +14,12 @@ table 'WI Lever'
 		isNameInferred
 		sourceColumn: [Order]
 
+	column Section
+		lineageTag: 3c9caf52-43ee-4aca-9383-aedc9d37550a
+		isNameInferred
+		sourceColumn: [Section]
+
 	partition 'WI Lever' = calculated
 		mode: import
-		source = DATATABLE ( "Lever", STRING, "Order", INTEGER, { { "Price change", 1 }, { "Frequency trend", 2 }, { "Claims inflation", 3 }, { "Commission change", 4 }, { "Admin change", 5 } } )
+		source = DATATABLE ( "Lever", STRING, "Order", INTEGER, "Section", STRING, { { "Price change", 1, "Your decisions" }, { "Commission change", 2, "Your decisions" }, { "Admin change", 3, "Your decisions" }, { "New business growth", 4, "Your decisions" }, { "Frequency trend", 5, "Market and claims conditions" }, { "Claims inflation", 6, "Market and claims conditions" } } )
 

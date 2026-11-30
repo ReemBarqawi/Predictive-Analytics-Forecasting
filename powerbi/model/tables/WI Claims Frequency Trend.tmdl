@@ -1,9 +1,9 @@
-/// What-if slider: change in expected claim frequency (claims per exposure year).
+/// What-if slider (market and claims conditions): change in expected claim frequency (claims per exposure year). Not used in Replay last year, whose claims happened.
 table 'WI Claims Frequency Trend'
 	lineageTag: 1e6b9ffe-488b-4b0d-89d9-869196c0f017
 
 	column 'Frequency trend'
-		formatString: +0%;-0%;0%
+		formatString: +0.00%;-0.00%;0.00%
 		lineageTag: 5c51ec96-3b67-4168-ab8a-a6746259cfce
 		summarizeBy: none
 		isNameInferred
@@ -13,5 +13,5 @@ table 'WI Claims Frequency Trend'
 
 	partition 'WI Claims Frequency Trend' = calculated
 		mode: import
-		source = SELECTCOLUMNS ( GENERATESERIES ( -20, 20, 1 ), "Frequency trend", [Value] / 100 )
+		source = SELECTCOLUMNS ( GENERATESERIES ( -50, 50, 1 ), "Frequency trend", [Value] / 100 )
 

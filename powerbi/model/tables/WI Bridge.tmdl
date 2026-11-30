@@ -1,4 +1,4 @@
-/// Steps of the what-if profit bridge. Mode plan: first six steps match pipeline/10_underwriting_pnl.py, the last three are the claims and expense sliders. Mode replay: the latest actual year recalculated with the sliders (WI Mode = Replay last year).
+/// Steps of the what-if profit bridge. Mode plan: steps 1-6 and 7-9 match pipeline/10_underwriting_pnl.py, step 6 is the new-business growth slider, steps 10-12 the claims and expense sliders. Mode replay: the latest actual year with your decisions only; its claims happened, so the claims sliders have no step (WI Mode = Replay last year).
 table 'WI Bridge'
 	lineageTag: e64841e6-e5c3-4d3f-bf26-f68e9de7de9a
 
@@ -33,17 +33,16 @@ table 'WI Bridge'
 				    { "Commission on price change", 3, "step", "plan" },
 				    { "Renewals lost or gained", 4, "step", "plan" },
 				    { "New customers", 5, "step", "plan" },
-				    { "Who renews: premium", 6, "step", "plan" },
-				    { "Who renews: claims", 7, "step", "plan" },
-				    { "Who renews: expenses", 8, "step", "plan" },
-				    { "Claims cost trend", 9, "step", "plan" },
-				    { "Commission rate change", 10, "step", "plan" },
-				    { "Admin cost change", 11, "step", "plan" },
-				    { "Next year's profit", 12, "total", "plan" },
+				    { "New business growth", 6, "step", "plan" },
+				    { "Who renews: premium", 7, "step", "plan" },
+				    { "Who renews: claims", 8, "step", "plan" },
+				    { "Who renews: expenses", 9, "step", "plan" },
+				    { "Claims cost trend", 10, "step", "plan" },
+				    { "Commission rate change", 11, "step", "plan" },
+				    { "Admin cost change", 12, "step", "plan" },
+				    { "Next year's profit", 13, "total", "plan" },
 				    { "Actual result", 21, "total", "replay" },
 				    { "Price and customers", 22, "step", "replay" },
-				    { "Claim frequency", 23, "step", "replay" },
-				    { "Claims inflation", 24, "step", "replay" },
 				    { "Commission", 25, "step", "replay" },
 				    { "Admin", 26, "step", "replay" },
 				    { "With your changes", 27, "total", "replay" }

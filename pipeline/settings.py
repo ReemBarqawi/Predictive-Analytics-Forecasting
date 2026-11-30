@@ -124,6 +124,21 @@ def year_basis() -> str:
     return basis
 
 
+def premium_after_commission() -> bool:
+    """[business] premium_basis: "before_commission" (default; commission is an expense) or "after_commission"
+    (steps 01 and 20 take the commission off every policy's premium, so it is not deducted again)."""
+    basis = S.config.get("business", {}).get("premium_basis", "before_commission")
+    if basis not in ("before_commission", "after_commission"):
+        raise SystemExit(f"[business] premium_basis = '{basis}': use before_commission or after_commission")
+    return basis == "after_commission"
+
+
+def commission_expense(commission):
+    """The part of a commission amount or rate that is deducted as an expense: all of it when the premium is before
+    commission, none when the premium is already after it. The COMMISSION columns always hold the commission itself."""
+    return commission * (0.0 if premium_after_commission() else 1.0)
+
+
 def expected_claims_basis() -> str:
     """[pricing] expected_claims: "experience" or "model" (see config.toml)."""
     basis = S.config.get("pricing", {}).get("expected_claims", "model")
