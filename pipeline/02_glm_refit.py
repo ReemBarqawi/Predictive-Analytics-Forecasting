@@ -113,11 +113,12 @@ def load_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 # Feature engineering
 # =========================================================================
 def encode_features(df: pd.DataFrame, feature_cols: list[str],
-                    encoder_meta: dict | None = None) -> tuple[pd.DataFrame, dict]:
+                    encoder_meta: dict | None = None, claims=None) -> tuple[pd.DataFrame, dict]:
     """Rare-group + one-hot encode the rating factors with the shared encoder (pipeline/glm_encoder.py,
     plan H10): FIT when encoder_meta is None, else TRANSFORM with the saved levels and columns."""
     if encoder_meta is None:
-        return glm_encoder.fit(df, feature_cols, interactions=PRICING_INTERACTIONS)   # plan H4: step 04's form
+        return glm_encoder.fit(df, feature_cols, interactions=PRICING_INTERACTIONS,   # plan H4: step 04's form
+                               claims=claims)                                     # thin levels: the reference
     return glm_encoder.transform(df, encoder_meta), encoder_meta
 
 
@@ -173,7 +174,7 @@ def fit_frequency_model(freq: pd.DataFrame) -> dict:
     """
     _log("Fitting frequency model (Poisson GLM with log-exposure offset)")
 
-    X, encoder_meta = encode_features(freq, PRICING_FEATURES)
+    X, encoder_meta = encode_features(freq, PRICING_FEATURES, claims=freq["TOTAL_CLAIMS"])
     X_const = sm.add_constant(X)
     y = freq["TOTAL_CLAIMS"]
     offset = np.log(freq["FIT_CAR_YEARS"])          # plan H1: frequency per car-year
@@ -246,7 +247,7 @@ def fit_severity_model(sev: pd.DataFrame) -> dict:
     """Fit Gamma GLM with log link on ULTIMATE_CLAIM."""
     _log("Fitting severity model (Gamma GLM, log link, target = ULTIMATE_CLAIM)")
 
-    X, encoder_meta = encode_features(sev, PRICING_FEATURES)
+    X, encoder_meta = encode_features(sev, PRICING_FEATURES, claims=np.ones(len(sev)))
     X_const = sm.add_constant(X)
     y = sev["ULTIMATE_CLAIM"]
 

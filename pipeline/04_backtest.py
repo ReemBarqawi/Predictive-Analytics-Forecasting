@@ -195,7 +195,8 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
 
     # Fit frequency GLM
     try:
-        X_freq, enc_f = fit_encoder(freq_df, PRICING_FEATURES, interactions=INTERACTIONS)
+        X_freq, enc_f = fit_encoder(freq_df, PRICING_FEATURES, interactions=INTERACTIONS,
+                                    claims=freq_df["TOTAL_CLAIMS"])
         X_freq_c = sm.add_constant(X_freq, has_constant="add")
         freq_model = sm.GLM(
             freq_df["TOTAL_CLAIMS"],
@@ -222,7 +223,7 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
     for col in PRICING_FEATURES:
         sev_df[col] = sev_df[col].astype(str).replace({"nan": "Unknown"})
     try:
-        X_sev, enc_s = fit_encoder(sev_df, PRICING_FEATURES, interactions=INTERACTIONS)
+        X_sev, enc_s = fit_encoder(sev_df, PRICING_FEATURES, interactions=INTERACTIONS, claims=np.ones(len(sev_df)))
         X_sev_c = sm.add_constant(X_sev, has_constant="add")
         sev_model = sm.GLM(
             sev_df["ULTIMATE_CLAIM"],

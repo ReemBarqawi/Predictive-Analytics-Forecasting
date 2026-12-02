@@ -7,6 +7,10 @@ use it, so a model is always scored on the columns it was trained on.
   Levels     every value is read as text, in fitting and in scoring alike ("1" and 1 are the same level);
              missing -> "Unknown"
   Rare       a level with fewer than RARE_THRESHOLD rows in the training data -> "Other"
+  Thin       (2026-12-02) when the fit is given each row's claims, a level with fewer than MIN_LEVEL_CLAIMS claims
+             gets no factor of its own: it prices as the reference level. A level with few policies and no
+             claim otherwise gets a factor near zero and prices a later book at nothing (price model review:
+             brokers at the 2022 cut-offs, a coefficient of -21.7)
   Columns    one-hot; the reference (no column) is the level with the most training rows, ties to the first
              in text order (plan H4: relativities read against the commonest level, not an alphabetical
              one; an unpenalised GLM predicts the same either way). A column identical to an earlier one is
@@ -17,7 +21,8 @@ use it, so a model is always scored on the columns it was trained on.
   Scoring    the saved levels and columns are applied as they are: an unseen level is "Other", a missing
              training column is 0, an extra one is dropped
 
-encoder_meta = {"category_maps": {factor: {"kept": [levels], "threshold": n, "reference": level}},
+encoder_meta = {"category_maps": {factor: {"kept": [levels], "threshold": n, "reference": level,
+"as_reference": [thin levels]}},
 "interactions": [[a, b], ...], "columns": [...]}, stored with each model (02_glm_refit.save_model). Models saved
 before: their levels are read as text too, and their columns (first level dropped) are applied as saved.
 """
@@ -26,6 +31,7 @@ from __future__ import annotations
 import pandas as pd
 
 RARE_THRESHOLD = 30     # method constant
+MIN_LEVEL_CLAIMS = 30   # method constant (the same count as the rare rule, in claims)
 SEP = " x "             # interaction column name: "<column a> x <column b>"
 
 
@@ -35,9 +41,12 @@ def _text(series: pd.Series) -> tuple[pd.Series, pd.Series]:
     return series.astype(object).where(~missing, "").map(str), missing
 
 
-def _levels(series: pd.Series, kept: set) -> pd.Series:
+def _levels(series: pd.Series, kept: set, as_reference: list | None = None, reference=None) -> pd.Series:
     text, missing = _text(series)
-    return text.where(text.isin(kept), "Other").mask(missing, "Unknown")
+    out = text.where(text.isin(kept), "Other").mask(missing, "Unknown")
+    if as_reference:
+        out = out.where(~out.isin(set(as_reference)), reference)
+    return out
 
 
 def _drop_duplicate_columns(X: pd.DataFrame) -> pd.DataFrame:
@@ -72,9 +81,11 @@ def _interact(X: pd.DataFrame, pair: list[str], columns_of: dict) -> pd.DataFram
 
 
 def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHOLD,
-        interactions: list | None = None) -> tuple[pd.DataFrame, dict]:
+        interactions: list | None = None, claims=None,
+        min_claims: int = MIN_LEVEL_CLAIMS) -> tuple[pd.DataFrame, dict]:
     """Learn the levels and columns from the training rows; returns (design matrix, encoder_meta).
-    interactions: pairs of factors in feature_cols (plan H4)."""
+    interactions: pairs of factors in feature_cols (plan H4). claims: each row's claim count (frequency) or 1 per
+    row (severity); a level with fewer than min_claims of them prices as the reference level."""
     meta = {"category_maps": {}, "interactions": [list(p) for p in (interactions or [])], "columns": []}
     coded = {}
     for col in feature_cols:
@@ -84,7 +95,14 @@ def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHO
         coded[col] = _levels(df[col], set(kept))
         rows = coded[col].value_counts()
         reference = sorted(rows[rows == rows.max()].index)[0]
-        meta["category_maps"][col] = {"kept": kept, "threshold": threshold, "reference": reference}
+        thin = []
+        if claims is not None:
+            n = pd.Series(pd.Series(claims).to_numpy(), index=df.index).groupby(coded[col]).sum()
+            thin = sorted(str(k) for k, v in n.items() if v < min_claims and k != reference)
+            if thin:
+                coded[col] = coded[col].where(~coded[col].isin(set(thin)), reference)
+        meta["category_maps"][col] = {"kept": kept, "threshold": threshold, "reference": reference,
+                                      "as_reference": thin}
     X, columns_of = _dummies(pd.DataFrame(coded, index=df.index), feature_cols, meta)
     for pair in meta["interactions"]:
         cross = _interact(X, pair, columns_of)
@@ -97,8 +115,9 @@ def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHO
 def transform(df: pd.DataFrame, meta: dict) -> pd.DataFrame:
     """Apply saved levels and columns to new rows: the design matrix in the training column order."""
     cols = list(meta["category_maps"].keys())
-    coded = pd.DataFrame({c: _levels(df[c], {str(k) for k in meta["category_maps"][c]["kept"]}) for c in cols},
-                         index=df.index)
+    maps = meta["category_maps"]
+    coded = pd.DataFrame({c: _levels(df[c], {str(k) for k in maps[c]["kept"]}, maps[c].get("as_reference"),
+                                     maps[c].get("reference")) for c in cols}, index=df.index)
     X, columns_of = _dummies(coded, cols, meta)
     if meta.get("interactions"):
         X = pd.concat([X] + [_interact(X, p, columns_of) for p in meta["interactions"]], axis=1)
