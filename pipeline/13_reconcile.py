@@ -10,9 +10,10 @@ the amount (the optimizer works from policy records, so it differs from the earn
 """
 import sys
 
+import numpy as np
 import pandas as pd
 
-from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission
+from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, months_known, report_as_of
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 TOL_SAR = S.config["reconcile"]["tolerance_sar"]
@@ -104,9 +105,34 @@ base = optimal[(optimal["sensitivity_case"] == "base")
 # E4: the no-change book = renewals + new business. The renewal part is today's book x renewal (x trend for
 # claims); the new-business part is the forecast's, split by segment (step 07)
 ren = "nochange_renewal_" if "nochange_renewal_premium" in base else "nochange_"
-check_segments("optimizer", "Today premium", base[f"{ren}premium"] / renewal, now["EARNED_PREMIUM"])
-check_segments("optimizer", "Today claims", base[f"{ren}claims"] / (renewal * trend), now["ULTIMATE_CLAIMS"])
-check_segments("optimizer", "Today expenses", base[f"{ren}expenses"] / renewal, commission_expense(now["COMMISSION_SUM"]) + now["ADMIN_EXPENSE"])
+if months_known() < 12:
+    # P1-12: a part year. Step 09 prices the 12 months written to the as-of date, so its today book is checked
+    # against those policies: premium, commission + admin on it, and claims at each segment's reserving loss
+    # ratio over the book's policy years x trend (the model's own level where reserving has no row)
+    as_of = report_as_of()
+    pp = pd.read_csv(F / "fact_policy_pricing.csv", usecols=SEG + ["POLICY_YEAR", "POLICY_EFFECTIVE_DATE", "charged_premium",
+                     "EXPOSURE_YEARS", "COMMISSION", "expected_frequency_per_year", "expected_severity"],
+                     parse_dates=["POLICY_EFFECTIVE_DATE"], low_memory=False)
+    pp = pp[(pp["POLICY_EFFECTIVE_DATE"] > as_of - pd.DateOffset(years=1)) & (pp["POLICY_EFFECTIVE_DATE"] <= as_of)
+            & (pp["charged_premium"] > 0) & (pp["EXPOSURE_YEARS"] > 0)].dropna(subset=["expected_frequency_per_year", "expected_severity"])
+    book_prem = pp.groupby(SEG)["charged_premium"].sum()
+    model = (pp["EXPOSURE_YEARS"] * pp["expected_frequency_per_year"] * pp["expected_severity"]).groupby([pp[c] for c in SEG]).sum()
+    ult = pd.read_csv(F / "fact_claims_ultimate.csv")
+    ult = ult[ult["POLICY_YEAR"].isin(pp["POLICY_YEAR"].unique())].groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
+    lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).reindex(book_prem.index)
+    book_claims = (book_prem * lr * trend).where(lr.notna(), model.reindex(book_prem.index)) if experience else model
+    admin = S.config["business"]["admin_expense_rate"]
+    book_exp = commission_expense(pp.groupby(SEG)["COMMISSION"].sum().clip(lower=0)) + admin * book_prem
+    rate_b = (rates.set_index(SEG)["RENEWAL_RATE"].reindex(base.index).fillna(float(rates["PORTFOLIO_RATE"].iloc[0]))
+              if rates_path.exists() else renewal)
+    note = f"book written {(as_of - pd.DateOffset(years=1)).date()} to {as_of.date()}"
+    check_segments("optimizer", f"Today premium ({note})", base[f"{ren}premium"] / rate_b, book_prem)
+    check_segments("optimizer", "Today claims (same book)", base[f"{ren}claims"] / rate_b, book_claims)
+    check_segments("optimizer", "Today expenses (same book)", base[f"{ren}expenses"] / rate_b, book_exp)
+else:
+    check_segments("optimizer", "Today premium", base[f"{ren}premium"] / renewal, now["EARNED_PREMIUM"])
+    check_segments("optimizer", "Today claims", base[f"{ren}claims"] / (renewal * trend), now["ULTIMATE_CLAIMS"])
+    check_segments("optimizer", "Today expenses", base[f"{ren}expenses"] / renewal, commission_expense(now["COMMISSION_SUM"]) + now["ADMIN_EXPENSE"])
 if "nochange_nb_premium" in base:
     check("optimizer", "No-change book = renewals + new business",
           base["nochange_premium"].sum(), (base["nochange_renewal_premium"] + base["nochange_nb_premium"]).sum())
@@ -131,7 +157,12 @@ if len(books_opt):
     lnb = pd.read_csv(F / "fact_line_new_business.csv")
     for book, ob in books_opt[books_opt["sensitivity_case"] == "base"].groupby("BOOK"):
         yr = int(yrs.loc[book, "POLICY_YEAR"])
-        pb = lb[(lb["BOOK"] == book) & (lb["POLICY_YEAR"] == yr) & (lb["charged_premium"] > 0) & (lb["EXPOSURE_YEARS"] > 0)]
+        if months_known() < 12 and "POLICY_EFFECTIVE_DATE" in lb:      # P1-12: the same 12 months as step 09
+            eff = pd.to_datetime(lb["POLICY_EFFECTIVE_DATE"], errors="coerce"); as_of = report_as_of()
+            inbook = (eff > as_of - pd.DateOffset(years=1)) & (eff <= as_of)
+        else:
+            inbook = lb["POLICY_YEAR"] == yr
+        pb = lb[(lb["BOOK"] == book) & inbook & (lb["charged_premium"] > 0) & (lb["EXPOSURE_YEARS"] > 0)]
         ob = ob.set_index(SEG)
         own = lrates[lrates["BOOK"] == book]        # as the optimizer: a segment without a rate takes its book's
         fill = (float(own["PORTFOLIO_RATE"].iloc[0]) if len(own) else float(S.config["optimizer"]["baseline_renewal"]))
@@ -239,14 +270,8 @@ if (F / "fact_line_quality.csv").exists():
     if premium_after_commission():
         raw_p["TOTAL_PREMIUM"] = pd.to_numeric(raw_p["TOTAL_PREMIUM"]) - pd.to_numeric(raw_p["COMMISSION"]).fillna(0.0)
     raw_c = pd.read_parquet(S.raw_dir / "lines_claims.parquet", columns=["CLM_NO"])
-    # step 20 may add the reinsurance bordereau's policies to incomplete class-years (SOURCE_TABLE)
-    second = (lp["SOURCE_TABLE"] == "reinsurance bordereau") if "SOURCE_TABLE" in lp else pd.Series(False, index=lp.index)
-    added = float(lp.loc[second, "TOTAL_PREMIUM"].sum())
-    check("other lines", "Premium extracted + added from the bordereau = quality table",
-          float(raw_p["TOTAL_PREMIUM"].sum()) + added, lq["PREMIUM"].sum(),
-          f"{raw_p['TOTAL_PREMIUM'].sum():,.0f} + {added:,.0f}")
-    check("other lines", "Policies extracted + added from the bordereau = policy table",
-          float(len(raw_p) + second.sum()), float(len(lp)))
+    check("other lines", "Premium extracted = quality table", float(raw_p["TOTAL_PREMIUM"].sum()), lq["PREMIUM"].sum())
+    check("other lines", "Policies extracted = policy table", float(len(raw_p)), float(len(lp)))
     check("other lines", "Claims extracted = quality table", float(len(raw_c)), lq["CLAIMS"].sum())
     check("other lines", "Premium kept = quality table's used premium",
           lp.loc[lp["EXCLUDE_REASON"] == "", "TOTAL_PREMIUM"].sum(), lq["PREMIUM_USED"].sum())

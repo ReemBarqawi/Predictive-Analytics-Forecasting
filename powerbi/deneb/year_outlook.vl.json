@@ -1,0 +1,102 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "description": "P1-4 year outlook (Forecast page). Provider: Vega-Lite. Table fact_year_outlook_months, every field set to Don't summarize: MONTH, EARNED_PREMIUM, CLAIMS_COST, PERIOD_TYPE, YEAR, YEAR_PERIOD, YEAR_PREMIUM, YEAR_CLAIMS, YEAR_LOSS_RATIO, YEAR_CLAIMS_P10, YEAR_CLAIMS_P90, YEAR_LOSS_RATIO_P10, YEAR_LOSS_RATIO_P90, YEAR_MONTHS_ACTUAL, AS_OF_DATE. Actual months solid, forecast dashed (from the last actual month), a Today line at the as-of date, and each year's expected result with its P10-P90 range above it.",
+  "width": "container",
+  "height": "container",
+  "background": "#FFFFFF",
+  "config": {
+    "font": "Segoe UI",
+    "view": {"stroke": null},
+    "axis": {"labelColor": "#605E5C", "titleColor": "#605E5C", "gridColor": "#EDEBE9", "domainColor": "#C8C6C4", "labelFontSize": 11},
+    "legend": {"orient": "bottom", "labelColor": "#605E5C", "title": null, "labelFontSize": 11}
+  },
+  "data": {"name": "dataset"},
+  "transform": [
+    {"calculate": "toDate(datum['MONTH'] + '-01')", "as": "t"},
+    {"calculate": "datum['PERIOD_TYPE'] == 'actual' ? datum.t : null", "as": "tActual"},
+    {"joinaggregate": [{"op": "max", "field": "tActual", "as": "lastActual"}]},
+    {"fold": ["EARNED_PREMIUM", "CLAIMS_COST"], "as": ["series", "value"]},
+    {"calculate": "datum.series == 'EARNED_PREMIUM' ? 'Premium' : 'Claims'", "as": "Series"},
+    {"calculate": "format(datum.value / 1e6, ',.2f') + 'M'", "as": "valueText"}
+  ],
+  "encoding": {
+    "x": {"field": "t", "type": "temporal", "timeUnit": "yearmonth", "title": null,
+          "axis": {"format": "%b %Y", "labelAngle": 0, "tickCount": 8}}
+  },
+  "layer": [
+    {
+      "transform": [{"filter": "year(datum.t) > year(datum.lastActual) && month(datum.t) == 0"}],
+      "mark": {"type": "rule", "color": "#C8C6C4", "strokeWidth": 1},
+      "encoding": {"x": {"field": "t", "type": "temporal", "timeUnit": "yearmonth"}}
+    },
+    {
+      "transform": [{"filter": "datum['PERIOD_TYPE'] == 'actual'"}],
+      "mark": {"type": "line", "strokeWidth": 2.2, "point": {"size": 18}},
+      "encoding": {
+        "y": {"field": "value", "type": "quantitative", "title": "SAR per month",
+              "axis": {"labelExpr": "format(datum.value / 1e6, ',.2f') + 'M'"}},
+        "color": {"field": "Series", "type": "nominal",
+                  "scale": {"domain": ["Premium", "Claims"], "range": ["#1F4E79", "#C0504D"]}},
+        "tooltip": [
+          {"field": "t", "type": "temporal", "timeUnit": "yearmonth", "title": "Month", "format": "%b %Y"},
+          {"field": "Series", "title": "Series"},
+          {"field": "valueText", "title": "Actual"}
+        ]
+      }
+    },
+    {
+      "transform": [{"filter": "datum['PERIOD_TYPE'] == 'forecast' || +datum.t == +datum.lastActual"}],
+      "mark": {"type": "line", "strokeWidth": 2.2, "strokeDash": [5, 4], "point": {"size": 18, "filled": false}},
+      "encoding": {
+        "y": {"field": "value", "type": "quantitative"},
+        "color": {"field": "Series", "type": "nominal"},
+        "tooltip": [
+          {"field": "t", "type": "temporal", "timeUnit": "yearmonth", "title": "Month", "format": "%b %Y"},
+          {"field": "Series", "title": "Series"},
+          {"field": "valueText", "title": "Forecast"}
+        ]
+      }
+    },
+    {
+      "transform": [
+        {"aggregate": [{"op": "max", "field": "AS_OF_DATE", "as": "asof"}]},
+        {"calculate": "toDate(datum.asof)", "as": "tAsOf"},
+        {"calculate": "'Today: data to ' + timeFormat(datum.tAsOf, '%d %b %Y')", "as": "label"}
+      ],
+      "layer": [
+        {"mark": {"type": "rule", "color": "#323130", "strokeWidth": 1.5, "strokeDash": [2, 2]},
+         "encoding": {"x": {"field": "tAsOf", "type": "temporal"}}},
+        {"mark": {"type": "text", "align": "right", "dx": -4, "y": "height", "dy": -6, "fontSize": 11, "color": "#323130"},
+         "encoding": {"x": {"field": "tAsOf", "type": "temporal"}, "text": {"field": "label"}}}
+      ]
+    },
+    {
+      "transform": [
+        {"filter": "datum.series == 'CLAIMS_COST'"},
+        {"aggregate": [
+          {"op": "min", "field": "t", "as": "tStart"},
+          {"op": "max", "field": "YEAR_PERIOD", "as": "period"},
+          {"op": "max", "field": "YEAR_PREMIUM", "as": "prem"},
+          {"op": "max", "field": "YEAR_CLAIMS", "as": "claims"},
+          {"op": "max", "field": "YEAR_LOSS_RATIO", "as": "lr"},
+          {"op": "max", "field": "YEAR_CLAIMS_P10", "as": "c10"},
+          {"op": "max", "field": "YEAR_CLAIMS_P90", "as": "c90"},
+          {"op": "max", "field": "YEAR_LOSS_RATIO_P10", "as": "l10"},
+          {"op": "max", "field": "YEAR_LOSS_RATIO_P90", "as": "l90"},
+          {"op": "max", "field": "YEAR_MONTHS_ACTUAL", "as": "known"}],
+         "groupby": ["YEAR"]},
+        {"calculate": "datum.YEAR + (datum.period == 'NEXT_YEAR' ? ' forecast' : (datum.known >= 12 ? ' actual' : ' expected (' + datum.known + ' months actual + forecast)'))", "as": "head"},
+        {"calculate": "'Premium ' + format(datum.prem / 1e6, ',.2f') + 'M   Claims ' + format(datum.claims / 1e6, ',.2f') + 'M   Loss ratio ' + format(datum.lr, '.2%')", "as": "line1"},
+        {"calculate": "isValid(datum.c10) && datum.c10 > 0 ? 'Range P10-P90: claims ' + format(datum.c10 / 1e6, ',.2f') + 'M to ' + format(datum.c90 / 1e6, ',.2f') + 'M, loss ratio ' + format(datum.l10, '.2%') + ' to ' + format(datum.l90, '.2%') : ''", "as": "line2"}
+      ],
+      "layer": [
+        {"mark": {"type": "text", "align": "left", "baseline": "top", "dx": 6, "y": 2, "fontSize": 12, "fontWeight": "bold", "color": "#323130"},
+         "encoding": {"x": {"field": "tStart", "type": "temporal"}, "text": {"field": "head"}}},
+        {"mark": {"type": "text", "align": "left", "baseline": "top", "dx": 6, "y": 18, "fontSize": 11, "color": "#323130"},
+         "encoding": {"x": {"field": "tStart", "type": "temporal"}, "text": {"field": "line1"}}},
+        {"mark": {"type": "text", "align": "left", "baseline": "top", "dx": 6, "y": 32, "fontSize": 10, "color": "#605E5C"},
+         "encoding": {"x": {"field": "tStart", "type": "temporal"}, "text": {"field": "line2"}}}
+      ]
+    }
+  ]
+}

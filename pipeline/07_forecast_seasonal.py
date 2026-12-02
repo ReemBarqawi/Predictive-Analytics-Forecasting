@@ -56,7 +56,7 @@ import numpy as np
 import pandas as pd
 
 from large_claims import above, motor_caps
-from settings import S, year_basis, expected_claims_basis, current_year
+from settings import S, year_basis, expected_claims_basis, current_year, report_as_of, months_known
 from development import DEV_DIAGONALS, TRIANGLES, cdf, cumulative, valuation_quarter
 from holiday_effects import HolidayEffects
 import premium_drivers
@@ -1445,6 +1445,139 @@ def write_report(history: pd.DataFrame, fc: pd.DataFrame, scores: pd.DataFrame, 
 # =========================================================================
 # Entry point
 # =========================================================================
+# =========================================================================
+# P1-12: year outlook (actual so far + rest of the year, then the whole next year)
+# =========================================================================
+OUTLOOK_BAND = (0.10, 0.90)        # method constant: the range shown is the 10th to 90th percentile of past misses
+OUTLOOK_MIN_SAME_LENGTH = 6        # past misses of the same rest-of-year length needed to use only those (else all lengths)
+# The ranges come from the latest past origins only (as the model choice: WINDOW_TEST_ORIGINS); older origins
+# describe a different book (the early years grew fast and miss far more).
+
+
+def outlook_horizon(origin: pd.Period) -> int:
+    """Months from the origin to the end of the next calendar year (June: 6 + 12 = 18; December: 12)."""
+    return 24 - origin.month
+
+
+def outlook_misses(full_history, cohorts, model, months, drivers, large_loss, claims_method,
+                   shown_history, written: bool, scale: float) -> pd.DataFrame:
+    """Actual / forecast of every past origin's rest-of-year and next-year totals, each forecast made exactly as
+    the live one (same model and choices, only the history up to its origin), on the basis the page shows."""
+    last = full_history.index[-1]
+    rows = []
+    usable = [o for o in backtest_origins(full_history) if o + outlook_horizon(o) <= last][-WINDOW_TEST_ORIGINS:]
+    for o in usable:
+        n = outlook_horizon(o)
+        context = full_history.loc[:o] if months is None else full_history.loc[o - months + 1:o]
+        p = forecast(model, context, cohorts, n, drivers, large_loss, claims_method)
+        prem = p["WRITTEN_PREMIUM"] if written else p["EARNED_PREMIUM"]
+        claims = p["COST_RATE"] * prem * scale
+        act = shown_history.reindex(p.index)
+        for part, sel in (("REST_OF_YEAR", p.index.year == o.year), ("NEXT_YEAR", p.index.year == o.year + 1)):
+            if not sel.any():
+                continue
+            fp, fcl = float(prem[sel].sum()), float(claims[sel].sum())
+            ap, acl = float(act["EARNED_PREMIUM"][sel].sum()), float(act["CLAIMS_COST"][sel].sum())
+            if min(fp, fcl, ap) <= 0:
+                continue
+            rows.append({"ORIGIN": str(o), "PART": part, "MONTHS": int(sel.sum()), "PREMIUM": ap / fp,
+                         "CLAIMS": acl / fcl, "LOSS_RATIO": (acl / ap) / (fcl / fp)})
+    return pd.DataFrame(rows)
+
+
+def year_outlook(full_history, history, shown_history, cohorts, model, months, drivers, large_loss,
+                 claims_method, scale) -> None:
+    """fact_year_outlook.csv: the current year = actual to the data's last complete month + forecast for the rest,
+    and the next calendar year, each with its range from past misses (P10-P90) and the past median miss (bias).
+    fact_year_outlook_months.csv: the same by month, for the chart (actual, then forecast to the next year's end)."""
+    written = year_basis() == "written_year"
+    origin = full_history.index[-1]
+    cy = current_year()[1]
+    if origin.year != cy and not (origin.year == cy + 1 and origin.month == 12):
+        _log(f"year outlook: the data's last complete month {origin} is not in the current year {cy}; "
+             "the outlook starts from the data")
+    n = max(outlook_horizon(origin), 12)
+    fc_long = forecast(model, history, cohorts, n, drivers, large_loss, claims_method)
+    shown_long = written_month_view(full_history, fc_long)[1] if written else fc_long
+    shown_long = shown_long.assign(CLAIMS_COST=shown_long["CLAIMS_COST"] * scale,
+                                   CLAIM_COUNT=shown_long["CLAIM_COUNT"] * scale)
+    misses = outlook_misses(full_history, cohorts, model, months, drivers, large_loss, claims_method,
+                            shown_history, written, scale)
+    misses.to_csv(FACTS_DIR / "fact_year_outlook_misses.csv", index=False, encoding="utf-8")
+
+    def band_for(part, length):
+        m = misses[misses["PART"] == part] if len(misses) else misses
+        same = m[m["MONTHS"] == length] if len(m) else m
+        m = same if len(same) >= OUTLOOK_MIN_SAME_LENGTH else m
+        if not len(m):
+            return {}, 0
+        q = {s: (float(m[s].quantile(OUTLOOK_BAND[0])), float(m[s].quantile(OUTLOOK_BAND[1])), float(m[s].median()))
+             for s in ("PREMIUM", "CLAIMS", "LOSS_RATIO")}
+        return q, len(m)
+
+    ytd = shown_history[(shown_history.index.year == cy) & (shown_history.index <= origin)]
+    rest = shown_long[shown_long.index.year == cy]
+    nxt = shown_long[shown_long.index.year == (cy + 1)]
+    rows = []
+
+    def add(period, frame, part=None, fixed=None, length=None):
+        prem, cl, cnt = (float(frame[c].sum()) for c in ("EARNED_PREMIUM", "CLAIMS_COST", "CLAIM_COUNT"))
+        row = {"YEAR": cy + (1 if period == "NEXT_YEAR" else 0), "PERIOD": period, "MONTHS": len(frame),
+               "PREMIUM": prem, "CLAIMS": cl, "CLAIM_COUNT": cnt, "LOSS_RATIO": cl / prem if prem > 0 else np.nan}
+        if part:
+            q, k = band_for(part, length or len(frame))
+            fp, fcl = (fixed or (0.0, 0.0))
+            vp, vc = prem - fp, cl - fcl            # the forecast part (the actual part has no range)
+            for s, v, base in (("PREMIUM", vp, fp), ("CLAIMS", vc, fcl)):
+                if s in q:
+                    row[f"{s}_P10"], row[f"{s}_P90"] = base + v * q[s][0], base + v * q[s][1]
+                    row[f"PAST_MEDIAN_{s}"] = q[s][2]
+            if "LOSS_RATIO" in q and prem > 0:
+                lr_f = vc / vp if vp > 0 else np.nan
+                row["LOSS_RATIO_P10"] = (fcl + vp * lr_f * q["LOSS_RATIO"][0]) / prem
+                row["LOSS_RATIO_P90"] = (fcl + vp * lr_f * q["LOSS_RATIO"][1]) / prem
+                row["PAST_MEDIAN_LOSS_RATIO"] = q["LOSS_RATIO"][2]
+            row["N_PAST_ORIGINS"] = k
+        rows.append(row)
+
+    add("YEAR_TO_DATE", ytd)
+    if len(rest):
+        add("REST_OF_YEAR", rest, "REST_OF_YEAR")
+        both = pd.concat([ytd[["EARNED_PREMIUM", "CLAIMS_COST", "CLAIM_COUNT"]], rest[["EARNED_PREMIUM", "CLAIMS_COST", "CLAIM_COUNT"]]])
+        add("FULL_YEAR", both, "REST_OF_YEAR", length=len(rest),
+            fixed=(float(ytd["EARNED_PREMIUM"].sum()), float(ytd["CLAIMS_COST"].sum())))
+    else:
+        add("FULL_YEAR", ytd)
+    add("NEXT_YEAR", nxt, "NEXT_YEAR")
+    out = pd.DataFrame(rows).assign(AS_OF=str(report_as_of().date()), DATA_LAST_MONTH=str(origin),
+                                    MONTHS_KNOWN=months_known(), BASIS=year_basis(), MODEL=LABEL[model])
+    out.to_csv(FACTS_DIR / "fact_year_outlook.csv", index=False, encoding="utf-8")
+    monthly = pd.concat([ytd.assign(PERIOD_TYPE="actual"), pd.concat([rest, nxt]).assign(PERIOD_TYPE="forecast")])
+    monthly = monthly[["EARNED_PREMIUM", "CLAIMS_COST", "CLAIM_COUNT", "PERIOD_TYPE"]].rename_axis("MONTH").reset_index()
+    # P1-4: each month carries its year's outlook (the current year's full year, or next year) and the as-of date,
+    # so the chart needs this one table
+    monthly["YEAR"] = monthly["MONTH"].dt.year
+    yearly = out[out["PERIOD"].isin(["FULL_YEAR", "NEXT_YEAR"])].set_index("YEAR")
+    for src, col in (("PERIOD", "YEAR_PERIOD"), ("PREMIUM", "YEAR_PREMIUM"), ("CLAIMS", "YEAR_CLAIMS"),
+                     ("LOSS_RATIO", "YEAR_LOSS_RATIO"), ("CLAIMS_P10", "YEAR_CLAIMS_P10"), ("CLAIMS_P90", "YEAR_CLAIMS_P90"),
+                     ("LOSS_RATIO_P10", "YEAR_LOSS_RATIO_P10"), ("LOSS_RATIO_P90", "YEAR_LOSS_RATIO_P90"),
+                     ("MONTHS", "YEAR_MONTHS")):
+        monthly[col] = monthly["YEAR"].map(yearly[src]) if src in yearly else np.nan
+    monthly["YEAR_MONTHS_ACTUAL"] = monthly["YEAR"].map(monthly[monthly["PERIOD_TYPE"] == "actual"].groupby("YEAR").size()).fillna(0).astype(int)
+    monthly["AS_OF_DATE"] = str(report_as_of().date())
+    monthly.assign(MONTH=monthly["MONTH"].astype(str)).to_csv(FACTS_DIR / "fact_year_outlook_months.csv",
+                                                              index=False, encoding="utf-8")
+    for r in out.itertuples():
+        rng = (f" (P10-P90 {r.CLAIMS_P10 / 1e6:,.1f}M to {r.CLAIMS_P90 / 1e6:,.1f}M)"
+               if hasattr(r, "CLAIMS_P10") and r.CLAIMS_P10 == r.CLAIMS_P10 else "")
+        _log(f"outlook {r.YEAR} {r.PERIOD} ({r.MONTHS} months): premium {r.PREMIUM / 1e6:,.1f}M, claims "
+             f"{r.CLAIMS / 1e6:,.1f}M{rng}, loss ratio {r.LOSS_RATIO:.1%}")
+    if len(misses):
+        _log("outlook past misses (actual / forecast, median): " + ", ".join(
+            f"{p} premium {g['PREMIUM'].median():.2f}, claims {g['CLAIMS'].median():.2f} ({len(g)} origins)"
+            for p, g in misses.groupby("PART")))
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     monthly, first_premium, data_end = load_monthly()
@@ -1596,6 +1729,10 @@ def main() -> None:
     misses = total_misses(bt_page, model, shown_history, year_basis() == "written_year", scale)
     misses.to_csv(FACTS_DIR / "fact_forecast_total_miss.csv", index=False, encoding="utf-8")
     _log(f"card ranges: {misses.groupby('HORIZON')['ORIGIN'].nunique().to_dict()} origins by horizon")
+
+    # P1-12: the current year's outlook (actual so far + the rest of the year) and the whole next year
+    year_outlook(full_history, history, shown_history, cohorts, model, months, drivers, large_loss,
+                 claims_method, scale)
 
     # Input check: the premium rebuilt from policy dates must equal fact_earned_premium
     premium_check = float(cohorts.sum().reindex(history.index, fill_value=0.0).sum()

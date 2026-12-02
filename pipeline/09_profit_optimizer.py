@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 # ------------------------------------------------------------------ CONFIG
-from settings import S, is_motor, expected_claims_basis, commission_expense  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, commission_expense, current_year, months_known, report_as_of  # folders + motor classes for the active data source
 BASE = str(S.facts_dir)
 if len(sys.argv) > 1:               # allows: python pipeline/09_profit_optimizer.py <folder>
     BASE = sys.argv[1]
@@ -129,8 +129,20 @@ def load_policies(a, path=None, book=None, experience=True):
         df = df[df["BOOK"] == book].copy()
     years = sorted(df["POLICY_YEAR"].dropna().unique().astype(int))
     complete = complete_years(df) if "POLICY_EFFECTIVE_DATE" in df else []
+    cy = current_year()[1]
     if a["policy_year"]:
         yr = a["policy_year"]
+    elif months_known() < 12 and cy not in complete and "POLICY_EFFECTIVE_DATE" in df:
+        # P1-12: a part year. Next year's renewals are this year's policies, half not yet written, so the book is
+        # the 12 months written to the as-of date (part of last year and this year so far), labelled this year.
+        as_of = report_as_of()
+        eff = pd.to_datetime(df["POLICY_EFFECTIVE_DATE"], errors="coerce")
+        df = df[(eff > as_of - pd.DateOffset(years=1)) & (eff <= as_of)].copy()
+        print(f"Policy years in file: {years[0]}-{years[-1]}; current year {cy} has {months_known()} months -> "
+              f"book = policies written {(as_of - pd.DateOffset(years=1)).date()} to {as_of.date()} "
+              f"(policy years {sorted(df['POLICY_YEAR'].unique().astype(int))}), priced for {cy + 1}")
+        yr = cy
+        return _prepare_book(df, a, book, experience), yr
     elif complete:
         yr = complete[-1]
     else:
@@ -139,6 +151,10 @@ def load_policies(a, path=None, book=None, experience=True):
     print(f"Policy years in file: {years[0]}-{years[-1]}, complete: "
           f"{', '.join(map(str, complete)) or 'none'}  -> using {yr}")
     df = df[df["POLICY_YEAR"] == yr].copy()
+    return _prepare_book(df, a, book, experience), yr
+
+
+def _prepare_book(df, a, book, experience):
     n_raw = len(df)
     # drop cancellations / negative premium / zero exposure (same logic as 'Total Charged Premium')
     df = df[(df["charged_premium"] > 0) & (df["EXPOSURE_YEARS"] > 0)].copy()
@@ -162,7 +178,7 @@ def load_policies(a, path=None, book=None, experience=True):
     df["risk_pct"] = (df.groupby(SEG)["pure_premium_per_year"]
                         .rank(pct=True, method="average"))
     df["p0"] = renewal_rates(df, a, a.get("renewal_path"), book)
-    return df, yr
+    return df
 
 
 def load_new_business(path=None, book=None):

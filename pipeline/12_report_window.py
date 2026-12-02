@@ -28,7 +28,7 @@ import sys
 
 import pandas as pd
 
-from settings import S, current_year, year_basis, expected_claims_basis
+from settings import S, current_year, year_basis, expected_claims_basis, report_as_of, months_known
 
 # Columns of fact_policy_pricing the dashboard uses: the segment keys of its relationships,
 # the year and the cancelled flag (measure "BM Total Policies").
@@ -79,6 +79,10 @@ out = pd.DataFrame([{
     "GLIDE_UW_SHARE_MONTH_9": S.config["levers"]["glide_uw_share_month_9"],
     "ANNUAL_GROWTH_DEFAULT": S.config["forecast"]["annual_growth_default"],
     **{key.upper(): value for key, value in S.config["report_tiers"].items()},
+    # P1-12 (added last): the date the report describes and the complete months of the current year it holds;
+    # MONTHS_KNOWN < 12 = a part year (actual so far + forecast for the rest: fact_year_outlook.csv)
+    "AS_OF_DATE": report_as_of().date().isoformat(),
+    "MONTHS_KNOWN": months_known(),
 }])
 path = S.dims_dir / "dim_report_window.csv"
 out.to_csv(path, index=False, encoding="utf-8")

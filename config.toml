@@ -32,6 +32,7 @@ reports_dir = "data/real/reports"
 motor_classes = ["Motor Private", "Motor Commercial", "Motor Rent a Car"]
 
 [report]
+as_of_date = "2024-12-31"   # P1-12: the date the pages describe; empty = the data's cut-off (mid-year: actual so far + forecast). Kept on full-year 2024 until a newer extract (user, 2026-12-02)
 # How many policy years Power BI loads, ending at the current year. The current year is worked out
 # from the data (the last calendar year the claims reach to its end), so it moves forward on its own.
 # The models always use the full history; only the dashboard is limited. Forecast months are kept.
@@ -264,6 +265,13 @@ duplicate_seconds = 10       # the same values saved again by the same user with
 # so the scenario shows on the next click. Report Server cannot mix DirectQuery with import tables (tried 2026-11-29),
 # so the published report shows new scenarios after its scheduled refresh.
 refresh_desktop = true
+# After each save, also refresh the published report on Report Server (tools/refresh_scenarios_server.ps1): the whole
+# model, so it takes a while; the save page says when to press F5. Needs, per machine in config.local.toml,
+# report_portal_url (the web portal, e.g. "http://server/Reports", not the ReportServer address) and report_path
+# (e.g. "/clean model"), and once: tools/setup_report_server_refresh.ps1 (saved sign-in + refresh plan).
+refresh_report_server = false
+report_portal_url = ""
+report_path = ""
 # Presets shown beside the saved ones, every run. "No change" (every slider at 0%, base price reaction) is always there.
 # [DEMO DEFAULT 2026-11-29, decision pack D8: reset with the manager] Values are shares (0.05 = +5%). Leave a slider
 # out for 0. price_case is one of [optimizer.sensitivity_cases]; price_change must be on the optimizer's price grid.

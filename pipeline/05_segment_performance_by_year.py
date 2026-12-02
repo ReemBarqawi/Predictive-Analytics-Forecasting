@@ -29,9 +29,9 @@ import numpy as np
 import pandas as pd
 
 # ---- settings -------------------------------------------------------------
-from settings import S, is_motor, expected_claims_basis, current_year, commission_expense  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, last_full_year, commission_expense  # folders + motor classes for the active data source
 FACTS = Path(sys.argv[1]) if len(sys.argv) > 1 else S.facts_dir
-LATEST_MATURE_YEAR = current_year()[1] - 1      # years after this use model-expected claims
+LATEST_MATURE_YEAR = last_full_year() - 1      # years after this use model-expected claims (P1-12: a part year is never mature)
 ADMIN_RATE = S.config["business"]["admin_expense_rate"]
 RISK_MARGIN = S.config["business"]["risk_margin_rate"]
 FULL_CRED_CLAIMS, PARTIAL_CRED_CLAIMS = S.config["credibility"]["full_claims"], S.config["credibility"]["partial_claims"]

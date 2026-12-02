@@ -104,16 +104,43 @@ def valuation_date() -> date:
     return date.today()
 
 
-def current_year():
-    """The data cut-off and the current policy year: the last calendar year the claims reach to its
-    end (claims to 18 Jan 2025 -> 2024). Every step that reports "the current year" uses this, so
-    the dashboard pages describe the same book. Returns (cutoff Timestamp, year)."""
+def data_cutoff():
+    """The data's cut-off: the latest accident date in fact_claim."""
     import pandas as pd
     acc = pd.read_csv(S.facts_dir / "fact_claim.csv", usecols=["ACC_DATE"], parse_dates=["ACC_DATE"])["ACC_DATE"]
     cutoff = acc.max()
     if pd.isna(cutoff):
         raise SystemExit("fact_claim.csv has no accident dates: cannot tell which year is current.")
-    return cutoff, cutoff.year if (cutoff.month, cutoff.day) == (12, 31) else cutoff.year - 1
+    return cutoff
+
+
+def report_as_of():
+    """P1-12: the date the report describes. [report] as_of_date when set (a company keeps a complete year on its
+    pages until it chooses to move), else the data's cut-off. Never after the data's cut-off."""
+    import pandas as pd
+    cutoff = data_cutoff()
+    cfg = S.config.get("report", {}).get("as_of_date") or ""
+    return min(pd.Timestamp(cfg), cutoff) if cfg else cutoff
+
+
+def current_year():
+    """P1-12: the data cut-off and the current year = the year of the report's as-of date (report_as_of). At a
+    mid-year cut (30 June 2026) the current year is 2026 with 6 months known (months_known); the year's result is
+    actual so far + the forecast for the rest of it. Every step that reports "the current year" uses this, so
+    the pages describe the same book. Returns (data cutoff Timestamp, year)."""
+    return data_cutoff(), report_as_of().year
+
+
+def months_known() -> int:
+    """P1-12: complete months of the current year in the data (0-12); the as-of month counts at its last day."""
+    a = report_as_of()
+    return a.month if a.is_month_end else a.month - 1
+
+
+def last_full_year() -> int:
+    """The last calendar year the data covers to its end (the old current year): for steps that need a whole year."""
+    a = report_as_of()
+    return a.year if (a.month, a.day) == (12, 31) else a.year - 1
 
 
 def year_basis() -> str:
