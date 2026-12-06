@@ -107,6 +107,13 @@ ref table 'CD Large Claims'
 ref table 'WI New Business Growth'
 ref table 'WI Stress Claims'
 ref table dim_scenario
+ref table 'SL Price'
+ref table 'SL Commission'
+ref table 'SL Admin'
+ref table 'SL NB Growth'
+ref table 'SL Frequency'
+ref table 'SL Inflation'
+ref table 'SL Case'
 
 ref cultureInfo en-US
 

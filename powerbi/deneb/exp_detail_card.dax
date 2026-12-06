@@ -1,13 +1,16 @@
 -- Detail card of the Expected profitability page, for the HTML Content visual (about 400 x 540). Follows the cell
--- selected in the Deneb matrix: current year against next year if nothing changes. Full premium (before commission);
--- result = premium - claims, both years. Commission is shown for information and not deducted.
+-- selected in the Deneb matrix: current year against next year if nothing changes. Premium on the run's basis (P1-25);
+-- result = premium - claims - commission - admin, both years, the same as the pricing pages (manager rule 2026-11-26:
+-- commission and admin all in or all out; their rows show only when the company deducts them).
 VAR textScale = "1"     /* grows every font */
 VAR c0 = [Today Claims]
 VAR m0 = [WI Rp Actual Commission]
-VAR p0 = [Today Premium]     /* full premium, before commission */
-VAR r0 = p0 - c0
+VAR a0 = [Admin Expense]
+VAR p0 = [Today Premium]     /* premium on the run's basis (P1-25) */
+VAR r0 = p0 - c0 - m0 - a0
 VAR c1 = [Exp Claims]
 VAR m1 = [Exp Commission]
+VAR a1 = [Exp Admin]
 VAR p1 = [Exp Premium]
 VAR r1 = [Exp Result]
 VAR hasNow = NOT ISBLANK ( p0 ) && p0 > 0
@@ -23,8 +26,8 @@ VAR chg = IF ( MIN ( ABS ( r0 ), ABS ( r1 ) ) >= 1000000, ROUND ( r1, -4 ) - ROU
 VAR amounts =
     ADDCOLUMNS (
         UNION (
-            ROW ( "k", "p0", "v", p0 ), ROW ( "k", "c0", "v", - c0 ), ROW ( "k", "m0", "v", m0 ), ROW ( "k", "r0", "v", r0 ),
-            ROW ( "k", "p1", "v", p1 ), ROW ( "k", "c1", "v", - c1 ), ROW ( "k", "m1", "v", m1 ), ROW ( "k", "r1", "v", r1 ),
+            ROW ( "k", "p0", "v", p0 ), ROW ( "k", "c0", "v", - c0 ), ROW ( "k", "m0", "v", - m0 ), ROW ( "k", "a0", "v", - a0 ), ROW ( "k", "r0", "v", r0 ),
+            ROW ( "k", "p1", "v", p1 ), ROW ( "k", "c1", "v", - c1 ), ROW ( "k", "m1", "v", - m1 ), ROW ( "k", "a1", "v", - a1 ), ROW ( "k", "r1", "v", r1 ),
             ROW ( "k", "chg", "v", ABS ( chg ) )
         ),
         "t",
@@ -78,15 +81,17 @@ VAR moneyRows =
     CONCATENATEX (
         UNION (
             ROW ( "o", 1, "l", "Premium", "key", "p" ), ROW ( "o", 2, "l", "Expected final claims", "key", "c" ),
-            ROW ( "o", 3, "l", "Result", "key", "r" ), ROW ( "o", 4, "l", "Commission <small>from data, not deducted</small>", "key", "m" )
+            ROW ( "o", 3, "l", "Commission", "key", "m" ), ROW ( "o", 4, "l", "Admin expenses", "key", "a" ),
+            ROW ( "o", 5, "l", "Result", "key", "r" )
         ),
         VAR k = [key]
         VAR ta = MAXX ( FILTER ( txt, [k] = k & "0" ), IF ( k = "r", [t], [u] ) )
         VAR tb = MAXX ( FILTER ( txt, [k] = k & "1" ), IF ( k = "r", [t], [u] ) )
-        RETURN "<tr" & IF ( k = "r", " class='s'" ) & "><td>" & [l] & "</td><td>" & IF ( hasNow, ta, "&ndash;" ) & "</td><td>" & tb & "</td></tr>",
+        RETURN IF ( ( k = "m" && NOT [Incl Commission] ) || ( k = "a" && NOT [Incl Admin] ), "", "<tr" & IF ( k = "r", " class='s'" ) & "><td>" & [l] & "</td><td>" & IF ( hasNow, ta, "&ndash;" ) & "</td><td>" & tb & "</td></tr>" ),
         "", [o], ASC
     )
-VAR lr = "<tr><td>Loss ratio <small>claims / premium</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1, p1 ), "0.00%" ) & "</td></tr>"
+VAR lr = IF ( [Show Expenses], "<tr><td>Loss ratio <small>claims / premium</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1, p1 ), "0.00%" ) & "</td></tr>" )
+    & "<tr><td>Combined ratio <small>" & IF ( [Show Expenses], "(claims + expenses) / premium", "claims / premium" ) & "</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0 + m0 + a0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1 + m1 + a1, p1 ), "0.00%" ) & "</td></tr>"
 VAR css =
     "<style>*{box-sizing:border-box;margin:0}.x{--f:" & textScale & ";font:calc(13px*var(--f)) 'Segoe UI',Arial,sans-serif;color:#1A1A1A;background:#fff;height:100%;padding:14px 18px;display:flex;flex-direction:column;gap:14px}.lb{position:relative;height:calc(18px*var(--f))}.lb span{position:absolute;white-space:nowrap;color:#5C5C5C}.tr{position:relative;height:46px;margin:2px 0}.tr>*{position:absolute}.tr i{top:0;bottom:0}.tr u{top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#1A1A1A}.tr em{bottom:2px;font-style:normal;font-weight:600;font-size:calc(11px*var(--f));line-height:1.1}.tr s{top:21px;height:4px;background:#B3B3B3}.tr q{top:14px;width:18px;height:18px;margin-left:-9px;border-radius:50%;quotes:none}.tr q:before,.tr q:after{content:none}.tr .h{top:15px;width:16px;height:16px;margin-left:-8px;background:transparent;border:2.5px solid #1A1A1A}.k{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.k.o{border:2px solid #1A1A1A;background:none}.vd{font-weight:600;font-size:calc(16px*var(--f));display:flex;flex-direction:column;align-items:flex-start;gap:9px}.pl{color:#fff;padding:3px 14px;border-radius:14px;font-size:calc(17px*var(--f))}.x table{border-collapse:collapse;width:100%}.x td,.x th{padding:calc(4px*var(--f)) 0;text-align:right;border-bottom:1px solid #EFEFEF;font-variant-numeric:tabular-nums}.x th{color:#5C5C5C;font-weight:400;font-size:calc(12px*var(--f))}.x td:first-child{text-align:left}.x td:last-child{font-weight:600}.x .s td{font-weight:700;border-top:1px solid #8C8C8C;border-bottom:1px solid #8C8C8C}.x small{color:#5C5C5C}.ft{margin-top:auto;color:#5C5C5C;font-size:calc(12px*var(--f));line-height:1.4}</style>"
 RETURN

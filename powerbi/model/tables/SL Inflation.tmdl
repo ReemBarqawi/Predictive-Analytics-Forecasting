@@ -1,0 +1,14 @@
+/// Saved-scenario link only: the scenario's claims inflation (same values as the slider).
+table 'SL Inflation'
+	lineageTag: 2fb332b4-1c88-4e61-b368-bfeeb3b9b8d5
+
+	column 'Scenario claims inflation'
+		formatString: +0.00%;-0.00%;0.00%
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Scenario claims inflation]
+
+	partition 'SL Inflation' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( 'WI Claims Inflation', "Scenario claims inflation", 'WI Claims Inflation'[Claims inflation] )
+

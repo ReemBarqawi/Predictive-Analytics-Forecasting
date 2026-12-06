@@ -3,6 +3,44 @@
 A scenario is one value for each What-If slider. Picking one in the report's **Scenario** slicer sets the What-If page
 (and every measure that reads the What-If inputs or `Rec Case`) to it. Nothing picked = the sliders.
 
+## Opening a saved scenario: the link design (chosen 2026-12-03)
+
+On Report Server the Scenario slicer only shows scenarios that existed at the report's last refresh (the model is
+import; Report Server cannot mix DirectQuery with import, nor refresh one table). So a scenario is opened by a
+**link**, not by a row in the model:
+
+```
+What-If page "Save as scenario" ─► save page (name) ─► dbo.Scenarios ─► step 27 builds the scenario's link
+                                                                         └─► dbo.ScenarioLinks
+"Saved Scenarios" paginated report ◄── dbo.vScenarioList (read live every time it opens)
+      └─ click a name ─► the Power BI report?filter=<each slider = its value> and <case> and <segment>
+                         ─► every page uses the scenario; the sliders show its values
+```
+
+- **No refresh, no saved sign-in on the Power BI report.** Every allowed value is already in the model; the link
+  only picks them.
+- **The SL tables** (`SL Price`, `SL Commission`, `SL Admin`, `SL NB Growth`, `SL Frequency`, `SL Inflation`,
+  `SL Case`): calculated copies of the sliders' values (and dim_case) that no slicer uses. The link filters these,
+  not the slider tables: each slider keeps a saved selection (0) in the report, and a link filter on the same column
+  is combined with it and matches nothing (found 2026-12-03: the page opened with no values). The six `WI ... Value`
+  inputs and `Rec Case` read: the dropdown scenario, else the link's value (when an SL table is filtered), else the
+  slider. `WI Link Scenario` says whether the report was opened from a link; `WI Scenario Banner` then names the values.
+- **The link** (`27_scenarios.report_link`): the seven SL columns and the parts of SCOPE that were picked
+  (`dim_zone_summary[ZONE]`, `dim_business_class[CLASS_DESC]`, `dim_product[POLICY_TYPE_DESC]`). Names with spaces
+  are written `_x0020_`. Tested on Report Server 2026-12-03: a 10-filter link applied on every page.
+- **The list:** `powerbi/paginated/Saved Scenarios.rdl` (presets first, then saved newest first; a "Saved by"
+  filter). Windows sign-in of the viewer (integrated security), like Management Alerts. Publish or replace it:
+  `powershell -ExecutionPolicy Bypass -File tools\publish_paginated.ps1 -Rdl "powerbi\paginated\Saved Scenarios.rdl"`
+- **Settings** `[scenarios]`: `report_url` (the Power BI report the links open) and `list_url` (the list; the save
+  page links to it), per machine in `config.local.toml`. Step 27 rewrites the links on every run and every save.
+- **Limits:** a link sets one set of values (one segment's what-if). A plan with different values per segment is a
+  separate design (open question for the manager). While opened from a link the sliders are fixed to the scenario's
+  values; open the report without the link (or Reset to default) to use them freely. The report's header cannot show
+  the scenario's name (it is not in the model); the list does.
+- **Desktop steps:** clear the What-If page's leftover page filters (class Fire, Property All Risks, Western); add a
+  "Saved scenarios" button (Web URL = `list_url`); remove the Scenario slicer from the page (it only knows scenarios
+  as of the last refresh); publish.
+
 Built 2026-11-29: the table, the presets, the pipeline step, the Power BI side and the Save link. **Still to do:** the
 APEX page (below), the slicer and the Save button on the pages (Desktop), and the other pages reading the scenario
 (Safe Zone P1-18, Action plan, Alerts, print pack).
@@ -92,7 +130,7 @@ powershell -ExecutionPolicy Bypass -File tools\start_save_service.ps1
    again by the same user within `duplicate_seconds` are ignored (a double click), the row goes to `dbo.Scenarios`
    as draft, `dim_scenario.csv` is rewritten, and the page says "Scenario #N saved" and closes itself. The name
    becomes the slicer label: "Growth plan (#15, draft)". The APEX page later works the same way.
-4. The scenario is in the Scenario slicer a few seconds later in Desktop (`refresh_desktop`), else after a refresh.
+4. The scenario is in the Scenario slicer a few seconds later in Desktop (`refresh_desktop`), on Report Server after the refresh the service starts (`refresh_report_server`, below), else after a refresh.
 
 Tested 2026-11-29: the form saved a typed name and note; a blank name, an off-grid price and HTML or quotes in a name
 were handled; a real browser submit saved #18 and the tab closed itself. Test rows deleted.
@@ -105,12 +143,38 @@ Settings (`config.toml [scenarios]`): `service_host` (`127.0.0.1` = this compute
 Desktop after each save (`tools/refresh_scenarios_desktop.ps1`): the scenario is in the slicer a few seconds later, on
 the next click. Tested 2026-11-29 (#11 saved, in the open model's list without a refresh, same result as the sliders).
 
+**Refresh on Report Server after a save (built 2026-12-02, replaced 2026-12-03 by the link design above; kept, off).**
+It needs a saved sign-in on every data source of the report (28 CSV files; the API does not keep passwords on this
+Report Server, so it is typed in the portal) and waits for a full refresh. Report Server cannot reload one table, so with
+`refresh_report_server = true` the service runs the published report's refresh plan right after each save
+(`tools/refresh_scenarios_server.ps1`, Report Server REST API, Windows sign-in of the account running the service).
+The save page stays open, says "Updating the report…" and then "Ready. Press F5 on the report" (it asks the service's
+`/refresh-status`). The whole model is refreshed, so it takes a while; saves made during a refresh are covered by one
+more refresh, not one each. If the refresh fails, the page says so: the scenario is saved and shows after the next
+scheduled refresh.
+
+Per machine in `config.local.toml [scenarios]`: `refresh_report_server = true`, `report_portal_url` (the web portal,
+on this laptop `http://jo03mw704.optimiza.ads/AmanReports`; the REST API is not under the `AmanReportServer` address)
+and `report_path` (`/clean model`). Once, and again after a password change or when a republished report asks for
+a sign-in again:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\setup_report_server_refresh.ps1
+```
+
+It asks for the Windows sign-in Report Server uses to read the report's data files (a Windows prompt; the password
+goes straight to Report Server) and saves it on every data source, then creates a daily refresh plan if there is
+none. Test: `powershell -ExecutionPolicy Bypass -File tools\refresh_scenarios_server.ps1` (last line `ok: ...`).
+The account needs Content Manager on the report's folder; the data sources must be files or databases the Report
+Server machine can read (on this laptop Report Server runs on the same machine, so the CSVs under the project are
+fine; a client server needs a shared folder or the database).
+
 **DirectQuery tried and dropped (2026-11-29).** `dim_scenario` in DirectQuery on the view `dbo.vScenarios` showed the
 saved scenarios live, but Power BI Report Server's edition refuses a model that mixes DirectQuery and import tables
 ("Combining DirectQuery and imported data isn't supported"), so every other table failed. It is back on import. The
 view stays (presets in `dbo.ScenarioPresets`, step 27's checks in `dbo.ScenarioRules`): APEX can list scenarios
 from it, and it is ready if a later edition allows mixed models. On the published report a new scenario appears after
-the report's scheduled refresh.
+the refresh the save service starts (above), else after the scheduled refresh.
 
 **Who saved:** the Windows account running the service. For several users on a server: run it behind IIS with
 Windows sign-in, which passes the signed-in user in a header; set `user_header` to that header's name and

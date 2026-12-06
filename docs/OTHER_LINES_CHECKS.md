@@ -50,7 +50,9 @@ load, or price the net retained book? Gross is the usual basis for a technical p
 For 2019–2023 the two sources agree within a few percent (Fire 2019: 9.56M vs 9.65M). In 2024, about
 three quarters of FGA premium is missing from the underwriting view.
 
-**Filled from the bordereau (2026-11-18).** `sql/lines_policies_bordereau.sql` extracts the bordereau's FGA
+**No longer filled from the bordereau (2026-12-01).** The reinsurance bordereau describes reinsurance slips, not the insurance policies, so the model does not use it. FGA class-years that are possibly incomplete in `V_UW_DATA` (2024) are left out with that reason until the DBA restores the policies. `sql/lines_policies_bordereau.sql` was removed. *Earlier (2026-11-18 to 2026-11-30), step 20 filled them:*
+
+Filled from the bordereau (2026-11-18), withdrawn: `sql/lines_policies_bordereau.sql` extracts the bordereau's FGA
 policies in the same columns and 6-part key; step 20 adds those the view lacks to class-years it flags as
 possibly incomplete, when the two sources agree on the class's last 3 complete years. On the 2026-11-18 extract:
 
@@ -64,8 +66,8 @@ possibly incomplete, when the two sources agree on the class's last 3 complete y
 FGA claims now find their policy 99.7% by key (was 92.8%). Two bordereau fields are not used as they come:
 agent commission is repeated on every reinsurance row of a policy (added policies take their class's commission
 rate from the view instead), and policy numbers repeat across offices, types and sources (policies are matched on
-the full key only). **Still for the DBA:** why `V_UW_DATA` (marked INVALID) lacks these policies. Once the view is
-fixed, step 20 finds nothing to fill and the bordereau extract can be dropped.
+the full key only). **Still for the DBA:** why `V_UW_DATA` (marked INVALID) lacks these policies. Until the view is
+fixed, FGA 2024 stays out of pricing and the loss ratios.
 
 ### 4. Why 15% of FGA claims miss their policy: all of them are policy year 2024
 

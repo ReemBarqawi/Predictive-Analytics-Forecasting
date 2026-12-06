@@ -13,7 +13,8 @@ one. Checked by searching every `sql/*.sql` file and every pipeline step for sch
 | 3 | `VCAR_MAX_VEHICLE_ENDT` (motor vehicles per policy) | CARCDE (motor system) | `sql/vehicles.sql` | Renewal rates (step 17), cars per policy and exposure (`exposure.py`), GLM vehicle factors and prior claims (steps 01–04), renewals in the premium forecast (B1) and the optimizer | One car per policy, no vehicle factors, no measured renewal (falls back to the assumed 90%), no renewal / new-business split |
 
 Everything else comes from the warehouse: `DTWCDE.V_UW_DATA` (policies, all lines), `DTWCDE.V_CLM_DATA` (claims,
-all lines; also joined inside the three files above), `DTWCDE.VW_REI_PRODUCTION_BORDEREAUX_FGA` (FGA 2024 premium).
+all lines; also joined inside the three files above). Reinsurance views (`VW_REI_*`) are not used by the model
+(since 2026-12-01): they describe reinsurance, not the insurance policies.
 
 **Not extracted, only looked at once:** `tools/profile_renewal.py` (a one-off data profile, not part of the pipeline)
 read `CARCDE.CAR_INS_ENDT`, `CARCDE.CAR_RENEWAL_NOTICE` and `MEDCDE.MED_UW_POLICIES` to find a renewal link. Nothing

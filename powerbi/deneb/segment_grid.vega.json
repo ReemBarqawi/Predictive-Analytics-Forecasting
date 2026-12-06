@@ -157,7 +157,7 @@
         "update": {
           "x": {"value": 0},
           "y": {"signal": "height + 18"},
-          "text": {"signal": "problem != '' ? '' : 'Expected result' + yearText + ' if nothing changes. Red = loss, green = profit, stronger = larger amount. – no business. Result = premium − claims, before commission and admin.'"},
+          "text": {"signal": "problem != '' ? '' : 'Expected result' + yearText + ' if nothing changes. Red = loss, green = profit, stronger = larger amount. – no business. Result = premium − claims − any commission and admin the company deducts (company settings).'"},
           "fontSize": {"value": 11}, "fill": {"value": "#475467"},
           "baseline": {"value": "middle"}
         }

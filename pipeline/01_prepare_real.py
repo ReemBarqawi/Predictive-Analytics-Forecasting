@@ -29,7 +29,7 @@ import pandas as pd
 
 import exposure
 from contract import CLAIMS, POLICIES
-from settings import ROOT, S, is_motor, valuation_date, commission_expense, premium_after_commission
+from settings import ROOT, S, is_motor, valuation_date, commission_expense, premium_after_commission, admin_rate
 from zone_mapping import map_office_to_zone, with_office_location
 
 TEMPLATE_DIR = ROOT / "SYNTHETIC_DSS_DATA"      # column layout Power BI expects
@@ -383,7 +383,7 @@ def main() -> None:
 
     B = load_builder()
     biz = S.config.get("business", {})
-    B.ASSUMPTIONS["ADMIN_EXPENSE_RATE"] = biz.get("admin_expense_rate", B.ASSUMPTIONS["ADMIN_EXPENSE_RATE"])
+    B.ASSUMPTIONS["ADMIN_EXPENSE_RATE"] = admin_rate()      # 0 unless [business] include_admin
     B.ASSUMPTIONS["RISK_MARGIN_RATE"] = biz.get("risk_margin_rate", B.ASSUMPTIONS["RISK_MARGIN_RATE"])
 
     policies = prepare_policies(pd.read_parquet(raw_pol))
@@ -419,8 +419,12 @@ def main() -> None:
 
     ep = B.build_earned_premium(policies)
     triangles = B.build_triangles(claims)
-    # the builder deducts COMMISSION as an expense; not when the premium is already after it
-    segments = B.build_segment_performance(ep, claims, policies.assign(COMMISSION=commission_expense(policies["COMMISSION"])))
+    # the builder deducts COMMISSION as an expense; not when the premium is already after it.
+    # Audit #6 (2026-12-06): segment exposure is car-years (plan H1), so a fleet policy counts its cars and the
+    # pages' frequency and pure premium are per car, like the GLMs. fact_policy keeps EXPOSURE_YEARS as the
+    # policy's years of cover (steps 03, 07, 09 multiply it by a per-policy rate that already includes the cars).
+    segments = B.build_segment_performance(ep, claims, policies.assign(COMMISSION=commission_expense(policies["COMMISSION"]),
+                                                                       EXPOSURE_YEARS=policies["CAR_YEARS"]))
     scenarios = B.build_scenario_table(segments)
     surface = B.build_profitability_surface(segments)
     claims_dev = B.build_fact_claims_dev(claims, triangles)

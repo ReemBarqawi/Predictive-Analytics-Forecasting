@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <Description>Saved What-If scenarios, read live from AmanResults.dbo.vScenarioList (step 27, save service / APEX). Each name links to the Power BI report filtered to the scenario's values and segment (no refresh needed). Layout only.</Description>
+  <AutoRefresh>0</AutoRefresh>
+  <DataSources>
+    <DataSource Name="AmanResults">
+      <ConnectionProperties>
+        <DataProvider>SQL</DataProvider>
+        <ConnectString>Data Source=localhost\SQLEXPRESS;Initial Catalog=AmanResults</ConnectString>
+        <IntegratedSecurity>true</IntegratedSecurity>
+      </ConnectionProperties>
+      <rd:SecurityType>Integrated</rd:SecurityType>
+    </DataSource>
+  </DataSources>
+  <DataSets>
+    <DataSet Name="Scenarios">
+      <Query>
+        <DataSourceName>AmanResults</DataSourceName>
+        <QueryParameters><QueryParameter Name="@SavedBy"><Value>=Parameters!SavedBy.Value</Value></QueryParameter></QueryParameters>
+        <CommandText>SELECT SCENARIO_KEY, SCENARIO_NAME, KIND, STATUS, PRICE_CHANGE, COMMISSION_CHANGE, ADMIN_CHANGE,
+       NB_GROWTH, FREQUENCY_TREND, CLAIMS_INFLATION, PRICE_CASE, NOTE, SAVED_BY, SAVED_AT, SEGMENT, REPORT_LINK
+FROM dbo.vScenarioList
+WHERE (@SavedBy = N'(everyone)' OR KIND = N'Preset' OR SAVED_BY = @SavedBy)
+ORDER BY CASE WHEN KIND = N'Preset' THEN 0 ELSE 1 END, CASE WHEN KIND = N'Preset' THEN SORT ELSE -SORT END</CommandText>
+      </Query>
+      <Fields><Field Name="SCENARIO_KEY"><DataField>SCENARIO_KEY</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="SCENARIO_NAME"><DataField>SCENARIO_NAME</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="KIND"><DataField>KIND</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="STATUS"><DataField>STATUS</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="PRICE_CHANGE"><DataField>PRICE_CHANGE</DataField><rd:TypeName>System.Double</rd:TypeName></Field><Field Name="COMMISSION_CHANGE"><DataField>COMMISSION_CHANGE</DataField><rd:TypeName>System.Double</rd:TypeName></Field><Field Name="ADMIN_CHANGE"><DataField>ADMIN_CHANGE</DataField><rd:TypeName>System.Double</rd:TypeName></Field><Field Name="NB_GROWTH"><DataField>NB_GROWTH</DataField><rd:TypeName>System.Double</rd:TypeName></Field><Field Name="FREQUENCY_TREND"><DataField>FREQUENCY_TREND</DataField><rd:TypeName>System.Double</rd:TypeName></Field><Field Name="CLAIMS_INFLATION"><DataField>CLAIMS_INFLATION</DataField><rd:TypeName>System.Double</rd:TypeName></Field><Field Name="PRICE_CASE"><DataField>PRICE_CASE</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="NOTE"><DataField>NOTE</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="SAVED_BY"><DataField>SAVED_BY</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="SAVED_AT"><DataField>SAVED_AT</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="SEGMENT"><DataField>SEGMENT</DataField><rd:TypeName>System.String</rd:TypeName></Field><Field Name="REPORT_LINK"><DataField>REPORT_LINK</DataField><rd:TypeName>System.String</rd:TypeName></Field></Fields>
+    </DataSet>
+    <DataSet Name="People">
+      <Query>
+        <DataSourceName>AmanResults</DataSourceName>
+        <CommandText>SELECT N'(everyone)' AS SAVED_BY, 0 AS O
+UNION SELECT DISTINCT SAVED_BY, 1 FROM dbo.vScenarioList WHERE KIND = N'Saved'
+ORDER BY O, SAVED_BY</CommandText>
+      </Query>
+      <Fields><Field Name="SAVED_BY"><DataField>SAVED_BY</DataField><rd:TypeName>System.String</rd:TypeName></Field></Fields>
+    </DataSet>
+  </DataSets>
+  <ReportParameters>
+    <ReportParameter Name="SavedBy">
+      <DataType>String</DataType>
+      <DefaultValue><Values><Value>(everyone)</Value></Values></DefaultValue>
+      <Prompt>Saved by</Prompt>
+      <ValidValues><DataSetReference><DataSetName>People</DataSetName><ValueField>SAVED_BY</ValueField><LabelField>SAVED_BY</LabelField></DataSetReference></ValidValues>
+    </ReportParameter>
+  </ReportParameters>
+  <ReportSections>
+    <ReportSection>
+      <Body>
+        <ReportItems>
+          <Textbox Name="Title">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Saved What-If scenarios</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>13pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><PaddingTop>2pt</PaddingTop></Style>
+<Top>0in</Top><Left>0in</Left><Height>0.32in</Height><Width>10.87in</Width></Textbox>
+          <Textbox Name="Intro">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Click a scenario's name to open the report on it: every page uses its values and the segment it was saved on, and the sliders show its values. To use the sliders freely again, open the report without the link (or Reset to default). The list is live: a scenario saved a moment ago is here.</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#5C5C5C</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><PaddingTop>2pt</PaddingTop></Style>
+<Top>0.34in</Top><Left>0in</Left><Height>0.36in</Height><Width>10.87in</Width></Textbox>
+          <Textbox Name="Count">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=CountRows("Scenarios") &amp; " scenarios · " &amp; Sum(IIF(Fields!KIND.Value = "Saved", 1, 0), "Scenarios") &amp; " saved, " &amp; Sum(IIF(Fields!KIND.Value = "Preset", 1, 0), "Scenarios") &amp; " presets"</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8pt</FontSize><Color>#8C8C8C</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><PaddingTop>2pt</PaddingTop></Style>
+<Top>0.72in</Top><Left>0in</Left><Height>0.2in</Height><Width>10.87in</Width></Textbox>
+          <Tablix Name="List">
+            <TablixBody>
+              <TablixColumns><TablixColumn><Width>2.05in</Width></TablixColumn><TablixColumn><Width>2.0in</Width></TablixColumn><TablixColumn><Width>0.7in</Width></TablixColumn><TablixColumn><Width>0.78in</Width></TablixColumn><TablixColumn><Width>0.68in</Width></TablixColumn><TablixColumn><Width>0.75in</Width></TablixColumn><TablixColumn><Width>0.72in</Width></TablixColumn><TablixColumn><Width>0.72in</Width></TablixColumn><TablixColumn><Width>0.62in</Width></TablixColumn><TablixColumn><Width>1.3in</Width></TablixColumn><TablixColumn><Width>0.55in</Width></TablixColumn></TablixColumns>
+              <TablixRows>
+                <TablixRow><Height>0.3in</Height><TablixCells><TablixCell><CellContents><Textbox Name="H0">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Scenario</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H1">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Segment</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H2">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Price</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H3">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Commission</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H4">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Admin</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H5">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>NB growth</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H6">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Frequency</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H7">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Inflation</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H8">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Reaction</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Center</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H9">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Saved by</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H10">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>Status</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Center</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell></TablixCells></TablixRow>
+                <TablixRow><Height>0.34in</Height><TablixCells><TablixCell><CellContents><Textbox Name="D0">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!SCENARIO_NAME.Value &amp; IIF(Fields!KIND.Value = "Saved", " (#" &amp; Mid(Fields!SCENARIO_KEY.Value, 2) &amp; ")", "")</Value><ActionInfo><Actions><Action><Hyperlink>=Fields!REPORT_LINK.Value</Hyperlink></Action></Actions></ActionInfo><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8.5pt</FontSize><Color>=IIF(IsNothing(Fields!REPORT_LINK.Value), "#1A1A1A", "#DB0032")</Color><TextDecoration>=IIF(IsNothing(Fields!REPORT_LINK.Value), "None", "Underline")</TextDecoration></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D1">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!SEGMENT.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D2">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!PRICE_CHANGE.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color><Format>+0.00%;-0.00%;0.00%</Format></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D3">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!COMMISSION_CHANGE.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color><Format>+0.00%;-0.00%;0.00%</Format></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D4">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!ADMIN_CHANGE.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color><Format>+0.00%;-0.00%;0.00%</Format></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D5">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!NB_GROWTH.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color><Format>+0.00%;-0.00%;0.00%</Format></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D6">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!FREQUENCY_TREND.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color><Format>+0.00%;-0.00%;0.00%</Format></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D7">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!CLAIMS_INFLATION.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color><Format>+0.00%;-0.00%;0.00%</Format></Style></TextRun></TextRuns>
+    <Style><TextAlign>Right</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D8">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!PRICE_CASE.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Center</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D9">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=IIF(Fields!KIND.Value = "Preset", "Preset", Fields!SAVED_BY.Value &amp; vbCrLf &amp; Fields!SAVED_AT.Value)</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Left</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="D10">
+  <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
+  <Paragraphs><Paragraph>
+    <TextRuns><TextRun><Value>=Fields!STATUS.Value</Value><Style><FontFamily>Segoe UI</FontFamily><FontSize>8.5pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <Style><TextAlign>Center</TextAlign></Style>
+  </Paragraph></Paragraphs>
+  <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><BackgroundColor>=IIF(Fields!KIND.Value = "Preset", "#F7F7F7", "White")</BackgroundColor><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
+</Textbox></CellContents></TablixCell></TablixCells></TablixRow>
+              </TablixRows>
+            </TablixBody>
+            <TablixColumnHierarchy><TablixMembers><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /><TablixMember /></TablixMembers></TablixColumnHierarchy>
+            <TablixRowHierarchy><TablixMembers>
+              <TablixMember><KeepWithGroup>After</KeepWithGroup><RepeatOnNewPage>true</RepeatOnNewPage></TablixMember>
+              <TablixMember><Group Name="Details" /></TablixMember>
+            </TablixMembers></TablixRowHierarchy>
+            <DataSetName>Scenarios</DataSetName>
+            <NoRowsMessage>No scenarios saved yet.</NoRowsMessage>
+            <Top>1in</Top><Left>0in</Left><Height>0.64in</Height><Width>10.87in</Width>
+            <Style><FontFamily>Segoe UI</FontFamily></Style>
+          </Tablix>
+        </ReportItems>
+        <Height>1.8in</Height>
+        <Style />
+      </Body>
+      <Width>10.87in</Width>
+      <Page>
+        <PageHeight>8.27in</PageHeight>
+        <PageWidth>11.69in</PageWidth>
+        <LeftMargin>0.4in</LeftMargin>
+        <RightMargin>0.4in</RightMargin>
+        <TopMargin>0.4in</TopMargin>
+        <BottomMargin>0.4in</BottomMargin>
+        <Style />
+      </Page>
+    </ReportSection>
+  </ReportSections>
+  <rd:ReportUnitType>Inch</rd:ReportUnitType>
+</Report>

@@ -28,7 +28,7 @@ import sys
 
 import pandas as pd
 
-from settings import S, current_year, year_basis, expected_claims_basis, report_as_of, months_known
+from settings import S, current_year, year_basis, expected_claims_basis, report_as_of, months_known, premium_after_commission, include_admin
 
 # Columns of fact_policy_pricing the dashboard uses: the segment keys of its relationships,
 # the year and the cancelled flag (measure "BM Total Policies").
@@ -83,6 +83,9 @@ out = pd.DataFrame([{
     # MONTHS_KNOWN < 12 = a part year (actual so far + forecast for the rest: fact_year_outlook.csv)
     "AS_OF_DATE": report_as_of().date().isoformat(),
     "MONTHS_KNOWN": months_known(),
+    # P1-25 (added last): the commission and admin settings this run used, so every measure and text follows them
+    "PREMIUM_BASIS": "after_commission" if premium_after_commission() else "before_commission",
+    "INCLUDE_ADMIN": include_admin(),
 }])
 path = S.dims_dir / "dim_report_window.csv"
 out.to_csv(path, index=False, encoding="utf-8")

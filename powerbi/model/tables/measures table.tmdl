@@ -820,10 +820,13 @@ table 'measures table'
 		displayFolder: 03 Forecast
 		lineageTag: f38f1b60-c465-4981-a6ba-c7e365d3ede7
 
-	/// Price reaction case: the picked scenario's (dim_scenario), unless the visual itself splits by case (the What-If stress table, case comparisons); else the dim_case selection, base when none.
+	/// Price reaction case: the picked scenario's (dim_scenario), else a saved scenario's link value (SL Case), unless the visual itself splits by case (the What-If stress table, case comparisons); else the dim_case selection, base when none.
 	measure 'Rec Case' =
-			IF ( [WI Scenario Picked] && NOT ISINSCOPE ( dim_case[case_label] ) && NOT ISINSCOPE ( dim_case[sensitivity_case] ),
-			    SELECTEDVALUE ( dim_scenario[PRICE_CASE] ),
+			VAR splitByCase = ISINSCOPE ( dim_case[case_label] ) || ISINSCOPE ( dim_case[sensitivity_case] )
+			VAR linked = SELECTEDVALUE ( 'SL Case'[Scenario price reaction] )
+			RETURN SWITCH ( TRUE (),
+			    [WI Scenario Picked] && NOT splitByCase, SELECTEDVALUE ( dim_scenario[PRICE_CASE] ),
+			    ISFILTERED ( 'SL Case'[Scenario price reaction] ) && NOT ISBLANK ( linked ) && NOT splitByCase, linked,
 			    SELECTEDVALUE ( dim_case[sensitivity_case], "base" ) )
 		displayFolder: 11 Price Recommendation\Recommended
 		lineageTag: 5e9ecad9-d06a-4ed2-be1e-9d3a1f1a0db4
@@ -1236,7 +1239,7 @@ table 'measures table'
 			            " Results are clearly improving, so it is not flagged for " & ( _y + 1 ) & " (" & _exp & " expected)."
 			        )
 			    RETURN
-			        "Claims and expenses are estimated at " & FORMAT ( _cr, "0.00%" ) & " of the SAR " & FORMAT ( _prem, IF ( _prem >= 1E6, "#,0.00,,\M", "#,0.00,\K" ) ) & " premium on " & _y & " policies" & _gap
+			        IF ( [Show Expenses], "Claims and expenses", "Claims" ) & " are estimated at " & FORMAT ( _cr, "0.00%" ) & " of the SAR " & FORMAT ( _prem, IF ( _prem >= 1E6, "#,0.00,,\M", "#,0.00,\K" ) ) & " premium on " & _y & " policies" & _gap
 			            & ". Actual so far: " & FORMAT ( _actual, "0.00%" ) & " of the SAR " & FORMAT ( _earned, IF ( _earned >= 1E6, "#,0.00,,\M", "#,0.00,\K" ) ) & " earned in " & _y & _change & "." & _outlook
 			)
 		displayFolder: 12 Management Alerts
@@ -1430,32 +1433,47 @@ table 'measures table'
 		displayFolder: 03 Forecast\Validation
 		lineageTag: 5c3d08bb-5e3c-4c25-b8c3-1091e6a08a7d
 
-	/// Price change: the picked scenario's (dim_scenario), else the slider (0 when nothing is picked).
-	measure 'WI Price Change Value' = IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[PRICE_CHANGE] ), SELECTEDVALUE ( 'WI Price Change'[Price change], 0 ) )
+	/// Price change: the picked scenario's (dim_scenario), else a saved scenario's link value (SL Price), else the slider (0 when nothing is picked).
+	measure 'WI Price Change Value' =
+			VAR linked = SELECTEDVALUE ( 'SL Price'[Scenario price change] )
+			RETURN IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[PRICE_CHANGE] ),
+			    IF ( ISFILTERED ( 'SL Price'[Scenario price change] ) && NOT ISBLANK ( linked ), linked, SELECTEDVALUE ( 'WI Price Change'[Price change], 0 ) ) )
 		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: 04 What-If\Inputs
 		lineageTag: 98ffbed8-12cb-45a4-8a18-3f2c66b9853d
 
-	/// Claim frequency trend: the picked scenario's, else the slider.
-	measure 'WI Frequency Trend Value' = IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[FREQUENCY_TREND] ), SELECTEDVALUE ( 'WI Claims Frequency Trend'[Frequency trend], 0 ) )
+	/// Claim frequency trend: the picked scenario's, else a saved scenario's link value, else the slider.
+	measure 'WI Frequency Trend Value' =
+			VAR linked = SELECTEDVALUE ( 'SL Frequency'[Scenario frequency trend] )
+			RETURN IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[FREQUENCY_TREND] ),
+			    IF ( ISFILTERED ( 'SL Frequency'[Scenario frequency trend] ) && NOT ISBLANK ( linked ), linked, SELECTEDVALUE ( 'WI Claims Frequency Trend'[Frequency trend], 0 ) ) )
 		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: 04 What-If\Inputs
 		lineageTag: bd27d5d8-690a-457b-99fc-56a26dfdf0fd
 
-	/// Claims inflation: the picked scenario's, else the slider.
-	measure 'WI Claims Inflation Value' = IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[CLAIMS_INFLATION] ), SELECTEDVALUE ( 'WI Claims Inflation'[Claims inflation], 0 ) )
+	/// Claims inflation: the picked scenario's, else a saved scenario's link value, else the slider.
+	measure 'WI Claims Inflation Value' =
+			VAR linked = SELECTEDVALUE ( 'SL Inflation'[Scenario claims inflation] )
+			RETURN IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[CLAIMS_INFLATION] ),
+			    IF ( ISFILTERED ( 'SL Inflation'[Scenario claims inflation] ) && NOT ISBLANK ( linked ), linked, SELECTEDVALUE ( 'WI Claims Inflation'[Claims inflation], 0 ) ) )
 		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: 04 What-If\Inputs
 		lineageTag: 9260d92e-76a0-464e-9cb5-1607cfd67b7f
 
-	/// Commission change: the picked scenario's, else the slider.
-	measure 'WI Commission Change Value' = IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[COMMISSION_CHANGE] ), SELECTEDVALUE ( 'WI Commission Change'[Commission change], 0 ) )
+	/// Commission change: the picked scenario's, else a saved scenario's link value, else the slider.
+	measure 'WI Commission Change Value' =
+			VAR linked = SELECTEDVALUE ( 'SL Commission'[Scenario commission change] )
+			RETURN IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[COMMISSION_CHANGE] ),
+			    IF ( ISFILTERED ( 'SL Commission'[Scenario commission change] ) && NOT ISBLANK ( linked ), linked, SELECTEDVALUE ( 'WI Commission Change'[Commission change], 0 ) ) )
 		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: 04 What-If\Inputs
 		lineageTag: 85d10929-2c1e-4d68-bb16-c5b2cb686a5f
 
-	/// Admin change: the picked scenario's, else the slider.
-	measure 'WI Admin Change Value' = IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[ADMIN_CHANGE] ), SELECTEDVALUE ( 'WI Admin Change'[Admin change], 0 ) )
+	/// Admin change: the picked scenario's, else a saved scenario's link value, else the slider.
+	measure 'WI Admin Change Value' =
+			VAR linked = SELECTEDVALUE ( 'SL Admin'[Scenario admin change] )
+			RETURN IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[ADMIN_CHANGE] ),
+			    IF ( ISFILTERED ( 'SL Admin'[Scenario admin change] ) && NOT ISBLANK ( linked ), linked, SELECTEDVALUE ( 'WI Admin Change'[Admin change], 0 ) ) )
 		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: 04 What-If\Inputs
 		lineageTag: 688cf26b-6fcd-4071-8f45-6130c72b160e
@@ -1626,16 +1644,16 @@ table 'measures table'
 			    step,
 			    1, IF ( ISBLANK ( motorToday ) && ISBLANK ( linesStart ), BLANK (), motorToday + linesStart ),   -- Today's profit
 			    2, SUMX ( segs, [@P0] * p ),                                                                      -- Price change on renewals
-			    3, SUMX ( segs, -[@K0] * p ),                                                                     -- Commission on price change
+			    3, IF ( [Incl Commission], SUMX ( segs, -[@K0] * p ) ),                                                                     -- Commission on price change
 			    4, SUMX ( segs, ( DIVIDE ( [@E1], [@E0] ) - 1 ) * ( [@P0] * ( 1 + p ) - [@C0] - [@K0] * ( 1 + p ) - [@A0] ) ),   -- Renewals lost or gained
 			    5, SUMX ( segs, [@NB1] ),                                                                         -- New customers
 			    6, gP - gC - gK - gA,                                                                             -- New business growth
 			    7, SUMX ( segs, [@P1] - DIVIDE ( [@E1], [@E0] ) * [@P0] * ( 1 + p ) ),                            -- Who renews: premium
 			    8, SUMX ( segs, - ( [@C1] - DIVIDE ( [@E1], [@E0] ) * [@C0] * [@F] ) ),                           -- Who renews: claims
-			    9, SUMX ( segs, - ( [@X1] - DIVIDE ( [@E1], [@E0] ) * ( [@K0] * ( 1 + p ) + [@A0] ) ) ),          -- Who renews: expenses
+			    9, IF ( [Show Expenses], SUMX ( segs, - ( [@X1] - DIVIDE ( [@E1], [@E0] ) * ( [@K0] * ( 1 + p ) + [@A0] ) ) ) ),          -- Who renews: expenses
 			    10, SUMX ( segs, - DIVIDE ( [@E1], [@E0] ) * [@C0] * ( [@F] - 1 ) ) - ( SUMX ( segs, [@CT1] ) + gC ) * ( cf - 1 ),   -- Claims cost trend
-			    11, - ( SUMX ( segs, [@KT1] ) + gK ) * kc,                                                        -- Commission rate change
-			    12, - ( SUMX ( segs, [@AT1] ) + gA ) * ac,                                                        -- Admin cost change
+			    11, IF ( [Incl Commission], - ( SUMX ( segs, [@KT1] ) + gK ) * kc ),                                                        -- Commission rate change
+			    12, IF ( [Incl Admin], - ( SUMX ( segs, [@AT1] ) + gA ) * ac ),                                                        -- Admin cost change
 			    13, [WI Scn Profit]                                                                               -- Next year's profit
 			)
 		formatString: #,##0
@@ -1796,8 +1814,8 @@ table 'measures table'
 			VAR Assumptions =
 			    "Price " & FORMAT ( p, "+0.00%;-0.00%;0.00%" )
 			    & IF ( g <> 0, " &middot; new business " & FORMAT ( g, "+0.00%;-0.00%;0.00%" ), "" )
-			    & IF ( kc <> 0, " &middot; commission " & FORMAT ( kc, "+0.00%;-0.00%;0.00%" ), "" )
-			    & IF ( ac <> 0, " &middot; admin " & FORMAT ( ac, "+0.00%;-0.00%;0.00%" ), "" )
+			    & IF ( kc <> 0 && [Incl Commission], " &middot; commission " & FORMAT ( kc, "+0.00%;-0.00%;0.00%" ), "" )
+			    & IF ( ac <> 0 && [Incl Admin], " &middot; admin " & FORMAT ( ac, "+0.00%;-0.00%;0.00%" ), "" )
 			    & " &middot; " & caseLabel
 			    & IF ( cf <> 1, " &middot; claims " & FORMAT ( cf - 1, "+0.00%;-0.00%;0.00%" ), "" )
 			
@@ -1810,7 +1828,7 @@ table 'measures table'
 			    IF ( ISBLANK ( recP ), "",
 			        "<div class='rec'><div class='rh'>ENGINE RECOMMENDATION</div><b>" & FORMAT ( recP, "+0.00%;-0.00%;0.00%" ) & "</b> &rarr; profit <b>" & FORMAT ( recProfit / 1000000, Money ) & "</b>"
 			        & "<div class='rs'>Stopped by: " & recWhy & "</div>"
-			        & IF ( slidersMoved, "<div class='note'>Uses the engine's own claims, expense and new-business assumptions, not your sliders.</div>", "" )
+			        & IF ( slidersMoved, "<div class='note'>Uses the engine's own claims" & IF ( [Show Expenses], ", expense" ) & " and new-business assumptions, not your sliders.</div>", "" )
 			        & "</div>" )
 			
 			RETURN
@@ -1857,7 +1875,7 @@ table 'measures table'
 			  <div class='body'>
 			    <div class='left'><div class='tw'><table>
 			      <thead><tr><th class='metric'></th><th>No change</th><th>Plan, no change</th><th>Scenario</th><th>vs plan</th></tr></thead>
-			      <tbody>" & rPrem & rClm & rExp & rUW & rLR & rCR & rRet & rPol & "</tbody>
+			      <tbody>" & rPrem & rClm & IF ( [Show Expenses], rExp ) & rUW & IF ( [Show Expenses], rLR ) & rCR & rRet & rPol & "</tbody>
 			    </table></div></div>
 			    <div class='right'>
 			      <div class='h'>Optimizer rules at this price</div>
@@ -2020,8 +2038,8 @@ table 'measures table'
 			VAR Assumptions =
 			    IF ( isSel, "Price " & FORMAT ( p, "+0.00%;-0.00%;0.00%" ) & " &middot; claims cost " & FORMAT ( cc, "+0.00%;-0.00%;0.00%" ), "Today &middot; click a cell in the map to test it" )
 			    & " &middot; " & caseLabel
-			    & IF ( kc <> 0, " &middot; commission " & FORMAT ( kc, "+0.00%;-0.00%;0.00%" ), "" )
-			    & IF ( ac <> 0, " &middot; admin " & FORMAT ( ac, "+0.00%;-0.00%;0.00%" ), "" )
+			    & IF ( kc <> 0 && [Incl Commission], " &middot; commission " & FORMAT ( kc, "+0.00%;-0.00%;0.00%" ), "" )
+			    & IF ( ac <> 0 && [Incl Admin], " &middot; admin " & FORMAT ( ac, "+0.00%;-0.00%;0.00%" ), "" )
 			
 			VAR Badge =
 			    SWITCH ( zone,
@@ -2102,7 +2120,7 @@ table 'measures table'
 			  <div class='body'>
 			    <div class='tw'><table>
 			      <thead><tr><th class='metric'></th><th>No change</th><th>Scenario</th><th>Change</th></tr></thead>
-			      <tbody>" & rPrem & rClm & rExp & rUW & rLR & rCR & rBuf & rRet & rPol & "</tbody>
+			      <tbody>" & rPrem & rClm & IF ( [Show Expenses], rExp ) & rUW & IF ( [Show Expenses], rLR ) & rCR & rBuf & rRet & rPol & "</tbody>
 			    </table></div>
 			    <div class='lower'>
 			      <div class='left'>
@@ -2578,7 +2596,7 @@ table 'measures table'
 			VAR basisNote = "<div class='bn'><div><b>Today</b> = this year's book.</div><div><b>If we do nothing</b> = next year's book with no price change: the customers expected to renew (" & FORMAT ( kept1, "0.00%" ) & " of today's, measured) plus next year's new business (forecast).</div><div><b>Recommended</b> = next year's book with the " & FORMAT ( chg, "+0.00%;-0.00%;0.00%" ) & " price change: the same renewals and new business after customers react to the new price (new business assumed to react like renewers).</div><div><b>Change</b> = Recommended compared with If we do nothing.</div></div>"
 			VAR reviewFlag = [Manager Review Flag]
 			RETURN IF ( NOT ISBLANK ( lineCard ), lineCard, IF ( ISBLANK ( p0 ), BLANK (),
-			"<style>*{box-sizing:border-box;margin:0}.c{--f:" & textScale & ";font-family:'Segoe UI',Arial,sans-serif;color:#101828;background:#fff;height:100%;padding:12px 14px;overflow:hidden;font-size:calc(11px*var(--f))}.sl{font-size:calc(8.5px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px}.sc{font-weight:600}.sn{font-weight:400;color:#667085}.nt{margin-top:4px;padding:3px 8px;border-radius:6px;background:#F2F4F7;color:#475467;font-size:calc(9.5px*var(--f))}.p{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:99px;font-size:calc(9px*var(--f));font-weight:700}.cr{background:#FEF3F2;color:#B42318}.wa{background:#FFFAEB;color:#B54708}.ok{background:#ECFDF3;color:#28A745}.box{margin-top:8px;padding:8px 11px;border:1px solid #EAECF0;border-radius:8px}.lb{font-size:calc(9px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px}.big{font-size:calc(24px*var(--f));font-weight:700;line-height:1.15}.v{margin-top:3px}.good{color:#28A745}.bad{color:#B42318}.st{margin-top:2px;color:#475467}.rx{margin-top:7px;color:#344054;font-size:calc(10px*var(--f))}table{width:100%;margin-top:7px;border-collapse:collapse;font-variant-numeric:tabular-nums}th{padding:5px 5px;background:#F2F4F7;font-size:calc(9px*var(--f));text-align:right;color:#344054}th:first-child{text-align:left}th:nth-child(4){background:#E4E7EC;color:#101828}td{padding:5px;border-top:1px solid #F2F4F7;text-align:right;white-space:nowrap}td.m{text-align:left;color:#344054;white-space:normal}td.s{font-weight:600;background:#F9FAFB}td.d{font-weight:600;color:#475467}td.g{color:#28A745}td.r{color:#B42318}tr.hl td{font-weight:700;border-top:1px solid #D0D5DD;background:#F9FAFB}tr.hl td.s{background:#EAECF0}.bn{margin-top:6px;color:#667085;font-size:calc(9px*var(--f));line-height:1.35}.fl{margin-top:8px;padding:6px 9px;border-radius:6px;background:#FFFAEB;color:#B54708;font-size:calc(9.5px*var(--f));font-weight:600}</style><div class='c'>" & segLabel & noType & pill & "<div class='box'><div class='lb'>RECOMMENDED PRICE CHANGE</div><div class='big'>" & FORMAT ( chg, "+0.00%;-0.00%;0.00%" ) & "</div>" & verdict & "<div class='st'>" & [Rec Stopped By] & "</div></div>" & reaction & "<table><tr><th></th><th>Today</th><th>If we do nothing</th><th>Recommended</th><th>Change vs doing nothing</th></tr>" & rPrem & rClm & rExp & rUW & rLR & rCR & rKept & rPol & "</table>" & basisNote & IF ( NOT ISBLANK ( reviewFlag ), "<div class='fl'>" & reviewFlag & "</div>" ) & "</div>" ) )
+			"<style>*{box-sizing:border-box;margin:0}.c{--f:" & textScale & ";font-family:'Segoe UI',Arial,sans-serif;color:#101828;background:#fff;height:100%;padding:12px 14px;overflow:hidden;font-size:calc(11px*var(--f))}.sl{font-size:calc(8.5px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px}.sc{font-weight:600}.sn{font-weight:400;color:#667085}.nt{margin-top:4px;padding:3px 8px;border-radius:6px;background:#F2F4F7;color:#475467;font-size:calc(9.5px*var(--f))}.p{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:99px;font-size:calc(9px*var(--f));font-weight:700}.cr{background:#FEF3F2;color:#B42318}.wa{background:#FFFAEB;color:#B54708}.ok{background:#ECFDF3;color:#28A745}.box{margin-top:8px;padding:8px 11px;border:1px solid #EAECF0;border-radius:8px}.lb{font-size:calc(9px*var(--f));font-weight:700;color:#667085;letter-spacing:.4px}.big{font-size:calc(24px*var(--f));font-weight:700;line-height:1.15}.v{margin-top:3px}.good{color:#28A745}.bad{color:#B42318}.st{margin-top:2px;color:#475467}.rx{margin-top:7px;color:#344054;font-size:calc(10px*var(--f))}table{width:100%;margin-top:7px;border-collapse:collapse;font-variant-numeric:tabular-nums}th{padding:5px 5px;background:#F2F4F7;font-size:calc(9px*var(--f));text-align:right;color:#344054}th:first-child{text-align:left}th:nth-child(4){background:#E4E7EC;color:#101828}td{padding:5px;border-top:1px solid #F2F4F7;text-align:right;white-space:nowrap}td.m{text-align:left;color:#344054;white-space:normal}td.s{font-weight:600;background:#F9FAFB}td.d{font-weight:600;color:#475467}td.g{color:#28A745}td.r{color:#B42318}tr.hl td{font-weight:700;border-top:1px solid #D0D5DD;background:#F9FAFB}tr.hl td.s{background:#EAECF0}.bn{margin-top:6px;color:#667085;font-size:calc(9px*var(--f));line-height:1.35}.fl{margin-top:8px;padding:6px 9px;border-radius:6px;background:#FFFAEB;color:#B54708;font-size:calc(9.5px*var(--f));font-weight:600}</style><div class='c'>" & segLabel & noType & pill & "<div class='box'><div class='lb'>RECOMMENDED PRICE CHANGE</div><div class='big'>" & FORMAT ( chg, "+0.00%;-0.00%;0.00%" ) & "</div>" & verdict & "<div class='st'>" & [Rec Stopped By] & "</div></div>" & reaction & "<table><tr><th></th><th>Today</th><th>If we do nothing</th><th>Recommended</th><th>Change vs doing nothing</th></tr>" & rPrem & rClm & IF ( [Show Expenses], rExp ) & rUW & IF ( [Show Expenses], rLR ) & rCR & rKept & rPol & "</table>" & basisNote & IF ( NOT ISBLANK ( reviewFlag ), "<div class='fl'>" & reviewFlag & "</div>" ) & "</div>" ) )
 		displayFolder: 11 Price Recommendation
 		lineageTag: e60410cb-4b64-45bd-a76c-cf0f8a4b522e
 
@@ -2664,6 +2682,21 @@ table 'measures table'
 		formatString: #,0
 		displayFolder: 01 Base Measures
 		lineageTag: 4aca807e-3670-40b1-9a8b-819ab605a6f0
+
+	/// P1-25: true when the run deducts commission (company setting premium_basis = before_commission, set in APEX). Read from the data: with premium after commission every commission column is 0. Cards show commission rows and words only when true.
+	measure 'Incl Commission' = CALCULATE ( SUM ( fact_segment_performance[COMMISSION_SUM] ), REMOVEFILTERS () ) <> 0
+		displayFolder: Settings
+		lineageTag: 14d28517-2732-49f6-bd07-27d7b3358ac0
+
+	/// P1-25: true when the run deducts the admin expense (company setting include_admin, set in APEX). Read from the data: with admin off every admin column is 0. Cards show admin rows and words only when true.
+	measure 'Incl Admin' = CALCULATE ( SUM ( fact_segment_performance[ADMIN_EXPENSE] ), REMOVEFILTERS () ) <> 0
+		displayFolder: Settings
+		lineageTag: 2d05ea36-7ecd-4e95-92e0-df666c0fccc1
+
+	/// P1-25: true when commission or admin is deducted; the Expenses rows, the loss-ratio row next to the combined ratio, and expense words show only then (manager rule 2026-11-26: all in or all out).
+	measure 'Show Expenses' = [Incl Commission] || [Incl Admin]
+		displayFolder: Settings
+		lineageTag: 2a9be8ad-19af-44e8-8692-077f3c07d7d9
 
 	measure Expenses = [Commission] + [Admin Expense]
 		formatString: #,0
@@ -2853,7 +2886,7 @@ table 'measures table'
 			VAR ModelTotal = CALCULATE ( IF ( View = "Premium", [FC Total Premium], [FC Total Claims] ), fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal[HORIZON_LABEL], fact_forecast_seasonal[HORIZON_ORDER] ), REMOVEFILTERS ( fact_forecast_seasonal[MONTH_DATE] ) )
 			VAR M = "#,0.00"
 			VAR MoneyText = IF ( NOT planOn,
-			    " " & FcYear & ": SAR " & FORMAT ( ModelTotal / 1000000, M ) & "M (model forecast)",
+			    " " & FcYear & ": SAR " & FORMAT ( ModelTotal / 1000000, M ) & "M" & IF ( View = "Premium", " earned in the months" ) & " (model forecast)",
 			    " " & FcYear & ": SAR " & FORMAT ( PlanTotal / 1000000, M ) & "M with your plan (new business " & FORMAT ( g, Pct ) & ", price " & FORMAT ( x, Pct ) & "; model forecast " & FORMAT ( ModelTotal / 1000000, M ) & "M)" )
 			VAR LossRatio = IF ( planOn, DIVIDE ( SUMX ( FcMonths, CALCULATE ( [Chart Forecast], 'Chart View'[Metric] = "Claims" ) ), SUMX ( FcMonths, CALCULATE ( [Chart Forecast], 'Chart View'[Metric] = "Premium" ) ) ), [FC Loss Ratio] )
 			VAR Target = [Target Combined Ratio Value] - [Expense Ratio]
@@ -3267,8 +3300,8 @@ table 'measures table'
 			    "Actual result", [Today Result],
 			    -- price: extra premium on the customers kept, less the premium, claims and commission of those who would have left
 			    "Price and customers", ( [WI Rp Premium] - [Today Premium] ) - ( claimsKept - [Today Claims] ) - ( commBefore - [WI Rp Actual Commission] ),
-			    "Commission", -commBefore * kc,
-			    "Admin", -[WI Rp Actual Admin] * ac,
+			    "Commission", IF ( [Incl Commission], -commBefore * kc ),
+			    "Admin", IF ( [Incl Admin], -[WI Rp Actual Admin] * ac ),
 			    "With your changes", [WI Rp Profit]
 			)
 		formatString: #,##0
@@ -3332,15 +3365,15 @@ table 'measures table'
 			VAR rPol  = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( RowTpl, "{L}", "Policies kept*" ), "{A}", FORMAT ( N0, "#,##0" ) ), "{B}", FORMAT ( N1, "#,##0" ) ), "{D}", FORMAT ( N1 - N0, Delta ) ), "{K}", IF ( ROUND ( N1 - N0, 0 ) < 0, "bad", IF ( ROUND ( N1 - N0, 0 ) > 0, "good", "neutral" ) ) )
 			
 			VAR InfoTpl = "<div class='rule {K}'><span class='ic'>{I}</span><span class='rt'>{T}</span></div>"
-			VAR i1 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", "Premium, claims and expenses: actual " & yr & " figures" )
+			VAR i1 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", IF ( [Show Expenses], "Premium, claims and expenses", "Premium and claims" ) & ": actual " & yr & " figures" )
 			VAR i2 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", "Claims happened: the claims sliders and new business growth are not used" )
-			VAR i3 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", "Customers who leave take their premium, claims and commission with them" )
+			VAR i3 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "ok" ), "{I}", "&#10003;" ), "{T}", IF ( [Incl Commission], "Customers who leave take their premium, claims and commission with them", "Customers who leave take their premium and claims with them" ) )
 			VAR i4 = SUBSTITUTE ( SUBSTITUTE ( SUBSTITUTE ( InfoTpl, "{K}", "est" ), "{I}", "*" ), "{T}", "Customers kept: estimated from the " & caseLabel )
 			
 			VAR Assumptions =
 			    "Price " & FORMAT ( p, "+0.00%;-0.00%;0.00%" )
-			    & IF ( kc <> 0, " &middot; commission " & FORMAT ( kc, "+0.00%;-0.00%;0.00%" ), "" )
-			    & IF ( ac <> 0, " &middot; admin " & FORMAT ( ac, "+0.00%;-0.00%;0.00%" ), "" )
+			    & IF ( kc <> 0 && [Incl Commission], " &middot; commission " & FORMAT ( kc, "+0.00%;-0.00%;0.00%" ), "" )
+			    & IF ( ac <> 0 && [Incl Admin], " &middot; admin " & FORMAT ( ac, "+0.00%;-0.00%;0.00%" ), "" )
 			    & " &middot; " & caseLabel & " &middot; claims as they happened"
 			VAR Badge =
 			    "<span class='badge rp-b'>REPLAY " & yr & "</span>"
@@ -3386,7 +3419,7 @@ table 'measures table'
 			  <div class='body'>
 			    <div class='left'><div class='tw'><table>
 			      <thead><tr><th class='metric'></th><th>" & yr & " actual</th><th>With your changes</th><th>Change</th></tr></thead>
-			      <tbody>" & rPrem & rClm & rExp & rUW & rLR & rCR & rRet & rPol & "</tbody>
+			      <tbody>" & rPrem & rClm & IF ( [Show Expenses], rExp ) & rUW & IF ( [Show Expenses], rLR ) & rCR & rRet & rPol & "</tbody>
 			    </table></div></div>
 			    <div class='right'>
 			      <div class='h'>How this replay works</div>
@@ -3507,11 +3540,11 @@ table 'measures table'
 			VAR NL = UNICHAR ( 10 )
 			VAR Dot = UNICHAR ( 8226 ) & " "
 			VAR LineClaims = Dot & "Claims: " & FORMAT ( C / 1E6, M ) & "M"
-			VAR LinePremium = NL & Dot & "Premium: " & FORMAT ( P / 1E6, M ) & "M"
+			VAR LinePremium = NL & Dot & "Premium earned: " & FORMAT ( P / 1E6, M ) & "M"
 			VAR LineGap =
 			    NL & Dot & "Claims are " & FORMAT ( ABS ( Gap ) / 1E6, M ) & "M "
 			        & IF ( Gap > 0, "more", "less" ) & " than premium"
-			VAR LineNote = NL & "Before commission and admin (see Expected profitability)."
+			VAR LineNote = IF ( [Show Expenses], NL & "Before " & IF ( [Incl Commission] && [Incl Admin], "commission and admin", IF ( [Incl Commission], "commission", "admin" ) ) & " (see Expected profitability)." )
 			RETURN
 			    IF ( NOT ISBLANK ( P ) && NOT ISBLANK ( C ),
 			        LineClaims & LinePremium & LineGap & LineNote )
@@ -4209,14 +4242,14 @@ table 'measures table'
 		displayFolder: 03 Forecast\Model result
 		lineageTag: df36e4c5-08d0-4da8-b5c0-d8a5dbe4241a
 
-	/// Expected result next year if nothing changes = full premium - expected final claims. Before commission and admin expenses. Premium and claims add up to the Forecast page.
-	measure 'Exp Result' = [Exp Premium] - [Exp Claims]
+	/// Expected result next year if nothing changes = premium - expected final claims - commission - admin, the same basis as the pricing pages and UW Result, and the same figure as the Optimal Price 'If we do nothing' column (#2, 2026-12-03).
+	measure 'Exp Result' = [Exp Premium] - [Exp Claims] - [Exp Expenses]
 		formatString: #,0.00
 		displayFolder: 13 Performance Grid
 		lineageTag: 85fc3db7-1570-44c2-9829-46b9c5dc52dc
 
-	/// Full expected premium next year (before commission) if nothing changes. Each line's total is the Forecast page's (12 months); the pricing book only shares it between zones and policy types.
-	measure 'Exp Premium' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [Exp Book Premium] * [Exp Premium Factor] )
+	/// Expected premium next year if nothing changes (#2, 2026-12-03): the pricing book's no-change premium, i.e. the renewals expected to stay plus the forecast's new business, counted on the policies written in the year like Today. The same figure as the Optimal Price 'If we do nothing' column. The Forecast page shows premium earned by calendar month, so its total differs.
+	measure 'Exp Premium' = [Exp Book Premium]
 		formatString: #,0.00
 		displayFolder: 13 Performance Grid
 		lineageTag: 784d018c-9027-4b6d-90e8-e994b423b09f
@@ -4234,20 +4267,20 @@ table 'measures table'
 		displayFolder: 13 Performance Grid
 		lineageTag: 64e34c8c-e8d8-4794-b044-64c0da6dcd3c
 
-	/// Expected final claims next year if nothing changes. Each line's total is the Forecast page's (12 months); the pricing book only shares it between zones and policy types. Gross of recoveries and reinsurance.
-	measure 'Exp Claims' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [Exp Book Claims] * [Exp Claims Factor] )
+	/// Expected final claims next year if nothing changes (#2, 2026-12-03): the pricing book's no-change claims (past loss ratio x trend), the same figure as the Optimal Price 'If we do nothing' column. Gross of recoveries and reinsurance.
+	measure 'Exp Claims' = [Exp Book Claims]
 		formatString: #,0.00
 		displayFolder: 13 Performance Grid
 		lineageTag: 5ab07f0a-9cbc-4195-80d9-0f8583e8775c
 
-	/// Commission next year if nothing changes: the segment's commission rate (from the data) on Exp Premium.
-	measure 'Exp Commission' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [Exp Book Commission] * [Exp Premium Factor] )
+	/// Commission next year if nothing changes: the pricing book's at today's prices (0 when the premium is after commission).
+	measure 'Exp Commission' = [Exp Book Commission]
 		formatString: #,0
 		displayFolder: 13 Performance Grid
 		lineageTag: f7601500-13c5-46c7-a5de-2e70eb08a128
 
-	/// Admin expense next year if nothing changes: an assumed share of Exp Premium, not from the data.
-	measure 'Exp Admin' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), [Exp Book Admin] * [Exp Premium Factor] )
+	/// Admin expense next year if nothing changes: the pricing book's at today's prices (0 unless the company turns admin on).
+	measure 'Exp Admin' = [Exp Book Admin]
 		formatString: #,0
 		displayFolder: 13 Performance Grid
 		lineageTag: 66005fec-17a2-4e03-b000-a93e3ebb867b
@@ -4255,15 +4288,18 @@ table 'measures table'
 	/// Detail card for the HTML Content visual on the Expected profitability page. Follows the cell selected in the matrix: current year against next year if nothing changes. Source: powerbi/deneb/exp_detail_card.dax.
 	measure 'Exp Detail Card HTML' = ```
 			-- Detail card of the Expected profitability page, for the HTML Content visual (about 400 x 540). Follows the cell
-			-- selected in the Deneb matrix: current year against next year if nothing changes. Full premium (before commission);
-			-- result = premium - claims, both years. Commission is shown for information and not deducted.
+			-- selected in the Deneb matrix: current year against next year if nothing changes. Premium on the run's basis (P1-25);
+			-- result = premium - claims - commission - admin, both years, the same as the pricing pages (manager rule 2026-11-26:
+			-- commission and admin all in or all out; their rows show only when the company deducts them).
 			VAR textScale = "1"     /* grows every font */
 			VAR c0 = [Today Claims]
 			VAR m0 = [WI Rp Actual Commission]
-			VAR p0 = [Today Premium]     /* full premium, before commission */
-			VAR r0 = p0 - c0
+			VAR a0 = [Admin Expense]
+			VAR p0 = [Today Premium]     /* premium on the run's basis (P1-25) */
+			VAR r0 = p0 - c0 - m0 - a0
 			VAR c1 = [Exp Claims]
 			VAR m1 = [Exp Commission]
+			VAR a1 = [Exp Admin]
 			VAR p1 = [Exp Premium]
 			VAR r1 = [Exp Result]
 			VAR hasNow = NOT ISBLANK ( p0 ) && p0 > 0
@@ -4279,8 +4315,8 @@ table 'measures table'
 			VAR amounts =
 			    ADDCOLUMNS (
 			        UNION (
-			            ROW ( "k", "p0", "v", p0 ), ROW ( "k", "c0", "v", - c0 ), ROW ( "k", "m0", "v", m0 ), ROW ( "k", "r0", "v", r0 ),
-			            ROW ( "k", "p1", "v", p1 ), ROW ( "k", "c1", "v", - c1 ), ROW ( "k", "m1", "v", m1 ), ROW ( "k", "r1", "v", r1 ),
+			            ROW ( "k", "p0", "v", p0 ), ROW ( "k", "c0", "v", - c0 ), ROW ( "k", "m0", "v", - m0 ), ROW ( "k", "a0", "v", - a0 ), ROW ( "k", "r0", "v", r0 ),
+			            ROW ( "k", "p1", "v", p1 ), ROW ( "k", "c1", "v", - c1 ), ROW ( "k", "m1", "v", - m1 ), ROW ( "k", "a1", "v", - a1 ), ROW ( "k", "r1", "v", r1 ),
 			            ROW ( "k", "chg", "v", ABS ( chg ) )
 			        ),
 			        "t",
@@ -4334,15 +4370,17 @@ table 'measures table'
 			    CONCATENATEX (
 			        UNION (
 			            ROW ( "o", 1, "l", "Premium", "key", "p" ), ROW ( "o", 2, "l", "Expected final claims", "key", "c" ),
-			            ROW ( "o", 3, "l", "Result", "key", "r" ), ROW ( "o", 4, "l", "Commission <small>from data, not deducted</small>", "key", "m" )
+			            ROW ( "o", 3, "l", "Commission", "key", "m" ), ROW ( "o", 4, "l", "Admin expenses", "key", "a" ),
+			            ROW ( "o", 5, "l", "Result", "key", "r" )
 			        ),
 			        VAR k = [key]
 			        VAR ta = MAXX ( FILTER ( txt, [k] = k & "0" ), IF ( k = "r", [t], [u] ) )
 			        VAR tb = MAXX ( FILTER ( txt, [k] = k & "1" ), IF ( k = "r", [t], [u] ) )
-			        RETURN "<tr" & IF ( k = "r", " class='s'" ) & "><td>" & [l] & "</td><td>" & IF ( hasNow, ta, "&ndash;" ) & "</td><td>" & tb & "</td></tr>",
+			        RETURN IF ( ( k = "m" && NOT [Incl Commission] ) || ( k = "a" && NOT [Incl Admin] ), "", "<tr" & IF ( k = "r", " class='s'" ) & "><td>" & [l] & "</td><td>" & IF ( hasNow, ta, "&ndash;" ) & "</td><td>" & tb & "</td></tr>" ),
 			        "", [o], ASC
 			    )
-			VAR lr = "<tr><td>Loss ratio <small>claims / premium</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1, p1 ), "0.00%" ) & "</td></tr>"
+			VAR lr = IF ( [Show Expenses], "<tr><td>Loss ratio <small>claims / premium</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1, p1 ), "0.00%" ) & "</td></tr>" )
+			    & "<tr><td>Combined ratio <small>" & IF ( [Show Expenses], "(claims + expenses) / premium", "claims / premium" ) & "</small></td><td>" & IF ( hasNow, FORMAT ( DIVIDE ( c0 + m0 + a0, p0 ), "0.00%" ), "&ndash;" ) & "</td><td>" & FORMAT ( DIVIDE ( c1 + m1 + a1, p1 ), "0.00%" ) & "</td></tr>"
 			VAR css =
 			    "<style>*{box-sizing:border-box;margin:0}.x{--f:" & textScale & ";font:calc(13px*var(--f)) 'Segoe UI',Arial,sans-serif;color:#1A1A1A;background:#fff;height:100%;padding:14px 18px;display:flex;flex-direction:column;gap:14px}.lb{position:relative;height:calc(18px*var(--f))}.lb span{position:absolute;white-space:nowrap;color:#5C5C5C}.tr{position:relative;height:46px;margin:2px 0}.tr>*{position:absolute}.tr i{top:0;bottom:0}.tr u{top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#1A1A1A}.tr em{bottom:2px;font-style:normal;font-weight:600;font-size:calc(11px*var(--f));line-height:1.1}.tr s{top:21px;height:4px;background:#B3B3B3}.tr q{top:14px;width:18px;height:18px;margin-left:-9px;border-radius:50%;quotes:none}.tr q:before,.tr q:after{content:none}.tr .h{top:15px;width:16px;height:16px;margin-left:-8px;background:transparent;border:2.5px solid #1A1A1A}.k{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.k.o{border:2px solid #1A1A1A;background:none}.vd{font-weight:600;font-size:calc(16px*var(--f));display:flex;flex-direction:column;align-items:flex-start;gap:9px}.pl{color:#fff;padding:3px 14px;border-radius:14px;font-size:calc(17px*var(--f))}.x table{border-collapse:collapse;width:100%}.x td,.x th{padding:calc(4px*var(--f)) 0;text-align:right;border-bottom:1px solid #EFEFEF;font-variant-numeric:tabular-nums}.x th{color:#5C5C5C;font-weight:400;font-size:calc(12px*var(--f))}.x td:first-child{text-align:left}.x td:last-child{font-weight:600}.x .s td{font-weight:700;border-top:1px solid #8C8C8C;border-bottom:1px solid #8C8C8C}.x small{color:#5C5C5C}.ft{margin-top:auto;color:#5C5C5C;font-size:calc(12px*var(--f));line-height:1.4}</style>"
 			RETURN
@@ -4361,13 +4399,13 @@ table 'measures table'
 		displayFolder: 13 Performance Grid
 		lineageTag: 3fa88b8d-2953-4c45-a8ce-351a4696f6d1
 
-	/// Next year's premium in the pricing book if nothing changes. Only shares the forecast between zones and types; pages show Exp Premium.
+	/// Next year's premium in the pricing book if nothing changes (base sensitivity case); Exp Premium shows it on the Profitability page.
 	measure 'Exp Book Premium' = CALCULATE ( SUM ( fact_optimal_scenarios[nochange_premium] ), dim_case[sensitivity_case] = "base" )
 		formatString: #,0
 		displayFolder: 13 Performance Grid\Pricing book
 		lineageTag: 5210b68a-ecf4-4973-af6e-b0398eb3f0e8
 
-	/// Next year's claims in the pricing book if nothing changes. Only shares the forecast between zones and types; pages show Exp Claims.
+	/// Next year's claims in the pricing book if nothing changes (base sensitivity case); Exp Claims shows it on the Profitability page.
 	measure 'Exp Book Claims' = CALCULATE ( SUM ( fact_optimal_scenarios[nochange_claims] ), dim_case[sensitivity_case] = "base" )
 		formatString: #,0
 		displayFolder: 13 Performance Grid\Pricing book
@@ -4385,28 +4423,8 @@ table 'measures table'
 		displayFolder: 13 Performance Grid\Pricing book
 		lineageTag: 933f00be-80a0-45a2-acf7-9e6cd9960954
 
-	/// For one line: Forecast page premium (12 months) / pricing book premium. Brings every zone of the line to the Forecast page total.
-	measure 'Exp Premium Factor' =
-			DIVIDE (
-			    CALCULATE ( [FC Total Premium], fact_forecast_seasonal[FORECAST_HORIZON] = "12M" ),
-			    CALCULATE ( [Exp Book Premium], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) )
-			)
-		formatString: 0.00
-		displayFolder: 13 Performance Grid\Pricing book
-		lineageTag: d195e504-3aa3-4413-a10f-25eb6b969ae1
-
-	/// For one line: Forecast page claims (12 months) / pricing book claims. Brings every zone of the line to the Forecast page total.
-	measure 'Exp Claims Factor' =
-			DIVIDE (
-			    CALCULATE ( [FC Total Claims], fact_forecast_seasonal[FORECAST_HORIZON] = "12M" ),
-			    CALCULATE ( [Exp Book Claims], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) )
-			)
-		formatString: 0.00
-		displayFolder: 13 Performance Grid\Pricing book
-		lineageTag: 36bf141d-14d4-42b8-a005-42185f634aba
-
-	/// Expenses on the Expected profitability page: commission only (rates from the data). Admin is left out (decision 2026-11-25) because it is an assumption, not data.
-	measure 'Exp Expenses' = [Exp Commission]
+	/// Expenses next year if nothing changes: commission (rates from the data) + admin (assumed share of premium). Deducted like on the pricing pages (manager rule 2026-11-26: commission and admin all in or all out; each is 0 unless the company turns it on in APEX, default without both).
+	measure 'Exp Expenses' = [Exp Commission] + [Exp Admin]
 		formatString: #,0
 		displayFolder: 13 Performance Grid
 		lineageTag: 906a2b37-7655-46f6-bc00-7eab45479a41
@@ -4423,7 +4441,7 @@ table 'measures table'
 		displayFolder: 01 Base Measures\Today
 		lineageTag: 09506006-e56d-4a89-a35d-e30034c0587f
 
-	/// Expected final claims / full expected premium. Same as the Forecast page's loss ratio.
+	/// Expected final claims / expected premium next year, on the policies written in the year (the Forecast page's loss ratio is on premium earned by calendar month).
 	measure 'Exp Loss Ratio' = DIVIDE ( [Exp Claims], [Exp Premium] )
 		formatString: 0.00%
 		displayFolder: 13 Performance Grid
@@ -4503,8 +4521,8 @@ table 'measures table'
 		displayFolder: 14 Claims Drivers
 		lineageTag: 20a4ac14-4549-4190-960c-ba311bd09757
 
-	/// Next year: the Forecast page's number of claims (12 months), shared between zones as the claims are. Motor's classes share one motor forecast, so their changes are the same.
-	measure 'CD Count 1' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR c = dim_business_class[CLASS_DESC] RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIM_COUNT] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal ), fact_forecast_seasonal[SEGMENT_ID] = c ) * DIVIDE ( [Exp Claims], CALCULATE ( [Exp Claims], REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) ) ) )
+	/// Next year: the Forecast page's number of claims for the line (12 months), scaled to next year's claims (Exp Claims) so the forecast's cost per claim is kept, and shared between zones as the claims are. Motor's classes share one motor forecast, so their changes are the same.
+	measure 'CD Count 1' = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR c = dim_business_class[CLASS_DESC] RETURN CALCULATE ( SUM ( fact_forecast_seasonal[FORECAST_CLAIM_COUNT] ), fact_forecast_seasonal[PERIOD_TYPE] = "forecast", fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( fact_forecast_seasonal ), fact_forecast_seasonal[SEGMENT_ID] = c ) * DIVIDE ( [Exp Claims], CALCULATE ( [FC Total Claims], fact_forecast_seasonal[FORECAST_HORIZON] = "12M", REMOVEFILTERS ( dim_zone_summary ), REMOVEFILTERS ( dim_product ) ) ) )
 		formatString: #,0
 		displayFolder: 14 Claims Drivers
 		lineageTag: fddf9b1a-01a9-4f71-ba61-03fe209355a2
@@ -4560,8 +4578,11 @@ table 'measures table'
 		displayFolder: 14 Claims Drivers
 		lineageTag: d68e84aa-94c0-4641-8b18-6feac4b639b2
 
-	/// New-business growth: the picked scenario's, else the slider (0 when nothing is picked). Not used in Replay last year.
-	measure 'WI NB Growth Value' = IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[NB_GROWTH] ), SELECTEDVALUE ( 'WI New Business Growth'[New business growth], 0 ) )
+	/// New-business growth: the picked scenario's, else a saved scenario's link value, else the slider (0 when nothing is picked). Not used in Replay last year.
+	measure 'WI NB Growth Value' =
+			VAR linked = SELECTEDVALUE ( 'SL NB Growth'[Scenario NB growth] )
+			RETURN IF ( [WI Scenario Picked], SELECTEDVALUE ( dim_scenario[NB_GROWTH] ),
+			    IF ( ISFILTERED ( 'SL NB Growth'[Scenario NB growth] ) && NOT ISBLANK ( linked ), linked, SELECTEDVALUE ( 'WI New Business Growth'[New business growth], 0 ) ) )
 		formatString: +0.00%;-0.00%;0.00%
 		displayFolder: 04 What-If\Inputs
 		lineageTag: 0cfdeabb-b26c-436a-a626-ec4563ef0205
@@ -4723,12 +4744,22 @@ table 'measures table'
 		displayFolder: 04 What-If\Scenarios
 		lineageTag: c36ff162-8d32-42d8-b1d0-87843e8190fd
 
-	/// One line for the page header: which scenario is showing, or that the sliders are in use.
+	/// TRUE when the report was opened from a saved scenario's link (Saved Scenarios list): the link filters the SL tables, which no slicer uses.
+	measure 'WI Link Scenario' = ISFILTERED ( 'SL Price'[Scenario price change] ) || ISFILTERED ( 'SL Commission'[Scenario commission change] ) || ISFILTERED ( 'SL Admin'[Scenario admin change] ) || ISFILTERED ( 'SL NB Growth'[Scenario NB growth] ) || ISFILTERED ( 'SL Frequency'[Scenario frequency trend] ) || ISFILTERED ( 'SL Inflation'[Scenario claims inflation] ) || ISFILTERED ( 'SL Case'[Scenario price reaction] )
+		displayFolder: 04 What-If\Scenarios
+		lineageTag: 038a011f-96dc-4d3d-a159-8f4f983e530e
+
+	/// One line for the page header: which scenario is showing (picked, or opened from a saved scenario's link), or that the sliders are in use.
 	measure 'WI Scenario Banner' =
-			IF ( [WI Scenario Picked],
-			    "Scenario: " & SELECTEDVALUE ( dim_scenario[SCENARIO_NAME] )
+			SWITCH ( TRUE (),
+			    [WI Scenario Picked],
+			        "Scenario: " & SELECTEDVALUE ( dim_scenario[SCENARIO_NAME] )
 			        & IF ( SELECTEDVALUE ( dim_scenario[KIND] ) = "Saved", " (saved by " & SELECTEDVALUE ( dim_scenario[SAVED_BY] ) & ", " & SELECTEDVALUE ( dim_scenario[SAVED_AT] ) & ", " & SELECTEDVALUE ( dim_scenario[STATUS] ) & ")", " (preset)" )
 			        & ". The sliders are not used while a scenario is picked: clear the Scenario slicer to use them.",
+			    [WI Link Scenario],
+			        "Saved scenario (opened from the Saved Scenarios list): price " & FORMAT ( [WI Price Change Value], "+0.00%;-0.00%;0.00%" )
+			        & ", NB growth " & FORMAT ( [WI NB Growth Value], "+0.00%;-0.00%;0.00%" ) & ", reaction " & [Rec Case]
+			        & ". The sliders are not used: open the report without the link to use them.",
 			    "No scenario picked: the page uses the sliders." )
 		displayFolder: 04 What-If\Scenarios
 		lineageTag: e87aef69-27d4-4d39-94f8-c919a4b960d1

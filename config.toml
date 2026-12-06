@@ -96,7 +96,14 @@ use_nationality = false
 
 [business]
 # [ASSUMPTIONS — confirm with the manager; see docs/TASK_PLAN.md Task 1]
-admin_expense_rate = 0.10     # admin expense as share of premium
+# Commission and admin: all in or all out (manager rule 2026-11-26), set per company (APEX later). Default
+# (user 2026-12-02): WITHOUT both until the company turns them on. A change needs a new pipeline run.
+#   premium_basis = "before_commission": full premium, commission deducted as an expense everywhere
+#                   "after_commission":  premium after commission everywhere, commission never deducted or shown
+premium_basis = "after_commission"
+#   include_admin = true: admin_expense_rate of the premium deducted everywhere; false: admin nowhere
+include_admin = false
+admin_expense_rate = 0.10     # admin expense as share of premium (used only when include_admin = true)
 risk_margin_rate   = 0.05     # prudence loading on expected claims (break-even)
 target_combined_ratio = 0.95  # [decision 1] the one target: levers, optimizer, and the report's default
 
@@ -272,6 +279,19 @@ refresh_desktop = true
 refresh_report_server = false
 report_portal_url = ""
 report_path = ""
+# Opening a saved scenario (the chosen way since 2026-12-03, no refresh needed): the "Saved Scenarios" list
+# (paginated report, powerbi/paginated/Saved Scenarios.rdl, reading dbo.vScenarioList) links each scenario to the
+# Power BI report with its values and segment in the link (?filter=...). report_url = that Power BI report's address,
+# per machine in config.local.toml, e.g. "http://server/Reports/powerbi/Folder/Report%20name". "" = no links.
+# list_url = the Saved Scenarios report's address; the save page links to it. Publish the list with
+#   powershell -ExecutionPolicy Bypass -File tools\publish_paginated.ps1 -Rdl "powerbi\paginated\Saved Scenarios.rdl"
+report_url = ""
+list_url = ""
+# Scenario plans (the chosen way since 2026-12-03): saves go into plans; the report's "Update report" button opens the
+# service's /update, which refreshes the published report once for all saves so far (needs report_portal_url,
+# report_path and the refresh plan above). "manual" = the save page tells the user to click Update report after the
+# last save; "" = the older behaviours above (refresh_report_server / list_url).
+update_mode = "manual"
 # Presets shown beside the saved ones, every run. "No change" (every slider at 0%, base price reaction) is always there.
 # [DEMO DEFAULT 2026-11-29, decision pack D8: reset with the manager] Values are shares (0.05 = +5%). Leave a slider
 # out for 0. price_case is one of [optimizer.sensitivity_cases]; price_change must be on the optimizer's price grid.

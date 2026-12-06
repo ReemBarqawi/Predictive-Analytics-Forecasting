@@ -31,7 +31,9 @@ No relationship is needed: the chart reads this table only.
 
 ## 3. Check
 
-- 2024 header: premium 358.93M, claims 348.73M, loss ratio 97.16% (actual).
-- 2025 header: premium 349.18M, claims 370.27M, loss ratio 106.04%, range claims 296.45M to 579.11M, loss ratio 68.79% to 150.45%.
+Figures of the 2026-12-02 run with premium after commission and no admin (`[business] premium_basis = "after_commission"`,
+`include_admin = false`); a change of those settings changes them.
+- 2024 header: premium 341.43M, claims 348.93M, loss ratio 102.20% (actual).
+- 2025 header: premium 330.69M, claims 374.33M, loss ratio 113.20%, range claims 295.60M to 579.19M, loss ratio 72.97% to 161.45%.
 - The Today line sits at 31 Dec 2024; 2025 lines are dashed.
 - The dim_report_window table gets two new columns on refresh (AS_OF_DATE, MONTHS_KNOWN); nothing else changes.

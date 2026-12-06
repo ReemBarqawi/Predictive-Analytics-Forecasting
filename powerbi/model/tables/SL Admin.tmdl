@@ -1,0 +1,14 @@
+/// Saved-scenario link only: the scenario's admin change (same values as the slider).
+table 'SL Admin'
+	lineageTag: ff5c636f-ab20-4804-a193-49ebc2108096
+
+	column 'Scenario admin change'
+		formatString: +0.00%;-0.00%;0.00%
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Scenario admin change]
+
+	partition 'SL Admin' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( 'WI Admin Change', "Scenario admin change", 'WI Admin Change'[Admin change] )
+

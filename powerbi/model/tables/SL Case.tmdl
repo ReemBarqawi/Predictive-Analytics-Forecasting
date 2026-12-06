@@ -1,0 +1,12 @@
+/// Saved-scenario link only: the scenario's price reaction case (same values as dim_case).
+table 'SL Case'
+	lineageTag: 4eeab4d3-dc0e-41c3-a140-787dd3f92123
+
+	column 'Scenario price reaction'
+		isNameInferred
+		sourceColumn: [Scenario price reaction]
+
+	partition 'SL Case' = calculated
+		mode: import
+		source = DISTINCT ( SELECTCOLUMNS ( dim_case, "Scenario price reaction", dim_case[sensitivity_case] ) )
+

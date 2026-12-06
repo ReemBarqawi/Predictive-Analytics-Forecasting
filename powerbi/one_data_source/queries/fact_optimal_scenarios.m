@@ -1,0 +1,10 @@
+let
+    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+    // BOOK (2026-11-16): the book the optimizer priced the segment in (Motor, or the other line's department)
+    Types = {{"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"segment_id", type text}, {"sensitivity_case", type text}, {"optimal_premium_change", type number}, {"optimal_premium", type number}, {"technical_change", type number}, {"expected_retention", type number}, {"retained_exposure", type number}, {"original_exposure", type number}, {"expected_frequency", type number}, {"expected_severity", type number}, {"expected_claims", type number}, {"expected_commission", type number}, {"expected_admin_expense", type number}, {"expected_expenses", type number}, {"expected_profit", type number}, {"profit_change", type number}, {"loss_ratio", type number}, {"expense_ratio", type number}, {"combined_ratio", type number}, {"nochange_premium", type number}, {"nochange_claims", type number}, {"nochange_expenses", type number}, {"nochange_profit", type number}, {"nochange_combined_ratio", type number}, {"nochange_retained_exposure", type number}, {"contraction_flag", type logical}, {"selection_note", type text}, {"binding_constraint", type text}, {"credibility_level", type text}, {"decision_source", type text}, {"portfolio_floor_breached", type logical}, {"remaining_profitability_gap_pts", type number}, {"model_version", type text}, {"optimization_date", type date}, {"BOOK", type text}},
+    Source = Csv.Document(DataFile("02_facts\fact_optimal_scenarios.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
+in
+    #"Changed Type"

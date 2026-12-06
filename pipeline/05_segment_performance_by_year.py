@@ -29,10 +29,10 @@ import numpy as np
 import pandas as pd
 
 # ---- settings -------------------------------------------------------------
-from settings import S, is_motor, expected_claims_basis, last_full_year, commission_expense  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, last_full_year, commission_expense, admin_rate  # folders + motor classes for the active data source
 FACTS = Path(sys.argv[1]) if len(sys.argv) > 1 else S.facts_dir
 LATEST_MATURE_YEAR = last_full_year() - 1      # years after this use model-expected claims (P1-12: a part year is never mature)
-ADMIN_RATE = S.config["business"]["admin_expense_rate"]
+ADMIN_RATE = admin_rate()      # 0 unless [business] include_admin
 RISK_MARGIN = S.config["business"]["risk_margin_rate"]
 FULL_CRED_CLAIMS, PARTIAL_CRED_CLAIMS = S.config["credibility"]["full_claims"], S.config["credibility"]["partial_claims"]
 ZONE_BANDS = S.config["safe_zone"]
@@ -50,6 +50,14 @@ pp = pd.read_csv(FACTS / "fact_policy_pricing.csv",
 # would add claims with no premium behind them.
 unpriced = ~((pp.charged_premium > 0) & (pp.EXPOSURE_YEARS > 0))
 pp.loc[unpriced, ["pure_premium_period", "expected_frequency_period"]] = 0.0
+# Audit #6 (2026-12-06): the segment's exposure is car-years (fact_policy CAR_YEARS, plan H1), so a fleet policy
+# counts its cars and frequency / pure premium per exposure are per car, like the GLMs. The policy-level
+# EXPOSURE_YEARS (years of cover) stays as it is above for the unpriced rule.
+cars = pd.read_csv(FACTS / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CAR_YEARS"],
+                   encoding_errors="replace").drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
+pp = pp.merge(cars, on=["POLICY_NO", "POLICY_YEAR"], how="left")
+if pp["CAR_YEARS"].isna().any():
+    raise SystemExit(f"{pp['CAR_YEARS'].isna().sum()} priced policies have no CAR_YEARS in fact_policy: rerun step 01")
 fc = pd.read_csv(FACTS / "fact_claim.csv",
                  usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM"],
                  encoding_errors="replace")
@@ -59,7 +67,7 @@ ep_g = ep.groupby(KEYS, as_index=False).EARNED_PREMIUM.sum()
 
 pol_g = pp.groupby(KEYS, as_index=False).agg(
     POLICY_COUNT=("POLICY_NO", "size"),
-    EXPOSURE_YEARS=("EXPOSURE_YEARS", "sum"),
+    EXPOSURE_YEARS=("CAR_YEARS", "sum"),          # car-years (audit #6)
     COMMISSION_SUM=("COMMISSION", "sum"),
     MODEL_EXPECTED_CLAIMS=("pure_premium_period", "sum"),
     MODEL_EXPECTED_CLAIM_COUNT=("expected_frequency_period", "sum"),
@@ -93,6 +101,9 @@ df["CLAIM_COUNT"] = np.maximum(df.ULTIMATE_CLAIM_COUNT.fillna(df.ACTUAL_CLAIM_CO
 # ---- derived columns (same formulas as the current table) -----------------
 P = df.EARNED_PREMIUM
 div = lambda a, b: np.where(b != 0, a / b.replace(0, np.nan), np.nan)
+# P1-25: COMMISSION_SUM holds the commission deducted (0 when the premium is already after commission), as in
+# step 01's fact_segment_performance, so the report never deducts commission the settings leave out
+df["COMMISSION_SUM"] = commission_expense(df.COMMISSION_SUM)
 df["ADMIN_EXPENSE"] = P * ADMIN_RATE
 df["LOSS_RATIO"] = div(df.ULTIMATE_CLAIMS, P)
 df["COMMISSION_RATIO"] = div(df.COMMISSION_SUM, P)

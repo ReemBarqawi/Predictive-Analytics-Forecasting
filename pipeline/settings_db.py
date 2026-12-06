@@ -14,8 +14,10 @@ product's Oracle schema with an APEX screen on top. Nothing else changes when th
                           (step 27 reads it; later an APEX page writes it from the What-If page's Save link)
     dbo.ScenarioPresets   step 27's presets ([scenarios] in config.toml), rewritten every run
     dbo.ScenarioRules     step 27's checks: the optimizer's price grid, the sliders' ranges, the price reactions
-    dbo.vScenarios        view: presets + saved scenarios that pass the checks; Power BI reads it with DirectQuery
-                          (table dim_scenario), so a saved scenario shows on the next click, without a refresh
+    dbo.vScenarios        view: presets + saved scenarios that pass the checks (also what APEX can list)
+    dbo.ScenarioLinks     step 27: each valid scenario's link to the Power BI report with its values and segment
+    dbo.vScenarioList     view: vScenarios + its link; the "Saved Scenarios" paginated report reads it live, so a
+                          saved scenario is in the list at once and its link opens the report on it (no refresh)
 
 The tables are created on first use. AmanSettings starts with DEFAULTS; a key missing from the table
 falls back to its default, so a new setting never breaks an existing install.
@@ -111,6 +113,17 @@ CREATE TABLE dbo.Scenarios (
     STATUS            NVARCHAR(20)  NOT NULL DEFAULT 'draft' CHECK (STATUS IN ('draft', 'approved', 'retired')),
     SAVED_BY          NVARCHAR(200) NOT NULL DEFAULT SUSER_SNAME(),
     SAVED_AT          DATETIME2     NOT NULL DEFAULT SYSDATETIME());
+-- Plans (2026-12-03): a saved row is one save of one selection; rows with the same PLAN_ID make one plan (the plan's
+-- id is its first row's SCENARIO_ID). NULL = a plan of its own (rows saved before plans existed).
+IF COL_LENGTH(N'dbo.Scenarios', N'PLAN_ID') IS NULL
+ALTER TABLE dbo.Scenarios ADD PLAN_ID INT NULL;
+-- Per-slider saves (2026-12-06): SET_FIELDS lists the sliders this save sets (comma separated column names); the others
+-- keep the plan's values. NULL = every slider (rows saved before). BASE_PLAN_ID: a new plan that starts as a copy of
+-- that plan as it was when this plan was made.
+IF COL_LENGTH(N'dbo.Scenarios', N'SET_FIELDS') IS NULL
+ALTER TABLE dbo.Scenarios ADD SET_FIELDS NVARCHAR(200) NULL;
+IF COL_LENGTH(N'dbo.Scenarios', N'BASE_PLAN_ID') IS NULL
+ALTER TABLE dbo.Scenarios ADD BASE_PLAN_ID INT NULL;
 IF OBJECT_ID(N'dbo.ScenarioPresets') IS NULL
 CREATE TABLE dbo.ScenarioPresets (
     SORT              INT           NOT NULL PRIMARY KEY,
@@ -124,7 +137,12 @@ IF OBJECT_ID(N'dbo.ScenarioRules') IS NULL
 CREATE TABLE dbo.ScenarioRules (
     RULE_KIND NVARCHAR(10) NOT NULL,   -- grid: a price on the optimizer's grid (LO); range: a slider's LO..HI; case: a price reaction
     RULE_NAME NVARCHAR(40) NOT NULL,
-    LO FLOAT NULL, HI FLOAT NULL);""")
+    LO FLOAT NULL, HI FLOAT NULL);
+IF OBJECT_ID(N'dbo.ScenarioLinks') IS NULL
+CREATE TABLE dbo.ScenarioLinks (
+    SCENARIO_KEY NVARCHAR(12)   NOT NULL PRIMARY KEY,   -- P<n> preset, S<id> saved (as in vScenarios)
+    SEGMENT      NVARCHAR(400)  NULL,                   -- zone | class | type the scenario was made on
+    REPORT_LINK  NVARCHAR(4000) NULL);                  -- the report with the scenario's values and segment""")
     # What the report reads (DirectQuery): presets + saved scenarios that pass step 27's checks, in dim_scenario's
     # columns. Retired and invalid rows (e.g. edited by hand off the price grid) never reach the report.
     conn.execute("""EXEC(N'
@@ -154,6 +172,13 @@ WHERE EXISTS (SELECT 1 FROM dbo.ScenarioRules g WHERE g.RULE_KIND = N''grid'' AN
                          WHEN N''NB_GROWTH'' THEN s.NB_GROWTH WHEN N''FREQUENCY_TREND'' THEN s.FREQUENCY_TREND
                          WHEN N''CLAIMS_INFLATION'' THEN s.CLAIMS_INFLATION END
         BETWEEN r.LO - 0.000000001 AND r.HI + 0.000000001))')""")
+    # What the "Saved Scenarios" paginated report reads: the live list + each scenario's report link
+    conn.execute("""EXEC(N'
+CREATE OR ALTER VIEW dbo.vScenarioList AS
+SELECT v.SCENARIO_KEY, v.SCENARIO_NAME, v.KIND, v.STATUS, v.PRICE_CHANGE, v.COMMISSION_CHANGE, v.ADMIN_CHANGE,
+       v.NB_GROWTH, v.FREQUENCY_TREND, v.CLAIMS_INFLATION, v.PRICE_CASE, v.NOTE, v.SAVED_BY, v.SAVED_AT, v.SORT,
+       COALESCE(l.SEGMENT, v.SCOPE) AS SEGMENT, l.REPORT_LINK
+FROM dbo.vScenarios v LEFT JOIN dbo.ScenarioLinks l ON l.SCENARIO_KEY = v.SCENARIO_KEY')""")
     # Stamp who changed a setting and when, also for edits made by hand in a SQL tool
     conn.execute("""
 IF OBJECT_ID(N'dbo.trg_AmanSettings_stamp') IS NULL EXEC(N'
@@ -204,8 +229,8 @@ def finish_run(conn, run_id: int, status: str, message: str = "") -> None:
 
 
 SCENARIO_FIELDS = ["SCENARIO_ID", "SCENARIO_NAME", "PRICE_CHANGE", "COMMISSION_CHANGE", "ADMIN_CHANGE", "NB_GROWTH",
-                   "FREQUENCY_TREND", "CLAIMS_INFLATION", "PRICE_CASE", "SCOPE", "NOTE", "STATUS", "SAVED_BY",
-                   "SAVED_AT"]
+                   "FREQUENCY_TREND", "CLAIMS_INFLATION", "PRICE_CASE", "SCOPE", "NOTE", "PLAN_ID", "SET_FIELDS",
+                   "BASE_PLAN_ID", "STATUS", "SAVED_BY", "SAVED_AT"]
 
 
 def saved_scenarios(conn) -> list[dict]:
@@ -216,7 +241,8 @@ def saved_scenarios(conn) -> list[dict]:
 
 
 def add_scenario(conn, values: dict) -> int:
-    """Adds a saved scenario; values: SCENARIO_NAME and any of the slider columns, SCOPE, NOTE, STATUS."""
+    """Adds a saved scenario; values: SCENARIO_NAME and any of the slider columns, SCOPE, NOTE, PLAN_ID, SET_FIELDS,
+    BASE_PLAN_ID, STATUS."""
     cols = [c for c in SCENARIO_FIELDS[1:-2] if values.get(c) is not None] + ["SAVED_BY"]
     args = [values[c] for c in cols[:-1]] + [values.get("SAVED_BY") or f"{getpass.getuser()} (command line)"]
     sql = (f"INSERT dbo.Scenarios ({', '.join(cols)}) OUTPUT INSERTED.SCENARIO_ID "
@@ -253,6 +279,22 @@ def _sync_scenario_rules(conn, presets, grid, cases, ranges, save_url) -> None:
         conn.execute("INSERT dbo.ScenarioRules (RULE_KIND, RULE_NAME) VALUES ('case', ?)", c)
     for name, (lo, hi) in ranges.items():
         conn.execute("INSERT dbo.ScenarioRules (RULE_KIND, RULE_NAME, LO, HI) VALUES ('range', ?, ?, ?)", name, lo, hi)
+
+
+def sync_scenario_links(conn, links: list[tuple[str, str, str]]) -> None:
+    """Rewrites dbo.ScenarioLinks: (SCENARIO_KEY, SEGMENT, REPORT_LINK) for every scenario step 27 accepts."""
+    conn.autocommit = False
+    try:
+        conn.execute("DELETE dbo.ScenarioLinks")
+        for key, segment, link in links:
+            conn.execute("INSERT dbo.ScenarioLinks (SCENARIO_KEY, SEGMENT, REPORT_LINK) VALUES (?, ?, ?)",
+                         key, segment, link or None)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.autocommit = True
 
 
 def set_scenario_status(conn, scenario_id: int, status: str) -> None:

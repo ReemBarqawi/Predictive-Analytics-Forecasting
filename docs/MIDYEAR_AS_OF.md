@@ -111,5 +111,6 @@ handles a young year). June 2024 cut: whole chain runs, gate 143 of 143 pass.
 only additions are the two report-window columns and the `fact_year_outlook*` files (2025: premium 349.2M, claims 370.3M,
 loss ratio 106.0%, P10-P90 claims 296.5M to 579.1M).
 
-Open: the manager question (forecast as is or corrected by the past median miss); bands for monthly rows beyond 12
-months; Power BI P1-4; step 18 to load the new files and columns to the results database.
+Open: the manager question (forecast as is or corrected by the past median miss, decision pack C9); bands for monthly
+rows beyond 12 months; Power BI P1-4 in Desktop (`powerbi/P1-4_YEAR_OUTLOOK.md`). Step 18 needs no change: it loads only
+the official alerts for the paginated report, and Power BI reads the new files from the CSV folder.

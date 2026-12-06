@@ -1,0 +1,14 @@
+/// Saved-scenario link only: the scenario's claim frequency trend (same values as the slider).
+table 'SL Frequency'
+	lineageTag: 48afb2db-bb2b-4d79-a041-ff0a07e06b96
+
+	column 'Scenario frequency trend'
+		formatString: +0.00%;-0.00%;0.00%
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Scenario frequency trend]
+
+	partition 'SL Frequency' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( 'WI Claims Frequency Trend', "Scenario frequency trend", 'WI Claims Frequency Trend'[Frequency trend] )
+

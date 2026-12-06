@@ -13,7 +13,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, months_known, report_as_of
+from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, admin_rate, months_known, report_as_of
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 TOL_SAR = S.config["reconcile"]["tolerance_sar"]
@@ -121,7 +121,7 @@ if months_known() < 12:
     ult = ult[ult["POLICY_YEAR"].isin(pp["POLICY_YEAR"].unique())].groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
     lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).reindex(book_prem.index)
     book_claims = (book_prem * lr * trend).where(lr.notna(), model.reindex(book_prem.index)) if experience else model
-    admin = S.config["business"]["admin_expense_rate"]
+    admin = admin_rate()      # 0 unless [business] include_admin
     book_exp = commission_expense(pp.groupby(SEG)["COMMISSION"].sum().clip(lower=0)) + admin * book_prem
     rate_b = (rates.set_index(SEG)["RENEWAL_RATE"].reindex(base.index).fillna(float(rates["PORTFOLIO_RATE"].iloc[0]))
               if rates_path.exists() else renewal)

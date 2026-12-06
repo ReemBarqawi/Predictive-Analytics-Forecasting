@@ -160,6 +160,21 @@ def premium_after_commission() -> bool:
     return basis == "after_commission"
 
 
+def include_admin() -> bool:
+    """[business] include_admin (manager rule 2026-11-26, all in or all out): true = the assumed admin expense
+    ([business] admin_expense_rate of the premium) is deducted in every result, ratio, price and alert; false = it is
+    deducted and shown nowhere. Default false (user 2026-12-02): nothing assumed until the company turns it on."""
+    value = S.config.get("business", {}).get("include_admin", False)
+    if not isinstance(value, bool):
+        raise SystemExit(f"[business] include_admin = '{value}': use true or false")
+    return value
+
+
+def admin_rate() -> float:
+    """The admin expense rate every step uses: [business] admin_expense_rate when include_admin, else 0."""
+    return float(S.config["business"]["admin_expense_rate"]) if include_admin() else 0.0
+
+
 def commission_expense(commission):
     """The part of a commission amount or rate that is deducted as an expense: all of it when the premium is before
     commission, none when the premium is already after it. The COMMISSION columns always hold the commission itself."""

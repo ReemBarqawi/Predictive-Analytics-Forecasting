@@ -1,0 +1,14 @@
+/// Saved-scenario link only (Saved Scenarios list, ?filter=): the scenario's price change. Same values as the price slider; no slicer uses it, so a link value is never blocked by a slider's saved value.
+table 'SL Price'
+	lineageTag: 5ab8c1b0-d5f1-4ca5-8cae-13fab5293ba3
+
+	column 'Scenario price change'
+		formatString: +0.00%;-0.00%;0.00%
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Scenario price change]
+
+	partition 'SL Price' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( 'WI Price Change', "Scenario price change", 'WI Price Change'[Price change] )
+

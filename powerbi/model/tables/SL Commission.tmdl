@@ -1,0 +1,14 @@
+/// Saved-scenario link only: the scenario's commission change (same values as the slider).
+table 'SL Commission'
+	lineageTag: 99cab636-92c0-4ab3-9fe3-b51f5a04673c
+
+	column 'Scenario commission change'
+		formatString: +0.00%;-0.00%;0.00%
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Scenario commission change]
+
+	partition 'SL Commission' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( 'WI Commission Change', "Scenario commission change", 'WI Commission Change'[Commission change] )
+

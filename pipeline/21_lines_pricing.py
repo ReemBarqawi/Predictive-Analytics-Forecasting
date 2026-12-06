@@ -38,7 +38,7 @@ import pandas as pd
 
 from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
 from lines_development import develop
-from settings import S, current_year, commission_expense
+from settings import S, current_year, commission_expense, admin_rate
 
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
 # change is the gross technical indication, not a recommendation, until the manager decides the basis
@@ -56,7 +56,7 @@ def settings() -> dict:
     target = (float(pd.read_csv(window)["TARGET_COMBINED_RATIO"].iloc[0]) if window.exists()
               else float(biz["target_combined_ratio"]))
     return {"years": int(lines.get("experience_years", 5)), "benchmark": dict(lines.get("benchmark_loss_ratio", {})),
-            "admin": float(biz["admin_expense_rate"]), "full": float(cred["full_standard_claims"]), "target": target}
+            "admin": admin_rate(), "full": float(cred["full_standard_claims"]), "target": target}
 
 
 SEGMENT_COLUMNS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR",
@@ -113,7 +113,8 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     df["CLAIM_COUNT"] = np.maximum(df["ULTIMATE_COUNT"].fillna(df["ACTUAL_CLAIM_COUNT"]), df["ACTUAL_CLAIM_COUNT"]).round()
     P = df["EARNED_PREMIUM"]
     div = lambda a, b: np.where(b != 0, a / b.replace(0, np.nan), np.nan)
-    df["ADMIN_EXPENSE"] = P * biz["admin_expense_rate"]
+    df["COMMISSION_SUM"] = commission_expense(df["COMMISSION_SUM"])      # P1-25: the commission deducted (0 after commission)
+    df["ADMIN_EXPENSE"] = P * admin_rate()      # 0 unless [business] include_admin
     df["LOSS_RATIO"] = div(df["ULTIMATE_CLAIMS"], P)
     df["COMMISSION_RATIO"] = div(df["COMMISSION_SUM"], P)
     charged = commission_expense(df["COMMISSION_SUM"])      # 0 when the premium is already after commission
@@ -123,7 +124,7 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     df["PURE_PREMIUM_PER_YEAR"] = div(df["ULTIMATE_CLAIMS"], df["EXPOSURE_YEARS"])
     df["AVG_PREMIUM_PER_POLICY"] = div(P, df["POLICY_COUNT"])
     df["BREAK_EVEN_TOTAL"] = ((df["ULTIMATE_CLAIMS"] * (1 + biz["risk_margin_rate"]) + charged)
-                              / (1 - biz["admin_expense_rate"]))
+                              / (1 - admin_rate()))
     df["BREAK_EVEN_PER_EXPOSURE"] = div(df["BREAK_EVEN_TOTAL"], df["EXPOSURE_YEARS"])
     df["MAX_SAFE_DISCOUNT"] = 1 - div(df["BREAK_EVEN_TOTAL"], P)
     cr = df["COMBINED_RATIO"]

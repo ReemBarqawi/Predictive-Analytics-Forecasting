@@ -1,0 +1,14 @@
+/// Saved-scenario link only: the scenario's new business growth (same values as the slider).
+table 'SL NB Growth'
+	lineageTag: 16a78149-72db-4a51-8543-2e5e31d6c182
+
+	column 'Scenario NB growth'
+		formatString: +0.00%;-0.00%;0.00%
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Scenario NB growth]
+
+	partition 'SL NB Growth' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( 'WI New Business Growth', "Scenario NB growth", 'WI New Business Growth'[New business growth] )
+

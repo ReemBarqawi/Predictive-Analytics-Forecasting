@@ -39,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 # ------------------------------------------------------------------ CONFIG
-from settings import S, is_motor, expected_claims_basis, commission_expense, current_year, months_known, report_as_of  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, commission_expense, admin_rate, current_year, months_known, report_as_of  # folders + motor classes for the active data source
 BASE = str(S.facts_dir)
 if len(sys.argv) > 1:               # allows: python pipeline/09_profit_optimizer.py <folder>
     BASE = sys.argv[1]
@@ -61,7 +61,7 @@ ASSUMPTIONS = {
     "floor_basis": _o.get("floor_basis", "absolute"),
     "sensitivity_cases": _o["sensitivity_cases"],
     "risk_gamma": _o["risk_gamma"],
-    "admin_rate_of_baseline_premium": S.config["business"]["admin_expense_rate"],   # fixed PER POLICY
+    "admin_rate_of_baseline_premium": admin_rate(),   # fixed PER POLICY; 0 unless [business] include_admin
     # external shocks (independent of pricing decision): expected claims already carry the trend
     "ext_freq_trend": 0.0,
     "ext_severity_inflation": 0.0,
@@ -263,7 +263,8 @@ def evaluate(g, pc, k, a, nb0=0.0):
     nb_admin = nb0 * volume * a["admin_rate_of_baseline_premium"]
     premium, claims = ren_premium + nb_premium, ren_claims + nb_claims
     commission, admin = ren_commission + nb_commission, ren_admin + nb_admin
-    expenses = commission_expense(commission) + admin     # commission stays in its own column either way
+    commission = commission_expense(commission)     # P1-25: the commission deducted; 0 when the premium is after commission
+    expenses = commission + admin
     profit = premium - claims - expenses
     ret_expo_total = retained_expo.sum()
     return {

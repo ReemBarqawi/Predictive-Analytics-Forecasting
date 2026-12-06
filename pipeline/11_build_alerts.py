@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from settings import S, year_basis
+from settings import S, year_basis, commission_expense, admin_rate as settings_admin_rate
 
 
 # ---------------------------------------------------------------------
@@ -120,6 +120,7 @@ def model_claims(ep, pp, claims, history_first, l_first, last, term_ep) -> pd.Da
     win = earned_share(ep, pp, l_first, last, term_ep).reset_index()
     win = win.merge(factor.reset_index(), on=CLASS, how="left")
     win["MODEL_CLAIMS_L12"] = win.MODEL_CLAIMS * win.CLASS_MODEL_FACTOR
+    win["COMMISSION"] = commission_expense(win["COMMISSION"])     # P1-25: the commission deducted; 0 when the premium is after it
     return win.set_index(SEG)[["MODEL_CLAIMS_L12", "COMMISSION", "CLASS_MODEL_FACTOR"]].rename(
         columns={"COMMISSION": "COMMISSION_L12"})
 
@@ -212,7 +213,7 @@ def alert_basis(ep: pd.DataFrame, pp: pd.DataFrame, fc: pd.DataFrame) -> pd.Data
     df = cur.join(pri, how="left").join(model, how="left").fillna(0)
     df = df[df.EP_L12 > 0]
 
-    admin_rate = S.config["business"]["admin_expense_rate"]
+    admin_rate = settings_admin_rate()      # 0 unless [business] include_admin
     df["ADMIN_L12"] = df.EP_L12 * admin_rate
 
     cls = df.groupby(CLASS)[["CLAIMS_L12", "EP_L12", "CLAIM_COUNT_L12"]].transform("sum")
