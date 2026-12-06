@@ -110,6 +110,32 @@ Then refresh the report (the step writes `dim_scenario.csv` itself; no full pipe
 2. A button "Save as scenario": Action = Web URL, URL fx = `WI Save Link`, text fx = `WI Save Label`.
 3. Sync the Scenario slicer to the pricing pages (View > Sync slicers) once those pages read it.
 
+### Safe Zone reads the picked plan (P1-18, built 2026-12-06)
+
+- **The map's cells** (`SZ Premium`, `SZ Claims`, `SZ Expenses`, `SZ Retention`, `SZ Retained Policies`,
+  `SZ Fails Retention`, `SZ Break-even Price Change`, `SZ Target Price Change`, `SZ Opt Profit`,
+  `SZ Opt Combined Ratio`): with a plan picked they add the segments up one by one (hidden helpers in
+  `05 Safe Zone\Segment`), each at the plan's own price reaction, commission and admin change; the cell still sets the
+  price and the claims cost change. Before, a plan whose values differ by segment gave a blank value, which the map
+  read as 0 (commission and admin) or "base" (price reaction). With no plan picked, nothing changes.
+- **The plan's point** (`05 Safe Zone\Plan`): `SZ Plan Price Change` (premium-weighted average when it differs by
+  segment, `SZ Plan Price Varies`), `SZ Plan Claims Change`, `SZ Plan Combined Ratio`, `SZ Plan Profit`,
+  `SZ Plan Retention` (What-If page figures, new-business growth included), `SZ Plan Name`, `SZ Plan Show`. On the
+  map they are filled only in the 0% / 0% cell (`SZ Plan Anchor`), so they run once, not for every cell.
+- **Map** (`powerbi/deneb/safe_zone_map.vega.json`): a purple diamond at the plan's price and claims change (between
+  columns and rows when it falls between steps), with its name, a tooltip (result, customers kept, difference to
+  the optimum), a subtitle note and a "Picked plan" legend entry, all only while a plan is picked.
+- **Checked by DAX (2026-12-06):** no plan: every cell, break-even (+6.00%), target (+12.00%) and optimum (24.58M)
+  identical to before; Conservative (+10%, high case): same as setting the high case without a plan, and its point
+  equals the map cell +10% / +5% to the riyal (−4,083,474); TEST plan A (mixed cases): premium equals a hand sum per
+  segment. Commission and admin could not be checked with figures: the current run has none (`after_commission`,
+  `include_admin = false`).
+- **Speed:** with a plan the map takes about 4.7 s from a cold cache (no plan: under 0.1 s), the same work as the
+  What-If page.
+- **Desktop steps:** paste the spec into the Safe Zone map's Deneb editor and add the seven `SZ Plan ...` fields
+  (Name, Price Change, Price Varies, Claims Change, Combined Ratio, Profit, Retention) to its Values well; sync the
+  Scenario slicer to the Safe Zone page; save.
+
 ## Save service (stand-in for APEX, built 2026-11-29)
 
 Power BI cannot write into its own tables (they are read-only copies; Power Apps / Power Automate write-back needs
