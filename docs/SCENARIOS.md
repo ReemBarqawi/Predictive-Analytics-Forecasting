@@ -132,6 +132,39 @@ Then refresh the report (the step writes `dim_scenario.csv` itself; no full pipe
   `include_admin = false`).
 - **Speed:** with a plan the map takes about 4.7 s from a cold cache (no plan: under 0.1 s), the same work as the
   What-If page.
+- **Exact values, not the nearest 5% (2026-12-06):** the map keeps its 5% grid and inserts exact lines only when
+  needed. Optimal column at the exact optimum (★ +22.00%, `SZ Opt Combined Ratio` / `SZ Opt Profit`); What-If column
+  at the exact What-If price (◆ +16%) and row at the exact claims change (◆ −3.96%) (first version; replaced below by marker rows)
+  (`05 Safe Zone\Choice`: `SZ Choice Col / Row / Combined Ratio / Profit`, computed once per column or row through
+  `SZ Anchor Col` / `SZ Anchor Row`); the cell where the optimal column meets the What-If row is filled from the
+  optimal column's own straight line. The What-If choice is the picked plan, else the sliders as they are
+  (`SZ Plan Name` = "What-If choice"); nothing is inserted at 0% / 0% with no plan. The map's cells leave out the
+  new-business growth slider (its basis is the renewal book); the subtitle gives the What-If page figure.
+  Checked: +16% / −3% gives 88.55% in the exact cell, the same as the What-If page; inserted row = 0% row × 0.97.
+  Style (user, 2026-12-06): no dashed lines and no star or diamond. The optimum's cell (its price, 0% claims) has a
+  green border and a green column header; the What-If cell a red border and red headers on its column and row; the
+  legend shows a green and a red bordered square.
+- **Every cell selectable (user, 2026-12-06):** the exact cells are now real rows, so they cross-filter the page
+  like any other cell. `SZ Price Change` has two marker rows (10 = optimal price, 11 = What-If choice) and
+  `SZ Claims Change` one (11 = What-If choice); they are labels, not prices. `SZ Price Value` / `SZ Claims Value`
+  turn them into the real value: optimal = `SZ Opt Price Value` (each segment at its own optimum, the money measures
+  then add segments one by one through `SZ By Segment`); What-If = `SZ Choice Price Avg` / `SZ Choice Claims Avg`
+  (the plan per segment, else the sliders). The map places a marker at its exact value and drops it when that value
+  is already a 5% step. The card, break-even bar and policies count follow the clicked exact cell.
+  Checked by DAX: no plan, What-If +16% / −4%: marker cells equal the old `SZ Choice` / `SZ Opt` figures; plan
+  Conservative: marker column, row and cell equal `SZ Choice Col / Row / Combined Ratio` and `SZ Opt Combined Ratio`
+  to the last digit. `SZ Choice *`, `SZ Opt Combined Ratio` and `SZ Opt Profit` are no longer read by the map and can
+  leave its Values well. Backup before the change: `data/real/backups/sz_exact_cells_2026-12-06`.
+  Two traps found in testing: (1) the map must not overwrite `Price change` / `Claims change` on its rows (Vega kept
+  stale copies: marker columns showed at +1000% / +1100% and one cell was wrong); the placed values live in `px` /
+  `py`. (2) A map click reaches the card as one filter on the (claims, price) pair; with that combined filter the
+  engine takes the wrong branch of any IF that tests the price value (even `IF ( v > 0.3 )` with v = 10), so marker
+  cells came out blank. `Safe Zone Card HTML` turns the pair into two separate column filters (TREATAS of VALUES)
+  before calling the body. Any new visual that follows the map's selection needs the same wrapper.
+  Checked in Desktop: optimal +22% / 0% → card 107.93% (= map, = subtitle); +22% / +23% → 132.75%; What-If
+  +5% / +23% → 154.14%; normal +10% / +15% → 137.59%.
+- **Field list after outside model edits:** measures added from outside (XMLA) only appear in Desktop's Data pane
+  after a save (Ctrl+S); until then they cannot be added to a visual.
 - **Desktop steps:** paste the spec into the Safe Zone map's Deneb editor and add the seven `SZ Plan ...` fields
   (Name, Price Change, Price Varies, Claims Change, Combined Ratio, Profit, Retention) to its Values well; sync the
   Scenario slicer to the Safe Zone page; save.

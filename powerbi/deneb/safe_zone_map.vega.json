@@ -1,6 +1,6 @@
 {
   "$schema": "https://vega.github.io/schema/vega/v5.json",
-  "description": "Break-even sensitivity map (Safe Zone page). Provider: Vega. Fields: SZ Price Change[Price change], SZ Claims Change[Claims change] (both 'Don't summarize'), then the measures SZ Combined Ratio, SZ Profit, SZ Retention, Target Combined Ratio Value, Rec Portfolio Floor, Rec Price Change, Rec Combined Ratio, Rec Profit, Rec Retention and Rec Segments Priced. Each cell is the repricing engine's combined ratio (fact_scenario_results: retention response of the selected sensitivity case, commission, admin) after a price change (columns) and a claims cost change (rows). Cell colour follows the band (within target / above target but profitable / loss-making) and darkens with distance from the band edge, using the extremes actually in the grid; break-even (100%) is the only constant. A solid line traces the break-even edge (the target edge is not drawn: the cell colours already show it), the no-price-change cell (0% / 0%: next year's renewal book with the base lapse and the claims trend, not today's book) is outlined, a small triangle marks prices where portfolio retention falls below the engine floor, and a star marks the optimizer's recommended price for the segments in context (fact_optimal_scenarios, same sensitivity case; with several segments their exposure-weighted blend, each segment at its own optimum). When that price is not one of the grid's columns, the map adds an Optimal column at the exact price (dashed outline, header ★ +x.x%), its cells from SZ Opt Combined Ratio and SZ Opt Profit with the row's claims cost change, and the star sits in its 0% claims cell; the price is never rounded to a column. Add SZ Opt Combined Ratio and SZ Opt Profit to the Values well; without them the star falls back to the nearest column. The Optimal column cannot be clicked to cross-filter. Selection: click a cell to cross-filter the page (the Safe Zone Card HTML follows it), Ctrl+click adds cells, click empty space to clear. Turn on Deneb's Cross-filtering (Advanced) setting. Picked plan (P1-18): add SZ Plan Name, SZ Plan Price Change, SZ Plan Price Varies, SZ Plan Claims Change, SZ Plan Combined Ratio, SZ Plan Profit, SZ Plan Retention to the Values well. The plan figures arrive only on the 0% / 0% row (SZ Plan Anchor), so the measures run once. When a plan is picked (dim_scenario), a purple diamond marks its price and claims cost change, placed between the columns and rows when it falls between steps (never rounded); with a price that differs by segment it sits at their premium-weighted average. Its tooltip gives the plan's result as the What-If page shows it (each segment at the plan's own values, new-business growth included), and the subtitle and legend name it. With a plan picked every cell also uses the plan's price reaction, commission and admin change segment by segment; only the price and the claims cost change follow the cell.",
+  "description": "Break-even sensitivity map (Safe Zone page). Provider: Vega. Fields: SZ Price Change[Price change], SZ Claims Change[Claims change] (both 'Don't summarize'), then the measures SZ Combined Ratio, SZ Profit, SZ Retention, Target Combined Ratio Value, Rec Portfolio Floor, Rec Price Change, Rec Combined Ratio, Rec Profit, Rec Retention and Rec Segments Priced. Each cell is the repricing engine's combined ratio (fact_scenario_results: retention response of the selected sensitivity case, commission, admin) after a price change (columns) and a claims cost change (rows). Cell colour follows the band (within target / above target but profitable / loss-making) and darkens with distance from the band edge, using the extremes actually in the grid; break-even (100%) is the only constant. A solid line traces the break-even edge (the target edge is not drawn: the cell colours already show it), the no-price-change cell (0% / 0%: next year's renewal book with the base lapse and the claims trend, not today's book) is outlined, a small triangle marks prices where portfolio retention falls below the engine floor, and a green border marks the optimizer's recommended price for the segments in context (fact_optimal_scenarios, same sensitivity case; with several segments their exposure-weighted blend, each segment at its own optimum). When that price is not one of the grid's columns, the map adds an Optimal column at the exact price (green header, green border on its 0% claims cell), its cells from SZ Opt Combined Ratio and SZ Opt Profit with the row's claims cost change, and the star sits in its 0% claims cell; the price is never rounded to a column. Add SZ Opt Combined Ratio and SZ Opt Profit to the Values well; without them the star falls back to the nearest column. The Optimal column cannot be clicked to cross-filter. Selection: click a cell to cross-filter the page (the Safe Zone Card HTML follows it), Ctrl+click adds cells, click empty space to clear. Turn on Deneb's Cross-filtering (Advanced) setting. What-If choice (P1-18): add SZ Plan Name, SZ Plan Price Change, SZ Plan Price Varies, SZ Plan Claims Change, SZ Plan Combined Ratio, SZ Plan Profit, SZ Plan Retention to the Values well. The plan figures arrive only on the 0% / 0% row (SZ Plan Anchor), so the measures run once. When a plan is picked (dim_scenario), a purple diamond marks its price and claims cost change, placed between the columns and rows when it falls between steps (never rounded); with a price that differs by segment it sits at their premium-weighted average. Its tooltip gives the plan's result as the What-If page shows it (each segment at the plan's own values, new-business growth included), and the subtitle and legend name it. With a plan picked every cell also uses the plan's price reaction, commission and admin change segment by segment; only the price and the claims cost change follow the cell. Exact What-If values (2026-12-06): the What-If choice is the picked plan, else the What-If sliders as they are (SZ Plan Name says which). When its price or claims cost change is not one of the map's 5% steps, the map inserts a column at the exact price (red header +16%) and/or a row at the exact claims change (red header -3%), marked by its  header (no outline on the line), calculated at those values (SZ Choice Col / Row / cell measures; with a plan, each segment at its own values). Only the exact cell gets a red border (no diamond); the optimum's cell a green border (no star). Add SZ Choice Col Combined Ratio, SZ Choice Col Profit, SZ Choice Row Combined Ratio, SZ Choice Row Profit, SZ Choice Combined Ratio and SZ Choice Profit to the Values well. The map does not apply the new-business growth slider (its basis is the renewal book), so with growth set the diamond's tooltip also gives the What-If page result. Inserted cells cannot be clicked to cross-filter. Selectable exact cells (2026-12-06): SZ Price Change holds two marker rows (10 = optimal price, 11 = What-If choice) and SZ Claims Change one (11 = What-If choice). The measures compute them through SZ Price Value / SZ Claims Value (optimal: each segment at its own optimum; What-If: the plan per segment, else the sliders). The map places each marker at its exact value (origP / origC keep the marker), drops it when that value is already a 5% step, and every cell, marker cells included, cross-filters the page on click. SZ Choice * and SZ Opt Combined Ratio / Profit are no longer needed in the Values well. Placed values live in px / py (gridCells); Price change / Claims change keep the row's own value.",
   "width": {
     "signal": "boxW"
   },
@@ -119,7 +119,7 @@
     },
     {
       "name": "subtitleLines",
-      "update": "boxW < 560 ? ['Combined ratio after a price change and a claims cost change.', 'Target ' + format(target, '.2%') + ' · break-even 100%' + (optShow ? ' · ★ optimal ' + format(optPrice, '+.2%') : '') + (planShow ? ' · ◆ plan ' + format(planPrice, '+.2%') : '')] : ['Combined ratio after a price change (columns) and a claims cost change (rows).', 'Target ' + format(target, '.2%') + ' · break-even 100%' + (optShow ? ' · ★ optimal price ' + format(optPrice, '+.2%') + ' → combined ratio ' + format(optCr, '.2%') : '') + (planShow ? ' · ◆ ' + planName + ': price ' + format(planPrice, '+.2%') + (planVaries ? ' (average)' : '') + ' → combined ratio ' + format(planCr, '.2%') : '')]"
+      "update": "boxW < 560 ? ['Combined ratio after a price change and a claims cost change.', 'Target ' + format(target, '.2%') + ' · break-even 100%' + (optShow ? ' · optimal ' + format(optPrice, '+.2%') : '') + (planShow ? ' · What-If ' + format(planPrice, '+.2%') : '')] : ['Combined ratio after a price change (columns) and a claims cost change (rows).', 'Target ' + format(target, '.2%') + ' · break-even 100%' + (optShow ? ' · optimal price ' + format(optPrice, '+.2%') + ' → combined ratio ' + format(optCr, '.2%') : '') + (planShow ? ' · What-If' + (planName !== 'What-If choice' ? ' (' + planName + ')' : '') + ': price ' + format(planPrice, '+.2%') + (planVaries ? ' (average)' : '') + ' → combined ratio ' + format(planCr, '.2%') : '')]"
     },
     {
       "name": "cellFont",
@@ -167,7 +167,7 @@
     },
     {
       "name": "hasOptFields",
-      "update": "nRows > 0 && isDefined(data('dataset')[0]['SZ Opt Combined Ratio'])"
+      "update": "indata('baseCells', 'pMark', 'opt')"
     },
     {
       "name": "optOnGrid",
@@ -187,7 +187,7 @@
     },
     {
       "name": "planShow",
-      "update": "hasPlanFields && length(data('planData')) > 0 && isValid(data('planData')[0]['SZ Plan Price Change'])"
+      "update": "hasPlanFields && length(data('planData')) > 0 && isValid(data('planData')[0]['SZ Plan Price Change']) && (data('planData')[0]['SZ Plan Name'] !== 'What-If choice' || abs(data('planData')[0]['SZ Plan Price Change']) > 1e-9 || abs(data('planData')[0]['SZ Plan Claims Change'] || 0) > 1e-9)"
     },
     {
       "name": "planName",
@@ -234,6 +234,26 @@
       "update": "length(data('planCHiData')) && isValid(data('planCHiData')[0].v) ? data('planCHiData')[0].v : null"
     },
     {
+      "name": "hasChoiceFields",
+      "update": "indata('baseCells', 'pMark', 'choice') && indata('baseCells', 'cMark', 'choice')"
+    },
+    {
+      "name": "choiceCol",
+      "update": "planShow && hasChoiceFields && !indata('gridPcs', 'pk', round(planPrice * 1000)) && !(optCol && abs(planPrice - optPrice) < 1e-9)"
+    },
+    {
+      "name": "choiceRow",
+      "update": "planShow && hasChoiceFields && !indata('gridCcs', 'ck', round(planClaims * 1000))"
+    },
+    {
+      "name": "choiceCellNeeded",
+      "update": "choiceCol && choiceRow"
+    },
+    {
+      "name": "anySel",
+      "update": "length(data('selCells')) > 0"
+    },
+    {
       "name": "pickCell",
       "value": null,
       "on": [
@@ -242,7 +262,7 @@
             "type": "click",
             "markname": "cell"
           },
-          "update": "event.item && event.item.datum && event.item.datum.isOpt ? pickCell : pbiCrossFilterApply(event)"
+          "update": "pbiCrossFilterApply(event)"
         },
         {
           "events": "click[!event.item || !event.item.mark || (event.item.mark.name !== 'cell' && event.item.mark.name !== 'optMark' && event.item.mark.name !== 'planMark')]",
@@ -256,7 +276,7 @@
       "name": "dataset"
     },
     {
-      "name": "gridCells",
+      "name": "baseCells",
       "source": "dataset",
       "transform": [
         {
@@ -265,35 +285,34 @@
         },
         {
           "type": "formula",
-          "as": "cr",
-          "expr": "datum['SZ Combined Ratio']"
+          "as": "origP",
+          "expr": "isDefined(datum.origP) ? datum.origP : datum['Price change']"
         },
         {
           "type": "formula",
-          "as": "band",
-          "expr": "datum.cr <= target ? 'in' : datum.cr <= 1 ? 'watch' : 'loss'"
+          "as": "origC",
+          "expr": "isDefined(datum.origC) ? datum.origC : datum['Claims change']"
         },
         {
           "type": "formula",
-          "as": "isNoChange",
-          "expr": "abs(datum['Price change']) < 1e-9 && abs(datum['Claims change']) < 1e-9"
+          "as": "pMark",
+          "expr": "abs(datum.origP - 10) < 1e-6 ? 'opt' : abs(datum.origP - 11) < 1e-6 ? 'choice' : ''"
         },
         {
           "type": "formula",
-          "as": "lowRet",
-          "expr": "portFloor > 0 && isValid(datum['SZ Retention']) && datum['SZ Retention'] < portFloor - 1e-6"
-        },
-        {
-          "type": "formula",
-          "as": "dim",
-          "expr": "datum.__selected__ === 'off' ? 0.6 : 1"
+          "as": "cMark",
+          "expr": "abs(datum.origC - 11) < 1e-6 ? 'choice' : ''"
         }
       ]
     },
     {
       "name": "gridPcs",
-      "source": "gridCells",
+      "source": "baseCells",
       "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.pMark === ''"
+        },
         {
           "type": "aggregate",
           "groupby": [
@@ -308,44 +327,58 @@
       ]
     },
     {
-      "name": "optColumn",
-      "source": "gridCells",
+      "name": "gridCcs",
+      "source": "baseCells",
       "transform": [
         {
           "type": "filter",
-          "expr": "optCol"
+          "expr": "datum.cMark === ''"
         },
         {
           "type": "aggregate",
           "groupby": [
             "Claims change"
-          ],
-          "fields": [
-            "SZ Opt Combined Ratio",
-            "SZ Opt Profit"
-          ],
-          "ops": [
-            "max",
-            "max"
-          ],
-          "as": [
-            "cr",
-            "SZ Profit"
           ]
         },
         {
+          "type": "formula",
+          "as": "ck",
+          "expr": "round(datum['Claims change'] * 1000)"
+        }
+      ]
+    },
+    {
+      "name": "gridCells",
+      "source": "baseCells",
+      "transform": [
+        {
           "type": "filter",
-          "expr": "isValid(datum.cr)"
+          "expr": "(datum.pMark === '' || (datum.pMark === 'opt' ? optCol : choiceCol)) && (datum.cMark === '' || choiceRow)"
         },
         {
           "type": "formula",
-          "as": "Price change",
-          "expr": "optPrice"
+          "as": "px",
+          "expr": "datum.pMark === 'opt' ? optPrice : datum.pMark === 'choice' ? planPrice : datum.origP"
         },
         {
           "type": "formula",
-          "as": "SZ Retention",
-          "expr": "optRet"
+          "as": "py",
+          "expr": "datum.cMark === 'choice' ? planClaims : datum.origC"
+        },
+        {
+          "type": "formula",
+          "as": "isOpt",
+          "expr": "datum.pMark === 'opt'"
+        },
+        {
+          "type": "formula",
+          "as": "isChoice",
+          "expr": "datum.pMark === 'choice' || datum.cMark === 'choice'"
+        },
+        {
+          "type": "formula",
+          "as": "cr",
+          "expr": "datum['SZ Combined Ratio']"
         },
         {
           "type": "formula",
@@ -355,31 +388,33 @@
         {
           "type": "formula",
           "as": "isNoChange",
-          "expr": "false"
+          "expr": "abs(datum.px) < 1e-9 && abs(datum.py) < 1e-9"
         },
         {
           "type": "formula",
           "as": "lowRet",
-          "expr": "portFloor > 0 && isValid(optRet) && optRet < portFloor - 1e-6"
+          "expr": "portFloor > 0 && isValid(datum['SZ Retention']) && datum['SZ Retention'] < portFloor - 1e-6"
         },
         {
           "type": "formula",
           "as": "dim",
-          "expr": "1"
-        },
+          "expr": "datum.__selected__ === 'off' ? 0.6 : 1"
+        }
+      ]
+    },
+    {
+      "name": "selCells",
+      "source": "gridCells",
+      "transform": [
         {
-          "type": "formula",
-          "as": "isOpt",
-          "expr": "true"
+          "type": "filter",
+          "expr": "datum.__selected__ === 'on'"
         }
       ]
     },
     {
       "name": "cells",
-      "source": [
-        "gridCells",
-        "optColumn"
-      ]
+      "source": "gridCells"
     },
     {
       "name": "pcs",
@@ -388,13 +423,13 @@
         {
           "type": "aggregate",
           "groupby": [
-            "Price change"
+            "px"
           ]
         },
         {
           "type": "window",
           "sort": {
-            "field": "Price change"
+            "field": "px"
           },
           "ops": [
             "row_number"
@@ -412,13 +447,13 @@
         {
           "type": "aggregate",
           "groupby": [
-            "Claims change"
+            "py"
           ]
         },
         {
           "type": "window",
           "sort": {
-            "field": "Claims change"
+            "field": "py"
           },
           "ops": [
             "row_number"
@@ -436,17 +471,17 @@
         {
           "type": "project",
           "fields": [
-            "Price change",
-            "Claims change",
+            "px",
+            "py",
             "cr"
           ]
         },
         {
           "type": "lookup",
           "from": "pcs",
-          "key": "Price change",
+          "key": "px",
           "fields": [
-            "Price change"
+            "px"
           ],
           "values": [
             "pi"
@@ -455,9 +490,9 @@
         {
           "type": "lookup",
           "from": "ccs",
-          "key": "Claims change",
+          "key": "py",
           "fields": [
-            "Claims change"
+            "py"
           ],
           "values": [
             "ci"
@@ -555,7 +590,7 @@
       "transform": [
         {
           "type": "filter",
-          "expr": "optShow && abs(datum['Claims change']) < 1e-9 && abs(datum['Price change'] - starPrice) < 0.0005"
+          "expr": "optShow && abs(datum.py) < 1e-9 && abs(datum.px - starPrice) < 0.0005"
         }
       ],
       "source": "cells"
@@ -576,12 +611,12 @@
       "transform": [
         {
           "type": "filter",
-          "expr": "planShow && datum['Price change'] <= planPrice + 1e-9"
+          "expr": "planShow && datum.px <= planPrice + 1e-9"
         },
         {
           "type": "aggregate",
           "fields": [
-            "Price change"
+            "px"
           ],
           "ops": [
             "max"
@@ -598,12 +633,12 @@
       "transform": [
         {
           "type": "filter",
-          "expr": "planShow && datum['Price change'] >= planPrice - 1e-9"
+          "expr": "planShow && datum.px >= planPrice - 1e-9"
         },
         {
           "type": "aggregate",
           "fields": [
-            "Price change"
+            "px"
           ],
           "ops": [
             "min"
@@ -620,12 +655,12 @@
       "transform": [
         {
           "type": "filter",
-          "expr": "planShow && datum['Claims change'] <= planClaims + 1e-9"
+          "expr": "planShow && datum.py <= planClaims + 1e-9"
         },
         {
           "type": "aggregate",
           "fields": [
-            "Claims change"
+            "py"
           ],
           "ops": [
             "max"
@@ -642,12 +677,12 @@
       "transform": [
         {
           "type": "filter",
-          "expr": "planShow && datum['Claims change'] >= planClaims - 1e-9"
+          "expr": "planShow && datum.py >= planClaims - 1e-9"
         },
         {
           "type": "aggregate",
           "fields": [
-            "Claims change"
+            "py"
           ],
           "ops": [
             "min"
@@ -679,7 +714,7 @@
       "type": "band",
       "domain": {
         "data": "cells",
-        "field": "Price change",
+        "field": "px",
         "sort": true
       },
       "range": "width",
@@ -690,7 +725,7 @@
       "type": "band",
       "domain": {
         "data": "cells",
-        "field": "Claims change",
+        "field": "py",
         "sort": true
       },
       "range": "height",
@@ -748,17 +783,17 @@
       "name": "markLegend",
       "type": "ordinal",
       "domain": {
-        "signal": "planShow ? [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\", \"Picked plan\"] : [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\"]"
+        "signal": "planShow ? [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\", \"What-If choice\"] : [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\"]"
       },
       "range": {
-        "signal": "planShow ? [\"#101828\", \"#101828\", \"#344054\", \"#101828\", \"#6941C6\"] : [\"#101828\", \"#101828\", \"#344054\", \"#101828\"]"
+        "signal": "planShow ? ['#101828', '#101828', '#344054', '#067647', '#B42318'] : ['#101828', '#101828', '#344054', '#067647']"
       }
     },
     {
       "name": "markDash",
       "type": "ordinal",
       "domain": {
-        "signal": "planShow ? [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\", \"Picked plan\"] : [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\"]"
+        "signal": "planShow ? [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\", \"What-If choice\"] : [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\"]"
       },
       "range": {
         "signal": "planShow ? [[], [], [], [], []] : [[], [], [], []]"
@@ -768,10 +803,10 @@
       "name": "markShape",
       "type": "ordinal",
       "domain": {
-        "signal": "planShow ? [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\", \"Picked plan\"] : [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\"]"
+        "signal": "planShow ? [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\", \"What-If choice\"] : [\"Break-even edge\", \"No price change (next year)\", \"Below retention floor\", \"Optimal price\"]"
       },
       "range": {
-        "signal": "planShow ? [\"stroke\", \"square\", \"triangle-down\", \"M0,-1L0.2245,-0.309L0.951,-0.309L0.363,0.118L0.588,0.809L0,0.382L-0.588,0.809L-0.363,0.118L-0.951,-0.309L-0.2245,-0.309Z\", \"diamond\"] : [\"stroke\", \"square\", \"triangle-down\", \"M0,-1L0.2245,-0.309L0.951,-0.309L0.363,0.118L0.588,0.809L0,0.382L-0.588,0.809L-0.363,0.118L-0.951,-0.309L-0.2245,-0.309Z\"]"
+        "signal": "planShow ? ['stroke', 'square', 'triangle-down', 'square', 'square'] : ['stroke', 'square', 'triangle-down', 'square']"
       }
     }
   ],
@@ -786,10 +821,13 @@
         "labels": {
           "update": {
             "text": {
-              "signal": "optCol && abs(datum.value - optPrice) < 1e-9 ? '★ ' + format(datum.value, '+.2%') : abs(datum.value) < 1e-9 ? '0%' : format(datum.value, '+.0%')"
+              "signal": "planShow && abs(datum.value - planPrice) < 1e-9 || optShow && abs(datum.value - starPrice) < 0.0005 ? (abs(datum.value * 100 - round(datum.value * 100)) < 1e-6 ? format(datum.value, '+.0%') : format(datum.value, '+.2%')) : abs(datum.value) < 1e-9 ? '0%' : format(datum.value, '+.0%')"
             },
             "fontWeight": {
-              "signal": "optCol && abs(datum.value - optPrice) < 1e-9 ? 800 : 400"
+              "signal": "planShow && abs(datum.value - planPrice) < 1e-9 || optShow && abs(datum.value - starPrice) < 0.0005 ? 800 : 400"
+            },
+            "fill": {
+              "signal": "planShow && abs(datum.value - planPrice) < 1e-9 ? '#B42318' : optShow && abs(datum.value - starPrice) < 0.0005 ? '#067647' : '#344054'"
             }
           }
         }
@@ -805,7 +843,13 @@
         "labels": {
           "update": {
             "text": {
-              "signal": "abs(datum.value) < 1e-9 ? '0%' : format(datum.value, '+.0%')"
+              "signal": "planShow && abs(datum.value - planClaims) < 1e-9 ? (abs(datum.value * 100 - round(datum.value * 100)) < 1e-6 ? format(datum.value, '+.0%') : format(datum.value, '+.2%')) : abs(datum.value) < 1e-9 ? '0%' : format(datum.value, '+.0%')"
+            },
+            "fontWeight": {
+              "signal": "planShow && abs(datum.value - planClaims) < 1e-9 ? 800 : 600"
+            },
+            "fill": {
+              "signal": "planShow && abs(datum.value - planClaims) < 1e-9 ? '#B42318' : '#344054'"
             }
           }
         }
@@ -844,10 +888,10 @@
         "symbols": {
           "update": {
             "fill": {
-              "signal": "datum.label === 'Picked plan' ? '#6941C6' : (datum.label === 'Below retention floor' || datum.label === 'Optimal price' ? (datum.label === 'Optimal price' ? '#101828' : '#344054') : 'transparent')"
+              "signal": "datum.label === 'Below retention floor' ? '#344054' : 'transparent'"
             },
             "strokeWidth": {
-              "signal": "datum.label === 'Picked plan' ? 0 : (datum.label === 'Below retention floor' ? 0 : datum.label === 'Optimal price' ? 0 : 2.5)"
+              "signal": "datum.label === 'Below retention floor' ? 0 : 2.5"
             }
           }
         }
@@ -872,7 +916,7 @@
         "update": {
           "x": {
             "scale": "x",
-            "field": "Price change"
+            "field": "px"
           },
           "width": {
             "scale": "x",
@@ -880,7 +924,7 @@
           },
           "y": {
             "scale": "y",
-            "field": "Claims change"
+            "field": "py"
           },
           "height": {
             "scale": "y",
@@ -890,7 +934,7 @@
             "value": 3
           },
           "cursor": {
-            "signal": "datum.isOpt ? 'default' : 'pointer'"
+            "value": "pointer"
           },
           "fill": {
             "signal": "datum.band === 'in' ? scale('inFill', datum.cr) : datum.band === 'watch' ? scale('watchFill', datum.cr) : scale('lossFill', datum.cr)"
@@ -899,21 +943,21 @@
             "field": "dim"
           },
           "stroke": {
-            "signal": "datum.__selected__ === 'on' ? '#2E90FA' : datum.isOpt ? '#101828' : datum.isNoChange ? '#101828' : null"
+            "signal": "datum.__selected__ === 'on' ? '#2E90FA' : (planShow && abs(datum.px - planPrice) < 1e-9 && abs(datum.py - planClaims) < 1e-9) ? '#B42318' : (optShow && abs(datum.px - starPrice) < 0.0005 && abs(datum.py) < 1e-9) ? '#067647' : datum.isNoChange ? '#101828' : null"
           },
           "strokeWidth": {
-            "signal": "datum.__selected__ === 'on' ? 3.5 : datum.isOpt ? 2 : datum.isNoChange ? 2.5 : 0"
+            "signal": "datum.__selected__ === 'on' ? 3.5 : (planShow && abs(datum.px - planPrice) < 1e-9 && abs(datum.py - planClaims) < 1e-9) ? 3 : (optShow && abs(datum.px - starPrice) < 0.0005 && abs(datum.py) < 1e-9) ? 3 : datum.isNoChange ? 2.5 : 0"
           },
           "tooltip": {
-            "signal": "datum.isOpt ? {'title': 'Optimal price: each segment at its own optimum', 'Price change': format(datum['Price change'], '+.2%'), 'Claims cost change': format(datum['Claims change'], '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'} : {'Price change': format(datum['Price change'], '+.2%'), 'Claims cost change': format(datum['Claims change'], '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'}"
+            "signal": "datum.isChoice ? {'title': 'What-If: ' + planName + (abs(datum.px - planPrice) < 1e-9 && abs(datum.py - planClaims) < 1e-9 ? ' (exact)' : ''), 'Price change': abs(datum.px - planPrice) < 1e-9 ? format(planPrice, '+.2%') + (planVaries ? ' (plan prices; average shown)' : '') : format(datum.px, '+.2%'), 'Claims cost change': format(datum.py, '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'} : datum.isOpt ? {'title': 'Optimal price: each segment at its own optimum', 'Price change': format(datum.px, '+.2%'), 'Claims cost change': format(datum.py, '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'} : {'Price change': format(datum.px, '+.2%'), 'Claims cost change': format(datum.py, '+.2%'), 'Combined ratio': format(datum.cr, '.2%'), 'Gap to break-even': format((1 - datum.cr) * 100, '+.2f') + ' pts', 'UW profit': isValid(datum['SZ Profit']) ? format(datum['SZ Profit'], ',.0f') : '-', 'Customers kept': isValid(datum['SZ Retention']) ? format(datum['SZ Retention'], '.2%') : '-', 'Zone': datum.band === 'in' ? 'Within target' : datum.band === 'watch' ? 'Profitable, above target' : 'Loss-making'}"
           },
           "strokeDash": {
-            "signal": "datum.isOpt ? [5, 3] : []"
+            "signal": "[]"
           }
         },
         "hover": {
           "stroke": {
-            "signal": "datum.isOpt ? '#101828' : datum.__selected__ === 'on' ? '#2E90FA' : '#475467'"
+            "signal": "(planShow && abs(datum.px - planPrice) < 1e-9 && abs(datum.py - planClaims) < 1e-9) ? '#B42318' : (optShow && abs(datum.px - starPrice) < 0.0005 && abs(datum.py) < 1e-9) ? '#067647' : datum.__selected__ === 'on' ? '#2E90FA' : '#475467'"
           },
           "strokeWidth": {
             "signal": "datum.__selected__ === 'on' ? 3.5 : 2"
@@ -1032,13 +1076,13 @@
       "encode": {
         "update": {
           "x": {
-            "signal": "scale('x', datum['Price change']) + bandwidth('x') * (1 + 0.06 / 0.94 / 2)"
+            "signal": "scale('x', datum.px) + bandwidth('x') * (1 + 0.06 / 0.94 / 2)"
           },
           "y": {
-            "signal": "scale('y', datum['Claims change']) - 2"
+            "signal": "scale('y', datum.py) - 2"
           },
           "y2": {
-            "signal": "scale('y', datum['Claims change']) + bandwidth('y') + 2"
+            "signal": "scale('y', datum.py) + bandwidth('y') + 2"
           },
           "stroke": {
             "value": "#101828"
@@ -1064,13 +1108,13 @@
       "encode": {
         "update": {
           "y": {
-            "signal": "scale('y', datum['Claims change']) + bandwidth('y') * (1 + 0.08 / 0.92 / 2)"
+            "signal": "scale('y', datum.py) + bandwidth('y') * (1 + 0.08 / 0.92 / 2)"
           },
           "x": {
-            "signal": "scale('x', datum['Price change']) - 2"
+            "signal": "scale('x', datum.px) - 2"
           },
           "x2": {
-            "signal": "scale('x', datum['Price change']) + bandwidth('x') + 2"
+            "signal": "scale('x', datum.px) + bandwidth('x') + 2"
           },
           "stroke": {
             "value": "#101828"
@@ -1083,121 +1127,6 @@
           },
           "strokeOpacity": {
             "signal": "datum.be ? 1 : 0"
-          }
-        }
-      }
-    },
-    {
-      "type": "symbol",
-      "name": "optMark",
-      "from": {
-        "data": "optRows"
-      },
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "scale('x', datum['Price change']) + bandwidth('x') - (datum.lowRet ? 22 : 9)"
-          },
-          "y": {
-            "signal": "scale('y', datum['Claims change']) + 9"
-          },
-          "shape": {
-            "value": "M0,-1L0.2245,-0.309L0.951,-0.309L0.363,0.118L0.588,0.809L0,0.382L-0.588,0.809L-0.363,0.118L-0.951,-0.309L-0.2245,-0.309Z"
-          },
-          "size": {
-            "signal": "clamp(cellFont * 14, 120, 220)"
-          },
-          "fill": {
-            "value": "#101828"
-          },
-          "stroke": {
-            "value": "#FFFFFF"
-          },
-          "strokeWidth": {
-            "value": 1
-          },
-          "tooltip": {
-            "signal": "{'title': 'Optimal price (engine recommendation)', 'Price change': format(optPrice, '+.2%'), 'Combined ratio': format(optCr, '.2%'), 'UW profit': isValid(optProfit) ? format(optProfit, ',.0f') : '-', 'Customers kept': isValid(optRet) ? format(optRet, '.2%') : '-', 'Basis': isValid(optSegs) && optSegs > 1 ? 'Exposure-weighted blend of ' + format(optSegs, ',.0f') + ' segments, each at its own optimum' : 'Selected segment, current claims cost'}"
-          },
-          "opacity": {
-            "field": "dim"
-          }
-        }
-      }
-    },
-    {
-      "type": "symbol",
-      "name": "planMark",
-      "from": {
-        "data": "planRows"
-      },
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "!isValid(planPLo) ? (scale('x', planPHi) + bandwidth('x') / 2) : !isValid(planPHi) ? (scale('x', planPLo) + bandwidth('x') / 2) : planPHi - planPLo < 1e-9 ? (scale('x', planPLo) + bandwidth('x') / 2) : (scale('x', planPLo) + bandwidth('x') / 2) + (planPrice - planPLo) / (planPHi - planPLo) * ((scale('x', planPHi) + bandwidth('x') / 2) - (scale('x', planPLo) + bandwidth('x') / 2))"
-          },
-          "y": {
-            "signal": "!isValid(planCLo) ? (scale('y', planCHi) + bandwidth('y') / 2) : !isValid(planCHi) ? (scale('y', planCLo) + bandwidth('y') / 2) : planCHi - planCLo < 1e-9 ? (scale('y', planCLo) + bandwidth('y') / 2) : (scale('y', planCLo) + bandwidth('y') / 2) + (planClaims - planCLo) / (planCHi - planCLo) * ((scale('y', planCHi) + bandwidth('y') / 2) - (scale('y', planCLo) + bandwidth('y') / 2))"
-          },
-          "shape": {
-            "value": "diamond"
-          },
-          "size": {
-            "signal": "clamp(cellFont * 16, 140, 260)"
-          },
-          "fill": {
-            "value": "#6941C6"
-          },
-          "stroke": {
-            "value": "#FFFFFF"
-          },
-          "strokeWidth": {
-            "value": 1.5
-          },
-          "cursor": {
-            "value": "default"
-          },
-          "tooltip": {
-            "signal": "{'title': 'Plan: ' + planName, 'Price change': format(planPrice, '+.2%') + (planVaries ? ' (premium-weighted average, varies by segment)' : ''), 'Claims cost change': format(planClaims, '+.2%'), 'Combined ratio': format(planCr, '.2%'), 'Gap to break-even': format((1 - planCr) * 100, '+.2f') + ' pts', 'UW profit': isValid(planProfit) ? format(planProfit, ',.0f') : '-', 'Customers kept': isValid(planRet) ? format(planRet, '.2%') : '-', 'vs optimal': isValid(planProfit) && isValid(optProfit) ? format(planProfit - optProfit, '+,.0f') + ' UW profit' : '-', 'Basis': 'Each segment at the plan\\'s own values, as on the What-If page (new-business growth included); segments the plan does not set at no change'}"
-          }
-        }
-      }
-    },
-    {
-      "type": "text",
-      "name": "planLabel",
-      "from": {
-        "data": "planRows"
-      },
-      "interactive": false,
-      "encode": {
-        "update": {
-          "x": {
-            "signal": "!isValid(planPLo) ? (scale('x', planPHi) + bandwidth('x') / 2) : !isValid(planPHi) ? (scale('x', planPLo) + bandwidth('x') / 2) : planPHi - planPLo < 1e-9 ? (scale('x', planPLo) + bandwidth('x') / 2) : (scale('x', planPLo) + bandwidth('x') / 2) + (planPrice - planPLo) / (planPHi - planPLo) * ((scale('x', planPHi) + bandwidth('x') / 2) - (scale('x', planPLo) + bandwidth('x') / 2))"
-          },
-          "y": {
-            "signal": "!isValid(planCLo) ? (scale('y', planCHi) + bandwidth('y') / 2) : !isValid(planCHi) ? (scale('y', planCLo) + bandwidth('y') / 2) : planCHi - planCLo < 1e-9 ? (scale('y', planCLo) + bandwidth('y') / 2) : (scale('y', planCLo) + bandwidth('y') / 2) + (planClaims - planCLo) / (planCHi - planCLo) * ((scale('y', planCHi) + bandwidth('y') / 2) - (scale('y', planCLo) + bandwidth('y') / 2)) - clamp(cellFont * 0.9, 10, 16)"
-          },
-          "text": {
-            "signal": "planName"
-          },
-          "align": {
-            "value": "center"
-          },
-          "baseline": {
-            "value": "bottom"
-          },
-          "fontSize": {
-            "signal": "clamp(cellFont * 0.75, 9, 12)"
-          },
-          "fontWeight": {
-            "value": 700
-          },
-          "fill": {
-            "value": "#6941C6"
-          },
-          "limit": {
-            "signal": "bandwidth('x') * 2.5"
           }
         }
       }
