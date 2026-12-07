@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 
 # ---- settings -------------------------------------------------------------
+import recoveries
 from settings import S, is_motor, expected_claims_basis, last_full_year, commission_expense, admin_rate  # folders + motor classes for the active data source
 FACTS = Path(sys.argv[1]) if len(sys.argv) > 1 else S.facts_dir
 LATEST_MATURE_YEAR = last_full_year() - 1      # years after this use model-expected claims (P1-12: a part year is never mature)
@@ -59,7 +60,7 @@ pp = pp.merge(cars, on=["POLICY_NO", "POLICY_YEAR"], how="left")
 if pp["CAR_YEARS"].isna().any():
     raise SystemExit(f"{pp['CAR_YEARS'].isna().sum()} priced policies have no CAR_YEARS in fact_policy: rerun step 01")
 fc = pd.read_csv(FACTS / "fact_claim.csv",
-                 usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM"],
+                 usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM", "RECOVERY_AMT"],
                  encoding_errors="replace")
 
 # ---- aggregate per segment x policy year ----------------------------------
@@ -97,6 +98,13 @@ mature = df.POLICY_YEAR <= LATEST_MATURE_YEAR
 df["CLAIMS_BASIS"] = np.where(mature, "Actual developed", "Developed estimate")
 df["ULTIMATE_CLAIMS"] = np.maximum(df.RESERVED_CLAIMS.fillna(df.ACTUAL_ULTIMATE_CLAIMS), df.ACTUAL_ULTIMATE_CLAIMS)
 df["CLAIM_COUNT"] = np.maximum(df.ULTIMATE_CLAIM_COUNT.fillna(df.ACTUAL_CLAIM_COUNT), df.ACTUAL_CLAIM_COUNT).round().astype(int)
+# P1-11: Total Claims Amount = Paid + Outstanding + IBNR - Recovery received (recoveries.py). The developed claims
+# above stay gross (triangles and IBNR are gross); the recovery received on the segment's claims is taken off
+# here, so every ratio, result and price level below uses the manager's figure. 0 on a gross basis.
+rec = recoveries.by_key(clm, KEYS, "ULTIMATE_CLAIM")
+df = df.merge(rec, on=KEYS, how="left").fillna({"RECOVERY_RECEIVED": 0.0, "RECOVERY_ABOVE_CLAIM": 0.0})
+df["ULTIMATE_CLAIMS_GROSS"] = df.ULTIMATE_CLAIMS
+df["ULTIMATE_CLAIMS"] = df.ULTIMATE_CLAIMS_GROSS - df.RECOVERY_RECEIVED
 
 # ---- derived columns (same formulas as the current table) -----------------
 P = df.EARNED_PREMIUM
@@ -129,7 +137,8 @@ cols = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR",
         "BREAK_EVEN_TOTAL", "BREAK_EVEN_PER_EXPOSURE", "MAX_SAFE_DISCOUNT",
         "SAFE_ZONE_STATUS", "CREDIBILITY_FLAG",
         "CLAIMS_BASIS", "ACTUAL_ULTIMATE_CLAIMS", "ACTUAL_CLAIM_COUNT",
-        "MODEL_EXPECTED_CLAIMS", "MODEL_EXPECTED_CLAIM_COUNT"]
+        "MODEL_EXPECTED_CLAIMS", "MODEL_EXPECTED_CLAIM_COUNT",
+        "ULTIMATE_CLAIMS_GROSS", "RECOVERY_RECEIVED", "RECOVERY_ABOVE_CLAIM"]      # P1-11
 df = df[cols].sort_values(KEYS).reset_index(drop=True)
 
 # ---- reconciliation: all years together must equal the old table ----------

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>PowerBI_Report_Technical_Documentation</title>
+<style>
+@page { size: 297mm 210mm; margin: 0; }
+:root { --navy:#142D4E; --blue:#2878B5; --teal:#16A6A1; --bg:#F4F6F9; --card:#FFFFFF; --ink:#263238; --mute:#687786; --line:#DCE2E9; --side:#0F2340; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #8a96a3; }
+body { font-family: "Segoe UI", "Segoe UI Variable", Arial, sans-serif; color: var(--ink); font-size: 10.5px; line-height: 1.38; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+#src { display: none; }
+.page { width: 297mm; height: 210mm; position: relative; overflow: hidden; background: var(--bg); margin: 0 auto 8mm; page-break-after: always; break-after: page; display: grid;
+  grid-template-columns: 46mm 1fr; grid-template-rows: 14mm 10.5mm 1fr 7mm; grid-template-areas: "hd hd" "sb tb" "sb ct" "sb ft"; }
+@media print { html, body { background: none; } .page { margin: 0; } .page:last-child { page-break-after: auto; break-after: auto; } }
+/* header */
+.hd { grid-area: hd; background: var(--navy); color: #fff; display: flex; align-items: center; padding: 0 6mm 0 0; }
+.hd .brand { width: 46mm; height: 100%; background: var(--side); display: flex; flex-direction: column; justify-content: center; padding-left: 5mm; border-right: 1px solid rgba(255,255,255,.08); }
+.hd .brand b { font-size: 13px; letter-spacing: .2px; } .hd .brand span { font-size: 8px; color: #9FB3C8; text-transform: uppercase; letter-spacing: .8px; }
+.hd .ttl { flex: 1; padding-left: 6mm; } .hd .ttl b { font-size: 12.5px; font-weight: 600; } .hd .ttl span { display: block; font-size: 8.5px; color: #A9BBCF; }
+.hd .crumb { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; padding: 3px 10px; font-size: 9.5px; margin-right: 5mm; white-space: nowrap; }
+.hd .crumb i { font-style: normal; color: #7FE3DF; } .hd .ver { font-size: 8.5px; color: #A9BBCF; text-align: right; line-height: 1.3; }
+/* sidebar */
+.sb { grid-area: sb; background: var(--side); color: #C9D6E3; padding: 4mm 0 0; }
+.sb .sbh { font-size: 7.5px; letter-spacing: 1px; color: #7C93AB; padding: 0 5mm 2mm; text-transform: uppercase; }
+.sp { position: relative; } .sp a, .sp span { display: flex; align-items: baseline; gap: 6px; padding: 5px 5mm; color: #C9D6E3; text-decoration: none; font-size: 9.5px; }
+.sp i { font-style: normal; font-size: 8px; color: #6F86A0; width: 12px; text-align: right; }
+.sp em { position: absolute; right: 3mm; top: 6px; font-style: normal; font-size: 6.5px; color: #8EA3B9; border: 1px solid #3A5372; border-radius: 6px; padding: 0 4px; }
+.sp.dim span { color: #7088A2; }
+.sp.act a { background: linear-gradient(90deg, rgba(22,166,161,.22), rgba(22,166,161,.04)); color: #fff; font-weight: 600; box-shadow: inset 3px 0 0 var(--teal); }
+.sp.act i { color: #7FE3DF; }
+.sb .sbf { position: absolute; bottom: 9mm; left: 0; width: 46mm; padding: 0 5mm; font-size: 7.5px; color: #6F86A0; }
+/* tabs */
+.tb { grid-area: tb; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: stretch; padding: 0 5mm; gap: 2mm; }
+.tb a { display: flex; align-items: center; gap: 6px; padding: 0 5mm; text-decoration: none; color: var(--mute); font-weight: 600; font-size: 9.5px; letter-spacing: .6px; border-bottom: 3px solid transparent; }
+.tb a b { display: inline-flex; width: 15px; height: 15px; border-radius: 50%; background: #E7ECF2; color: var(--mute); font-size: 8px; align-items: center; justify-content: center; }
+.tb a.on { color: var(--navy); border-bottom-color: var(--teal); background: linear-gradient(180deg, #fff, #EEF8F8); }
+.tb a.on b { background: var(--teal); color: #fff; }
+.tb .tbr { margin-left: auto; align-self: center; font-size: 8.5px; color: var(--mute); }
+.tb .tbr b { color: var(--navy); }
+/* content */
+.ct { grid-area: ct; padding: 4mm 5mm 2mm; overflow: hidden; }
+.ft { grid-area: ft; display: flex; align-items: center; justify-content: space-between; padding: 0 5mm; font-size: 7.5px; color: var(--mute); border-top: 1px solid var(--line); background: #fff; }
+.ft b { color: var(--navy); }
+.blk { margin-bottom: 3mm; }
+.hblk h2 { margin: 0 0 1mm; font-size: 15px; color: var(--navy); font-weight: 600; } .hblk .lead { margin: 0 0 1mm; color: var(--mute); font-size: 9.5px; max-width: 235mm; }
+h3 { margin: 0 0 1.5mm; font-size: 11px; color: var(--navy); font-weight: 600; }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9px; background: #EEF2F6; padding: 0 3px; border-radius: 3px; color: #1B3A5C; word-break: break-word; }
+.na { color: #9A6B00; font-style: italic; } .ok { color: #0E7C78; font-weight: 600; } .sub { color: var(--mute); font-size: 8.5px; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; table-layout: fixed; }
+.tbl th { background: var(--navy); color: #fff; text-align: left; font-weight: 600; font-size: 9px; padding: 5px 7px; }
+.tbl td { padding: 4px 7px; border-top: 1px solid #EDF1F5; vertical-align: top; word-wrap: break-word; overflow-wrap: anywhere; }
+.tbl tbody tr:nth-child(even) td { background: #F8FAFC; }
+.tbl.small td { font-size: 9.2px; } .tbl.kv td:first-child { color: var(--mute); font-weight: 600; } .tbl.kv th { background: #E9EEF4; color: var(--navy); }
+.vtag { display: inline-block; background: var(--blue); color: #fff; font-size: 8px; font-weight: 700; border-radius: 3px; padding: 0 4px; margin: 0 1px 1px 0; }
+.mtag { display: inline-block; background: #E3F4F3; color: #0E6F6B; font-size: 8px; font-weight: 700; border-radius: 3px; padding: 0 4px; text-decoration: none; margin: 0 1px 1px 0; }
+.mlink { color: var(--navy); text-decoration: none; font-weight: 600; }
+.pill { font-size: 7.5px; background: #FFF1D6; color: #8A5A00; border-radius: 6px; padding: 0 5px; }
+.note { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 5px; padding: 6px 9px; font-size: 9.5px; }
+.note.warn { border-left-color: #E2A400; background: #FFFCF3; } .note.sm { margin-top: 2mm; font-size: 9px; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3mm; }
+.kpi { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; border-top: 3px solid var(--teal); }
+.kpi .kl { font-size: 8px; text-transform: uppercase; letter-spacing: .7px; color: var(--mute); } .kpi .kv { font-size: 15px; font-weight: 600; color: var(--navy); margin: 2px 0; }
+.kpi .ks { font-size: 8.5px; color: var(--mute); } .kpi .ks code { font-size: 7.5px; }
+/* cover / toc */
+.cover { background: linear-gradient(135deg, var(--navy), #1E4772); color: #fff; border-radius: 10px; padding: 14mm 14mm 10mm; height: 150mm; position: relative; }
+.cover .cv-k { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: #7FE3DF; }
+.cover h1 { font-size: 40px; margin: 3mm 0 1mm; font-weight: 600; } .cover .cv-s { font-size: 14px; color: #C6D5E5; }
+.cv-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3mm; margin-top: 12mm; } .cv-stats div { border-left: 3px solid var(--teal); padding: 2px 0 2px 9px; } .cv-stats b { display: block; font-size: 26px; font-weight: 600; } .cv-stats span { font-size: 9.5px; color: #A9C1D9; }
+.cv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; position: absolute; left: 14mm; right: 14mm; bottom: 10mm; }
+.cv-grid div { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 7px; padding: 8px 10px; }
+.cv-grid span { display: block; font-size: 8px; text-transform: uppercase; letter-spacing: .8px; color: #8FB0CF; } .cv-grid b { display: block; font-size: 12px; margin: 3px 0; } .cv-grid i { font-style: normal; font-size: 9px; color: #C6D5E5; }
+.toc { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4mm 6mm; columns: 1; }
+.toc-row { display: flex; align-items: baseline; padding: 3px 0; } .toc-row a { color: var(--ink); text-decoration: none; } .toc-row.lvl0 { font-weight: 600; font-size: 11.5px; color: var(--navy); margin-top: 3px; }
+.toc-row.lvl0 a { color: var(--navy); } .toc-row.lvl1 { padding-left: 8mm; font-size: 10.5px; }
+.toc-row .dots { flex: 1; border-bottom: 1px dotted #B9C4D0; margin: 0 6px; transform: translateY(-3px); } .toc-row .pg { font-variant-numeric: tabular-nums; color: var(--mute); }
+/* screenshot */
+.shotwrap { display: grid; grid-template-columns: 1fr 52mm; gap: 4mm; align-items: start; }
+.shot { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; line-height: 0; }
+.shot img { width: 100%; display: block; }
+.vbox { position: absolute; border: 1.4px solid rgba(22,166,161,.9); border-radius: 3px; }
+.vmark { position: absolute; transform: translate(-35%, -35%); background: var(--teal); color: #fff; font-weight: 700; font-size: 9px; line-height: 15px; min-width: 15px; height: 15px; text-align: center; border-radius: 8px; padding: 0 3px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.shotlegend { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 9px; }
+.shotlegend .slh { font-weight: 600; color: var(--navy); margin-bottom: 3px; } .shotlegend b { display: inline-block; min-width: 15px; background: var(--teal); color: #fff; border-radius: 7px; text-align: center; font-size: 8px; margin-right: 4px; }
+.shotlegend div { padding: 1.5px 0; } .shotlegend .sln { color: var(--mute); font-size: 8px; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 4px; }
+/* visual cards */
+.vcard { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px 8px; }
+.vch { display: flex; align-items: baseline; gap: 7px; } .vcn { font-weight: 600; font-size: 11.5px; color: var(--navy); } .vct { color: var(--mute); font-size: 9px; } .vcid { margin-left: auto; color: #A0AAB5; font-size: 8px; font-family: Consolas, monospace; }
+.vcp { margin: 2px 0 4px; font-size: 9.8px; } .vcard .tbl.kv { border-radius: 4px; } .vcard .tbl td { padding: 3px 7px; }
+/* diagrams */
+.svgblk { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 3mm; }
+svg { width: 100%; height: auto; display: block; font-family: "Segoe UI", Arial, sans-serif; }
+svg .lh { font-size: 9px; font-weight: 700; fill: var(--mute); letter-spacing: .8px; }
+svg .bx { stroke-width: 1; } svg .bx.src { fill: var(--navy); } svg .bx.file { fill: #F1F4F8; stroke: #C9D2DC; } svg .bx.fact { fill: #E6F0FA; stroke: var(--blue); } svg .bx.dim { fill: #E3F4F3; stroke: var(--teal); }
+svg .bx.oth { fill: #F6F1FA; stroke: #9C7CC0; } svg .bx.meas { fill: #FFF6E3; stroke: #E2A400; } svg .bx.vis { fill: var(--blue); stroke: var(--blue); }
+svg .bt { font-size: 10px; font-weight: 600; fill: var(--ink); } svg .bs { font-size: 9px; fill: var(--ink); } svg .c { text-anchor: middle; } svg .r { text-anchor: end; fill: var(--mute); font-size: 8px; } svg .sm { font-size: 8.5px; }
+svg .bx.src + text, svg .bx.src ~ text.c { } svg rect.src ~ text { }
+svg .ln { fill: none; stroke: #9AA8B6; stroke-width: .9; } svg .ln2 { fill: none; stroke: #9DB8D3; stroke-width: .7; opacity: .75; }
+svg .rl { fill: none; stroke: var(--blue); stroke-width: 1.1; opacity: .75; } svg .card { font-size: 10px; font-weight: 700; fill: var(--blue); }
+svg rect.vis + text, svg rect.vis + text tspan { fill: #fff; }
+svg rect.src ~ text.c { fill: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 8.5px; color: var(--mute); margin-top: 2mm; align-items: center; }
+.lg { display: inline-block; width: 11px; height: 9px; border-radius: 2px; margin-right: 3px; vertical-align: middle; border: 1px solid #999; }
+.lg.src { background: var(--navy); } .lg.file { background: #F1F4F8; } .lg.fact { background: #E6F0FA; border-color: var(--blue); } .lg.dim { background: #E3F4F3; border-color: var(--teal); } .lg.oth { background: #F6F1FA; border-color: #9C7CC0; } .lg.meas { background: #FFF6E3; border-color: #E2A400; } .lg.vis { background: var(--blue); }
+/* steps / mini code */
+ol.steps { margin: 0; padding-left: 16px; } ol.steps li { margin: 0; font-size: 9px; } ol.steps code { font-size: 8.5px; }
+pre.mini { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.5px; line-height: 1.35; background: #F4F6F9; padding: 3px 5px; border-radius: 3px; }
+/* tree */
+.tree { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; font-size: 9.2px; }
+.treeh { font-weight: 600; color: var(--navy); margin-bottom: 3px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+.tree { columns: 2; column-gap: 8mm; column-rule: 1px solid #EDF1F5; } .treeh { column-span: all; } .tr { break-inside: avoid; white-space: normal; line-height: 1.45; padding-left: 0; } .tc b { color: #4A5B6C; font-weight: 600; } .tl { font-family: Consolas, monospace; color: #A8B4C0; } .tm { font-weight: 600; } .tc { color: var(--mute); font-family: Consolas, monospace; font-size: 8.6px; } .tc i { color: #9C7CC0; }
+/* measure cards */
+.mc { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+.blk.mhead { margin-bottom: 0; } .blk.mhead .mc { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: none; }
+.blk.mbody .mc2 { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px dashed var(--line); background: #FBFCFD; }
+.contname { display: none; font-weight: 600; color: var(--navy); font-size: 10px; margin-bottom: 3px; }
+.ct > .blk.mbody:first-child .contname { display: block; } .ct > .blk.mbody:first-child .mc2 { border-top: 1px solid var(--line); border-radius: 7px; }
+.mch { display: flex; align-items: center; gap: 7px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.mid { background: var(--teal); color: #fff; font-weight: 700; font-size: 9px; padding: 1px 6px; border-radius: 4px; } .mn { font-weight: 600; font-size: 12px; color: var(--navy); }
+.mmeta { margin-left: auto; color: var(--mute); font-size: 8.5px; } .mmeta b { color: var(--ink); font-weight: 600; }
+.ml { font-size: 7.8px; text-transform: uppercase; letter-spacing: .6px; color: var(--blue); font-weight: 700; margin-top: 3px; }
+.mv { font-size: 9.6px; margin-bottom: 2px; } .mrow { margin-bottom: 2px; }
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
+pre.dax { margin: 2px 0 3px; background: #F2F5F8; border: 1px solid #E1E7EE; border-left: 3px solid var(--blue); border-radius: 4px; padding: 5px 8px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.8px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; color: #1F2D3A; tab-size: 4; }
+pre.dax.cont { border-left-style: dashed; }
+.d-fn { color: #1F5FA8; font-weight: 600; } .d-kw { color: #8A3FA0; font-weight: 600; } .d-str { color: #A3401A; } .d-mref { color: #0E7C78; } .d-tcol { color: #6B4E00; } .d-tref { color: #6B4E00; } .d-cmt { color: #6A8A5A; font-style: italic; } .d-num { color: #B0306E; }
+.qa { margin: 0; padding-left: 16px; } .qa li { margin-bottom: 3px; }
+.contnote { font-size: 8.5px; color: var(--mute); margin: -1mm 0 2mm; }
+</style></head>
+<body>
+<div id="book"></div>
+<template id="tpl"><div class="page">
+ <header class="hd"><div class="brand"><span>Power BI report</span><b>DSS prediction</b></div>
+  <div class="ttl"><b>Report Technical Documentation</b><span>Data sources · Measures &amp; relationships · DAX formulas</span></div>
+  <div class="crumb"></div><div class="ver">Version 0.1 (test: page 1)<br>Prepared 6 Dec 2026</div></header>
+ <aside class="sb"><div class="sbh">Report pages</div>/*SIDEBAR*/<div class="sbf">Highlighted: page documented on this sheet. Faded: planned.</div></aside>
+ <nav class="tb"><a data-v="ds" href="#s-f-ds"><b>1</b>DATA SOURCES</a><a data-v="mr" href="#s-f-mr"><b>2</b>MEASURES &amp; RELATIONSHIPS</a><a data-v="dax" href="#s-f-dx"><b>3</b>DAX FORMULAS</a><span class="tbr"></span></nav>
+ <main class="ct"></main>
+ <footer class="ft"><span>Source: <b>DSS prediction.pbix</b> (layout, saved 6 Dec 2026 14:53) · model metadata read live from Power BI Desktop · <a href="#s-toc" style="color:inherit">Contents</a></span><span class="pn"></span></footer>
+</div></template>
+<div id="src"><!--SECTIONS--></div>
+<script>
+(function(){
+const VIEWN = {ds:'Data sources', mr:'Measures & relationships', dax:'DAX formulas'};
+const book = document.getElementById('book'), tpl = document.getElementById('tpl');
+const pages = [], overflow = [];
+function newPage(sec, first){
+  const p = tpl.content.firstElementChild.cloneNode(true);
+  const pg = sec.dataset.page, v = sec.dataset.view;
+  p.querySelector('.crumb').innerHTML = pg ? (pg + ' <i>›</i> ' + VIEWN[v] + (sec.dataset.key.includes('-') && sec.dataset.key.split('-').length>2 ? '' : '')) : sec.dataset.title;
+  p.querySelectorAll('.tb a').forEach(a => { if (v && a.dataset.v === v) a.classList.add('on'); });
+  p.querySelector('.tbr').innerHTML = pg ? 'Documenting report page: <b>' + pg + '</b>' : '';
+  if (!pg) p.querySelectorAll('.sp.act').forEach(e => e.classList.remove('act'));
+  if (first) p.id = sec.dataset.key.startsWith('s-') ? sec.dataset.key : 's-' + sec.dataset.key;
+  book.appendChild(p); pages.push(p);
+  return p.querySelector('.ct');
+}
+const fits = m => m.scrollHeight <= m.clientHeight + 0.5;
+function splitTable(b, main, sec){
+  // move rows into clones until all placed
+  let src = b;
+  while (true) {
+    const rows = [...src.querySelectorAll('tbody > tr')];
+    const part = src.cloneNode(true); const pb = part.querySelector('tbody'); pb.innerHTML = '';
+    main.appendChild(part);
+    let n = 0;
+    for (const r of rows) { pb.appendChild(r.cloneNode(true)); if (!fits(main)) { pb.lastChild.remove(); break; } n++; }
+    if (n === 0) { part.remove(); if (main.children.length === 0) { main.appendChild(src); overflow.push('row too tall'); return main; } main = newPage(sec); continue; }
+    if (n === rows.length) { return main; }
+    // remaining rows -> new src (drop headings h3 in continuation)
+    const rest = src.cloneNode(true); const rb = rest.querySelector('tbody'); rb.innerHTML = '';
+    rows.slice(n).forEach(r => rb.appendChild(r));
+    rest.querySelectorAll('h3').forEach(h => { h.textContent = h.textContent + ' (continued)'; });
+    src = rest; main = newPage(sec);
+  }
+}
+function splitRows(b, main, sec){
+  let src = b;
+  while (true) {
+    const head = src.firstElementChild; const rows = [...src.children].slice(1);
+    const part = src.cloneNode(false); part.appendChild(head.cloneNode(true)); main.appendChild(part);
+    let n = 0;
+    for (const r of rows) { part.appendChild(r.cloneNode(true)); if (!fits(main)) { part.lastChild.remove(); break; } n++; }
+    if (n === 0) { part.remove(); main = newPage(sec); continue; }
+    if (n === rows.length) return main;
+    const rest = src.cloneNode(false); const h2 = head.cloneNode(true); h2.insertAdjacentHTML('beforeend', ' <span class="sub">(continued)</span>'); rest.appendChild(h2);
+    rows.slice(n).forEach(r => rest.appendChild(r)); src = rest; main = newPage(sec);
+  }
+}
+function splitPre(b, main, sec){
+  let src = b;
+  while (true) {
+    const pre = src.querySelector('pre.dax');
+    const lines = pre.innerHTML.split('\n');
+    const part = src.cloneNode(true); const pp = part.querySelector('pre.dax'); pp.innerHTML = '';
+    main.appendChild(part);
+    let n = 0;
+    for (let i = 0; i < lines.length; i++) { pp.innerHTML = lines.slice(0, i + 1).join('\n'); if (!fits(main)) break; n = i + 1; }
+    pp.innerHTML = lines.slice(0, n).join('\n');
+    if (n === lines.length) return main;
+    if (n < 3) { part.remove(); main = newPage(sec); continue; }
+    pp.insertAdjacentHTML('beforeend', '\n<span class="sub">… formula continues on the next page</span>');
+    const rest = src.cloneNode(true); rest.querySelectorAll('.mrow, .ml').forEach(e => e.remove());
+    const rp = rest.querySelector('pre.dax'); rp.classList.add('cont'); rp.innerHTML = lines.slice(n).join('\n');
+    const hd = rest.querySelector('.mch .mn'); if (hd) hd.insertAdjacentHTML('beforeend', ' <span class="sub">(formula continued)</span>');
+    const mc = rest.querySelector('.mc'); if (mc) mc.removeAttribute('id');
+    src = rest; main = newPage(sec);
+  }
+}
+document.querySelectorAll('#src > section').forEach(sec => {
+  let main = newPage(sec, true);
+  const blocks = [...sec.children];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    main.appendChild(b);
+    if (fits(main)) continue;
+    const prev = b.previousElementSibling;
+    // keep a measure head together with its body
+    if (prev && prev.dataset.keepNext && b.classList.contains('mbody') && main.children.length > 2) {
+      main.removeChild(b); main.removeChild(prev); main = newPage(sec); main.appendChild(prev); main.appendChild(b);
+      if (fits(main)) continue;
+      main.removeChild(b); main = newPage(sec); main.appendChild(b); if (fits(main)) continue;
+    } else if (prev && prev.classList.contains('hblk') && main.children.length > 2 && main.lastElementChild === b && !(b.dataset.split === 'table' || b.dataset.split === 'rows')) {
+      main.removeChild(b); main.removeChild(prev); main = newPage(sec); main.appendChild(prev); main.appendChild(b);
+      if (fits(main)) continue;
+    } else if (main.children.length > 1 && !(b.dataset.split === 'table' || b.dataset.split === 'rows')) {
+      main.removeChild(b); main = newPage(sec); main.appendChild(b);
+      if (fits(main)) continue;
+    }
+    main.removeChild(b);
+    const sp = b.dataset.split;
+    if (sp === 'table') main = splitTable(b, main, sec);
+    else if (sp === 'rows') main = splitRows(b, main, sec);
+    else if (sp === 'pre') main = splitPre(b, main, sec);
+    else { main.appendChild(b); overflow.push((sec.dataset.key) + ': block does not fit'); }
+  }
+});
+document.getElementById('src').remove();
+const N = pages.length;
+pages.forEach((p, i) => {
+  p.querySelector('.pn').innerHTML = 'Page <b>' + (i + 1) + '</b> of ' + N;
+  if (!fits(p.querySelector('.ct'))) overflow.push('page ' + (i + 1) + ' overflows');
+  if (p.querySelector('.ct').children.length === 0) overflow.push('page ' + (i + 1) + ' empty');
+});
+document.querySelectorAll('.pg[data-pg]').forEach(e => { const t = document.getElementById(e.dataset.pg); if (t) e.textContent = pages.indexOf(t.closest('.page')) + 1; });
+window.__overflow = overflow; window.__pages = N;
+document.title = 'PowerBI_Report_Technical_Documentation';
+document.body.setAttribute('data-overflow', JSON.stringify(overflow)); document.body.setAttribute('data-pages', N);
+const q = new URLSearchParams(location.search).get('p');
+if (q) { document.documentElement.style.background='none'; document.body.style.background='none'; pages.forEach((p, i) => { p.style.margin = '0'; if (String(i + 1) !== q) p.style.display = 'none'; }); }
+})();
+</script>
+</body></html>

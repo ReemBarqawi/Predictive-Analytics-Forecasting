@@ -22,6 +22,7 @@ import importlib
 import numpy as np
 import pandas as pd
 
+import recoveries
 from settings import S, current_year
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
@@ -64,7 +65,8 @@ def main() -> None:
     kp, kc = pricing.kept()
     book = pd.read_csv(book_path, parse_dates=["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE"])
     book["pure_premium_period"] = book["pure_premium_per_year"] * book["EXPOSURE_YEARS"]
-    kc = kc.assign(ULTIMATE_CLAIM=kc["INCURRED"], POLICY_MATCHED=kc["MATCH"].ne("unmatched"))
+    kc = kc.assign(ULTIMATE_CLAIM=recoveries.net(kc, "INCURRED"),     # P1-11: less the recovery received
+                   POLICY_MATCHED=kc["MATCH"].ne("unmatched"))
     parts = []
     _, cy = current_year()
     for b, pp in book.groupby("BOOK"):

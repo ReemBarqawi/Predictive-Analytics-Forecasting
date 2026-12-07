@@ -28,6 +28,7 @@ import sys
 
 import pandas as pd
 
+import recoveries
 from settings import S, current_year, year_basis, expected_claims_basis, report_as_of, months_known, premium_after_commission, include_admin
 
 # Columns of fact_policy_pricing the dashboard uses: the segment keys of its relationships,
@@ -86,6 +87,7 @@ out = pd.DataFrame([{
     # P1-25 (added last): the commission and admin settings this run used, so every measure and text follows them
     "PREMIUM_BASIS": "after_commission" if premium_after_commission() else "before_commission",
     "INCLUDE_ADMIN": include_admin(),
+    "CLAIMS_BASIS": recoveries.basis(),      # P1-11: "net_of_recovery" (the manager's formula) or "gross"
 }])
 path = S.dims_dir / "dim_report_window.csv"
 out.to_csv(path, index=False, encoding="utf-8")

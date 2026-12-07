@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import recoveries
 from settings import S, year_basis, commission_expense, admin_rate as settings_admin_rate
 
 
@@ -174,8 +175,10 @@ def build_alert_basis(facts: Path) -> pd.DataFrame:
     pp = pd.read_csv(facts / "fact_policy_pricing.csv",
                      usecols=SEG + ["POLICY_NO", "POLICY_YEAR", "COMMISSION", "pure_premium_period"])
     fc = pd.read_csv(facts / "fact_claim.csv",
-                     usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "ACC_DATE", "ULTIMATE_CLAIM", "POLICY_MATCHED"],
+                     usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "ACC_DATE", "ULTIMATE_CLAIM", "POLICY_MATCHED", "RECOVERY_AMT"],
                      parse_dates=["ACC_DATE"])
+    # P1-11: each claim less its recovery received (the manager's formula; recoveries.py)
+    fc["ULTIMATE_CLAIM"] = recoveries.net(fc, "ULTIMATE_CLAIM")
     return alert_basis(ep, pp, fc)
 
 

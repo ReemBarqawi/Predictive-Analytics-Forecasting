@@ -13,6 +13,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+import recoveries
 from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, admin_rate, months_known, report_as_of
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
@@ -50,6 +51,11 @@ by_year = pd.read_csv(F / "fact_segment_performance_by_year.csv")
 earned = pd.read_csv(F / "fact_earned_premium.csv", usecols=SEG + ["POLICY_YEAR", "MONTH_DATE", "EARNED_PREMIUM"], parse_dates=["MONTH_DATE"])
 window = pd.read_csv(S.dims_dir / "dim_report_window.csv").iloc[0]
 cutoff, current = current_year()
+# P1-11: ULTIMATE_CLAIMS is net of the recovery received (recoveries.py); the reserving figures and the recorded
+# claims stay gross, so they are compared with the gross column and the reported claims less their recovery
+if "ULTIMATE_CLAIMS_GROSS" not in by_year:
+    by_year["ULTIMATE_CLAIMS_GROSS"], by_year["RECOVERY_RECEIVED"], by_year["RECOVERY_ABOVE_CLAIM"] = by_year["ULTIMATE_CLAIMS"], 0.0, 0.0
+by_year["REPORTED_NET"] = by_year["ACTUAL_ULTIMATE_CLAIMS"] - by_year["RECOVERY_RECEIVED"]
 now = by_year[by_year["POLICY_YEAR"] == current].groupby(SEG).sum(numeric_only=True)
 now = now[now["EARNED_PREMIUM"] > 0]
 written_year = year_basis() == "written_year"
@@ -68,17 +74,29 @@ for year, value in by_year.groupby("POLICY_YEAR")["EARNED_PREMIUM"].sum().items(
     check("premium", f"Policy year {year}: segment results = earned table", value, earned.loc[earned["POLICY_YEAR"] == year, "EARNED_PREMIUM"].sum())
 
 # ---- claims
-claims = pd.read_csv(F / "fact_claim.csv", usecols=["POLICY_YEAR", "ULTIMATE_CLAIM", "POLICY_MATCHED", "TOTAL_PAID"])
-matched = claims[claims["POLICY_MATCHED"].astype(str).str.lower() == "true"]
+claims = pd.read_csv(F / "fact_claim.csv", usecols=["POLICY_YEAR", "ULTIMATE_CLAIM", "POLICY_MATCHED", "TOTAL_PAID", "RECOVERY_AMT"])
+matched = claims[claims["POLICY_MATCHED"].astype(str).str.lower() == "true"].copy()
+matched["RECOVERY"] = recoveries.received(matched, "ULTIMATE_CLAIM")
 report_years = range(int(window["FIRST_YEAR"]), current + 1)
 for year in report_years:
     row = by_year[by_year["POLICY_YEAR"] == year]
     reported = row["ACTUAL_ULTIMATE_CLAIMS"].sum()
     check("claims", f"Policy year {year}: reported = claim table", reported, matched.loc[matched["POLICY_YEAR"] == year, "ULTIMATE_CLAIM"].sum())
-    check_true("claims", f"Policy year {year}: ultimate is not below reported", row["ULTIMATE_CLAIMS"].sum() >= reported - TOL_SAR,
-               f"ultimate {row['ULTIMATE_CLAIMS'].sum():,.0f}, reported {reported:,.0f}")
+    check_true("claims", f"Policy year {year}: ultimate is not below reported", row["ULTIMATE_CLAIMS_GROSS"].sum() >= reported - TOL_SAR,
+               f"ultimate {row['ULTIMATE_CLAIMS_GROSS'].sum():,.0f}, reported {reported:,.0f} (before recovery)")
+    # P1-11: Total Claims Amount = Paid + Outstanding + IBNR - Recovery received, the claims' own recovery
+    check("claims", f"Policy year {year}: recovery = the claim table's (capped at each claim)", row["RECOVERY_RECEIVED"].sum(),
+          matched.loc[matched["POLICY_YEAR"] == year, "RECOVERY"].sum())
+    check("claims", f"Policy year {year}: claims = gross - recovery", row["ULTIMATE_CLAIMS"].sum(),
+          row["ULTIMATE_CLAIMS_GROSS"].sum() - row["RECOVERY_RECEIVED"].sum())
     result = row["EARNED_PREMIUM"].sum() - row["ULTIMATE_CLAIMS"].sum() - commission_expense(row["COMMISSION_SUM"].sum()) - row["ADMIN_EXPENSE"].sum()
     check("claims", f"Policy year {year}: result = premium - claims - expenses", row["UW_PROFIT"].sum(), result)
+
+# ---- P1-11: recovery never above the claims it comes off; what the cap left out is reported, not hidden
+check_true("claims", "Recovery is never above the gross claims", bool((by_year["RECOVERY_RECEIVED"] <= by_year["ULTIMATE_CLAIMS_GROSS"] + TOL_SAR).all()))
+check_true("claims", f"Claims basis: {recoveries.basis()}", True,
+           f"recovery received {by_year['RECOVERY_RECEIVED'].sum():,.0f}; above its claims and left out (cap) "
+           f"{by_year['RECOVERY_ABOVE_CLAIM'].sum():,.0f} - DBA question")
 
 # ---- zones
 zones = pd.read_csv(S.dims_dir / "dim_zone.csv")
@@ -118,7 +136,11 @@ if months_known() < 12:
     book_prem = pp.groupby(SEG)["charged_premium"].sum()
     model = (pp["EXPOSURE_YEARS"] * pp["expected_frequency_per_year"] * pp["expected_severity"]).groupby([pp[c] for c in SEG]).sum()
     ult = pd.read_csv(F / "fact_claims_ultimate.csv")
-    ult = ult[ult["POLICY_YEAR"].isin(pp["POLICY_YEAR"].unique())].groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
+    ult = ult[ult["POLICY_YEAR"].isin(pp["POLICY_YEAR"].unique())]
+    # P1-11: as step 09, less the recovery received
+    ult = ult.merge(by_year.groupby(SEG + ["POLICY_YEAR"], as_index=False)["RECOVERY_RECEIVED"].sum(), on=SEG + ["POLICY_YEAR"], how="left")
+    ult["ULTIMATE_CLAIMS"] = ult["ULTIMATE_CLAIMS"] - ult["RECOVERY_RECEIVED"].fillna(0.0)
+    ult = ult.groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
     lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).reindex(book_prem.index)
     book_claims = (book_prem * lr * trend).where(lr.notna(), model.reindex(book_prem.index)) if experience else model
     admin = admin_rate()      # 0 unless [business] include_admin
@@ -216,7 +238,7 @@ if written_year:
             row = by_year[by_year["POLICY_YEAR"] == year]
             check("forecast", f"{year}: 12 months of premium = segment results", g["FORECAST_PREMIUM"].sum(), row["EARNED_PREMIUM"].sum())
             check("forecast", f"{year}: 12 months of claims = segment results", g["FORECAST_CLAIMS"].sum(), row["ULTIMATE_CLAIMS"].sum())
-            check("forecast", f"{year}: 12 months of recorded claims = reported claims", known.loc[known["MONTH_DATE"].dt.year == year, "RECORDED_CLAIMS"].sum(), row["ACTUAL_ULTIMATE_CLAIMS"].sum())
+            check("forecast", f"{year}: 12 months of recorded claims = reported claims less recovery", known.loc[known["MONTH_DATE"].dt.year == year, "RECORDED_CLAIMS"].sum(), row["REPORTED_NET"].sum())
     months = actual.merge(known, on="MONTH_DATE")
     below = months[months["FORECAST_CLAIMS"] < months["RECORDED_CLAIMS"] - TOL_SAR]
     check_true("forecast", "No month's claims sit below its recorded claims", below.empty, f"{len(below)} months below")
@@ -243,7 +265,7 @@ check("reserving", "Reported + still to come = ultimate (all years)",
 check_true("reserving", "Ultimate is never below reported", (reserve["STILL_TO_COME"] >= -TOL_SAR).all())
 for year in report_years:
     r_year = reserve[reserve["POLICY_YEAR"] == year].groupby(SEG)["ULTIMATE_CLAIMS"].sum()
-    s_year = by_year[by_year["POLICY_YEAR"] == year].groupby(SEG)["ULTIMATE_CLAIMS"].sum()
+    s_year = by_year[by_year["POLICY_YEAR"] == year].groupby(SEG)["ULTIMATE_CLAIMS_GROSS"].sum()      # reserving is before recovery
     check_segments("reserving", f"Policy year {year}: segment claims = reserving", s_year[s_year != 0], r_year[r_year != 0])
 
 # ---- report copies Power BI loads
@@ -292,6 +314,9 @@ if (F / "fact_line_quality.csv").exists():
                   lseg["EARNED_PREMIUM"].sum(), lq["PREMIUM_USED"].sum())
             check("other lines", "Segment results claims = quality table's used incurred",
                   lseg["ACTUAL_ULTIMATE_CLAIMS"].sum(), lq["INCURRED_USED"].sum())
+            if "ULTIMATE_CLAIMS_GROSS" in lseg:      # P1-11: claims = gross - recovery received
+                check("other lines", "Segment results claims = gross - recovery", lseg["ULTIMATE_CLAIMS"].sum(),
+                      lseg["ULTIMATE_CLAIMS_GROSS"].sum() - lseg["RECOVERY_RECEIVED"].sum())
         none = lpr[lpr["STATUS"] == "no claims data"]
         check_true("other lines", "No claims data: no loss ratio or price",
                    none[["LOSS_RATIO", "INDICATED_CHANGE"]].isna().all().all(), f"{len(none)} class(es)")

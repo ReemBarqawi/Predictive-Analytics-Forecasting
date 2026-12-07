@@ -32,6 +32,12 @@ Changes in v0.3
      and retention at that price. New columns: credibility_level, decision_source.
   F. Floor sensitivity: the portfolio retention floor is re-run at 80/82/85/88%
      -> fact_floor_sensitivity.csv (one row per case x floor).
+
+P1-9 (2026-12-07)
+  The price grid's limits come from config.toml ([optimizer] premium_change_min / max / grid_step).
+  "Grow": with reach_target and [pricing] allow_decreases, a segment at least decrease_headroom under target
+  at no change may take the decrease with the most profit, if it stays under target and earns more than at no
+  change (binding_constraint "grow"). A small segment takes its group's decrease only if it earns it itself.
 """
 import os
 import sys
@@ -45,11 +51,20 @@ if len(sys.argv) > 1:               # allows: python pipeline/09_profit_optimize
     BASE = sys.argv[1]
 
 _o = S.config["optimizer"]
+_p = S.config.get("pricing", {})
+
+
+def price_grid(lo, hi, step):
+    """C / P1-9: the prices tested, lo to hi in steps of `step` (config.toml [optimizer]); always holds 0."""
+    n_lo, n_hi = int(np.floor(lo / step + 1e-9)), int(np.ceil(hi / step - 1e-9))
+    return sorted({round(i * step, 4) for i in range(min(n_lo, 0), max(n_hi, 0) + 1)})
+
+
 ASSUMPTIONS = {
     "model_version": "proto-0.3",
     "policy_year": None,            # None = latest complete POLICY_YEAR (see complete_years)
-    # C. 1% steps from -10% to +50% (method constant)
-    "premium_grid": [round(x, 2) for x in np.arange(-0.10, 0.5001, 0.01)],
+    # C. 1% steps; P1-9: the limits come from config.toml (were fixed here at -10% to +50%)
+    "premium_grid": price_grid(_o["premium_change_min"], _o["premium_change_max"], _o.get("grid_step", 0.01)),
     # E1: each segment's renewal rate is measured by step 17 (fact_renewal_rates.csv); this is the
     # fallback when there is no vehicle extract
     "baseline_renewal": _o["baseline_renewal"],
@@ -76,7 +91,13 @@ ASSUMPTIONS = {
     "min_segment_policies": _o["min_segment_policies"],
     "target_combined_ratio": S.config["business"]["target_combined_ratio"],
     # H. [pricing] selection_rule in config.toml; decided for the demo, needs manager review
-    "selection_rule": S.config.get("pricing", {}).get("selection_rule", "max_profit"),
+    "selection_rule": _p.get("selection_rule", "max_profit"),
+    # P1-9 Grow: a segment well under target may take a decrease that raises its profit (reach_target only)
+    "allow_decreases": bool(_p.get("allow_decreases", False)),
+    "decrease_headroom": float(_p.get("decrease_headroom", 0.05)),
+    # the strongest price reaction believable for this company: the decrease check's line between "worth testing"
+    # and "not worth it" (default: twice the strongest sensitivity case)
+    "decrease_check_max_k": float(_p.get("decrease_check_max_k", 2 * max(_o["sensitivity_cases"].values()))),
     # F. portfolio floors to compare (the selected one is portfolio_retention_floor)
     "floor_sensitivity": _o["floor_sensitivity"],
 }
@@ -98,7 +119,16 @@ def apply_expected_claims(df):
     totals = pd.DataFrame({"MODEL": model.groupby([df[c] for c in SEG]).sum(),
                            "PREMIUM": df.groupby(SEG)["base_premium"].sum()}).reset_index()
     ult = pd.read_csv(ultimate)
-    ult = ult[ult["POLICY_YEAR"].isin(df["POLICY_YEAR"].unique())].groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
+    ult = ult[ult["POLICY_YEAR"].isin(df["POLICY_YEAR"].unique())]
+    # P1-11: the manager's claims formula, less the recovery received (step 05's RECOVERY_RECEIVED, 0 on a gross basis)
+    seg_path = os.path.join(BASE, "fact_segment_performance_by_year.csv")
+    if os.path.exists(seg_path):
+        rec = pd.read_csv(seg_path)
+        if "RECOVERY_RECEIVED" in rec.columns:
+            rec = rec.groupby(SEG + ["POLICY_YEAR"], as_index=False)["RECOVERY_RECEIVED"].sum()
+            ult = ult.merge(rec, on=SEG + ["POLICY_YEAR"], how="left")
+            ult["ULTIMATE_CLAIMS"] = ult["ULTIMATE_CLAIMS"] - ult["RECOVERY_RECEIVED"].fillna(0.0)
+    ult = ult.groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
     lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).rename("ULTIMATE_LR").reset_index()
     totals = totals.merge(lr, on=SEG, how="left")
     totals["SCALE"] = (totals["PREMIUM"] * totals["ULTIMATE_LR"] * factor_trend / totals["MODEL"].replace(0, np.nan)).fillna(1.0)
@@ -371,12 +401,41 @@ def pick_reach_target(res):
     if not reach.empty:
         r = reach.iloc[reach["premium_change"].argmin()].copy()
         held = np.isclose(r["premium_change"], 0.0)
+        grow = pick_grow(res) if held else None
+        if grow is not None:
+            return grow
         r["selection_note"] = "under target - no increase needed" if held else "smallest increase reaching target"
         r["binding_constraint"] = "under target" if held else "reaches target"
         return r
     r = feas.iloc[feas["premium_change"].argmax()].copy()
     r["selection_note"] = "target out of reach - highest allowed"
     r["binding_constraint"] = "price cap" if np.isclose(r["premium_change"], ASSUMPTIONS["premium_change_max"]) else "retention floor"
+    return r
+
+
+def grow_ok(res, pc, a=None):
+    """P1-9: may this segment take decrease `pc`? It must be well under target at no change (decrease_headroom),
+    stay under target at the new price, keep the retention floors, and earn more than at no change."""
+    a = a or ASSUMPTIONS
+    if not a["allow_decreases"] or pc > -1e-9:
+        return False
+    base = res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0]
+    if not base["combined_ratio"] <= a["target_combined_ratio"] - a["decrease_headroom"] + 1e-12:
+        return False
+    r = res.loc[np.isclose(res["premium_change"], pc)].iloc[0]
+    return bool(r["is_feasible"] and r["combined_ratio"] <= a["target_combined_ratio"]
+                and r["profit_change"] > max(a["min_profit_improvement"], 0.0))
+
+
+def pick_grow(res):
+    """P1-9 Grow: of the decreases grow_ok allows, the one with the most profit; None when there is none."""
+    ok = [pc for pc in res.loc[res["premium_change"] < -1e-9, "premium_change"] if grow_ok(res, pc)]
+    if not ok:
+        return None
+    cand = res[res["premium_change"].isin(ok)]
+    r = cand.loc[cand["underwriting_profit"].idxmax()].copy()
+    r["selection_note"] = "well under target - decrease brings customers and profit"
+    r["binding_constraint"] = "grow"
     return r
 
 
@@ -476,6 +535,14 @@ def choose_all_segments(df, case, k, a, parent_cache):
                 pid = tuple(filt.get(c, "ALL") for c in SEG)
                 parent_cache[pkey] = pick_optimal(run_segment(parent, pid, case, k, a))
             p = parent_cache[pkey]
+            if p["premium_change"] < -1e-9 and a["selection_rule"] == "reach_target" and not grow_ok(res, p["premium_change"], a):
+                # P1-9: a group's decrease passes on only to a small segment that would earn it on its own figures
+                r = res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0].copy()
+                r["selection_note"] = f"{level} takes a decrease this segment does not earn - holding current price"
+                r["binding_constraint"] = "under target" if r["combined_ratio"] <= a["target_combined_ratio"] else "none feasible"
+                r["credibility_level"] = level
+                r["decision_source"] = p["segment_id"]
+                break
             r = res.loc[np.isclose(res["premium_change"], p["premium_change"])].iloc[0].copy()
             r["selection_note"] = f"borrowed from {level} ({len(parent)} policies)"
             r["binding_constraint"] = p["binding_constraint"]
@@ -513,6 +580,107 @@ def floor_sensitivity(picks, results, case, a):
             "is_selected_floor": np.isclose(fl, a["portfolio_retention_floor"]),
         })
     return rows
+
+
+# ------------------------------------------------------------------ DECREASE CHECK (P1-9)
+DECREASE_K_SEARCH = 200.0   # method constant: the strongest price reaction searched (k per +100% price)
+
+
+def _floor_ok(row, base, a):
+    measure = row["retained_exposure"] / base["retained_exposure"] if a["floor_basis"] == "relative" else row["retention"]
+    return measure >= a["retention_floor"]
+
+
+def _smallest_k(test, hi=DECREASE_K_SEARCH, tol=0.05):
+    """Smallest price reaction k for which test(k) holds (it gets easier as k grows); inf when even `hi` fails."""
+    if not test(hi):
+        return np.inf
+    lo = 0.0
+    while hi - lo > tol:
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if test(mid) else (mid, hi)
+    return hi
+
+
+def decrease_check_segment(g, a, nb0):
+    """P1-9: for one credible segment, how strongly would customers have to react to price for a decrease to pay?
+    grow: the smallest k at which some allowed decrease earns more than no change and stays under target (only for
+    a segment well under target). target: for a segment over target, the smallest k at which a decrease brings it to
+    target (only possible if the customers it brings are cheaper risks). Also the figures at the deepest decrease:
+    extra customers needed vs given, and the fall in claims per riyal needed vs given by the strongest case."""
+    t, cuts = a["target_combined_ratio"], [pc for pc in a["premium_grid"] if pc < -1e-9]
+    k_strong = max(a["sensitivity_cases"].values())
+    base = evaluate(g, 0.0, k_strong, a, nb0)          # no change: the same at any k
+    cr0, profit0, p0 = base["combined_ratio"], base["underwriting_profit"], base["scenario_premium"]
+    c0, comm0, adm0 = base["expected_claims"], base["expected_commission"], base["expected_admin_expense"]
+    deep = min(cuts) if cuts else np.nan
+    out = {"nochange_combined_ratio": cr0, "nochange_profit": profit0, "deepest_decrease": deep,
+           "eligible_grow": bool(cuts) and cr0 <= t - a["decrease_headroom"] + 1e-12, "over_target": cr0 > t}
+
+    def grow_at(k):
+        return any(r["combined_ratio"] <= t and r["underwriting_profit"] - profit0 > max(a["min_profit_improvement"], 0.0)
+                   and _floor_ok(r, base, a) for r in (evaluate(g, pc, k, a, nb0) for pc in cuts))
+
+    def target_at(k):
+        return any(r["combined_ratio"] <= t and _floor_ok(r, base, a) for r in (evaluate(g, pc, k, a, nb0) for pc in cuts))
+
+    out["k_needed_grow"] = _smallest_k(grow_at) if out["eligible_grow"] else np.nan
+    out["k_needed_target"] = _smallest_k(target_at) if out["over_target"] and cuts else np.nan
+    if cuts:
+        r = evaluate(g, deep, k_strong, a, nb0)
+        # extra customers a cut must bring to earn as much as no change, if they cost what today's customers cost
+        unit = p0 * (1 + deep) - c0 - comm0 * (1 + deep) - adm0
+        out["customers_needed"] = profit0 / unit - 1 if unit > 0 else np.inf
+        out["customers_given"] = r["retained_exposure"] / base["retained_exposure"] - 1
+        # fall in claims per customer the cut must bring (cheaper new customers) to reach the target
+        vol = 1 + out["customers_given"]
+        out["claims_cut_needed"] = 1 - (t * r["scenario_premium"] - r["expected_commission"] - r["expected_admin_expense"]) / (c0 * vol)
+        out["claims_cut_given"] = 1 - r["expected_claims"] / (c0 * vol)
+    return out
+
+
+def decrease_check(df, a, book):
+    rows = []
+    for key, g in df.groupby(SEG):
+        if len(g) < a["min_segment_policies"]:
+            continue                                  # small segments take their group's price
+        rows.append({"BOOK": book, **dict(zip(SEG, key)), "segment_id": " | ".join(key), "policies": len(g),
+                     **decrease_check_segment(g, a, new_business_for(g, a))})
+    return rows
+
+
+def decrease_verdict(chk, opt, a):
+    """One verdict per book: are decreases worth offering this company? 'worth it now' = the sensitivity cases
+    already choose one; 'worth testing' = they would at a price reaction up to decrease_check_max_k; else not."""
+    k_strong, k_max, out = max(a["sensitivity_cases"].values()), a["decrease_check_max_k"], []
+    for book, c in chk.groupby("BOOK"):
+        o = opt[opt["BOOK"] == book]
+        n_grow = int(o.loc[o["binding_constraint"] == "grow", "segment_id"].nunique())
+        el, ov = c[c["eligible_grow"]], c[c["over_target"]]
+        kg = float(el["k_needed_grow"].min()) if len(el) else np.inf
+        kt = float(ov["k_needed_target"].min()) if len(ov) else np.inf
+        if n_grow:
+            verdict, why = "worth it now", f"{n_grow} segment(s) take a decrease in the sensitivity cases"
+        elif el.empty:
+            verdict, why = "not worth it", f"no segment is {a['decrease_headroom'] * 100:.2f} points or more under target"
+        elif kg <= k_max:
+            verdict, why = "worth testing", (f"decreases pay if customers react at k >= {kg:.2f} "
+                                             f"(strongest case {k_strong:.2f}, believable up to {k_max:.2f})")
+        else:
+            verdict = "not worth it"
+            why = ("a decrease never pays at any price reaction tested" if np.isinf(kg) else
+                   f"decreases pay only at k >= {kg:.2f}, beyond the believable {k_max:.2f} (strongest case {k_strong:.2f})")
+        n_target = int((ov["k_needed_target"] <= k_max).sum()) if len(ov) else 0
+        best = ov.loc[(ov["claims_cut_needed"] - ov["claims_cut_given"]).idxmin()] if len(ov) else None
+        out.append({"BOOK": book, "verdict": verdict, "reason": why, "segments_checked": len(c),
+                    "segments_well_under_target": len(el), "segments_grow_now": n_grow,
+                    "min_k_needed_grow": kg, "strongest_case_k": k_strong, "max_believable_k": k_max,
+                    "segments_over_target": len(ov), "segments_target_by_decrease": n_target,
+                    "min_k_needed_target": kt,
+                    "closest_claims_cut_needed": np.nan if best is None else best["claims_cut_needed"],
+                    "closest_claims_cut_given": np.nan if best is None else best["claims_cut_given"],
+                    "new_customer_mix": "assumed (risk_gamma), not measured"})
+    return pd.DataFrame(out)
 
 
 # ------------------------------------------------------------------ MAIN
@@ -563,16 +731,18 @@ def run_book(a, book, path, renewal_path, nb_path, experience):
         opt = portfolio_repair(picks, case_res, a)
         all_res.append(case_res)
         all_opt.append(opt)
+    chk = decrease_check(df, a, book)              # P1-9: would a decrease ever pay for this book?
     return (pd.concat(all_res, ignore_index=True).assign(BOOK=book), pd.concat(all_opt, ignore_index=True).assign(BOOK=book),
-            [dict(r, BOOK=book) for r in all_floor], yr, df)
+            [dict(r, BOOK=book) for r in all_floor], yr, df, chk)
 
 
 def main():
     a = ASSUMPTIONS
-    res_parts, opt_parts, floor_rows, book_rows = [], [], [], []
+    res_parts, opt_parts, floor_rows, book_rows, chk_rows = [], [], [], [], []
     motor_df, yr = None, None
     for book, path, renewal_path, nb_path, experience in books():
-        r, o, fl, y, df = run_book(a, book, path, renewal_path, nb_path, experience)
+        r, o, fl, y, df, chk = run_book(a, book, path, renewal_path, nb_path, experience)
+        chk_rows += chk
         res_parts.append(r)
         opt_parts.append(o)
         floor_rows += fl
@@ -623,8 +793,11 @@ def main():
     pd.DataFrame(book_rows).to_csv(os.path.join(BASE, "fact_optimizer_books.csv"), index=False, encoding="utf-8")
 
     added = ("price_reaction_reference_renewal", "floor_basis")     # 2026-11-11: after the original columns
+    # P1-9's settings stay out of the run record: Power BI reads it by position (they are in config.toml)
+    left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
+                "allow_decreases", "decrease_headroom", "decrease_check_max_k")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
-                            if k not in ("selection_rule", "new_business", "renewal_path", "renewal_source") and k not in added},
+                            if k not in left_out and k not in added},
                          "policy_year": yr, "run_ts": pd.Timestamp.now(),
                          **{k: str(a[k]) for k in added},
                          "measured_renewal": float(np.average(df["p0"], weights=df["EXPOSURE_YEARS"]))}])
@@ -638,6 +811,11 @@ def main():
     floor_tbl = pd.DataFrame(all_floor)
     floor_tbl["model_version"] = a["model_version"]
     floor_tbl.to_csv(os.path.join(BASE, "fact_floor_sensitivity.csv"), index=False, encoding="utf-8")
+    # P1-9: are decreases worth offering? One row per credible segment, one verdict per book
+    chk = pd.DataFrame(chk_rows)
+    verdict = decrease_verdict(chk, opt, a) if len(chk) else pd.DataFrame()
+    chk.to_csv(os.path.join(BASE, "fact_decrease_check.csv"), index=False, encoding="utf-8")
+    verdict.to_csv(os.path.join(BASE, "fact_decrease_verdict.csv"), index=False, encoding="utf-8")
 
     # A. portfolio summary by case
     print()
@@ -667,6 +845,14 @@ def main():
               f"{r['portfolio_retention']:>11.1%}{r['expected_profit']:>13,.0f}"
               f"{r['combined_ratio']:>8.1%}{r['median_premium_change']:>+8.0%}"
               f"{r['segments_stepped_down']:>9d}{mark}")
+
+    print("\nDecrease check (P1-9): would a price decrease ever pay?  -> fact_decrease_verdict.csv")
+    for _, v in verdict.iterrows():
+        print(f"  {v['BOOK']:8s} {v['verdict'].upper():14s} {v['reason']}")
+        if v["segments_over_target"]:
+            print(f"  {'':8s} {'':14s} over target: {v['segments_target_by_decrease']} of {v['segments_over_target']} "
+                  f"reach it by a decrease; closest needs claims per customer {v['closest_claims_cut_needed']:.2%} lower, "
+                  f"the strongest case gives {v['closest_claims_cut_given']:.2%} (new customers' risk is assumed)")
 
 
 if __name__ == "__main__":

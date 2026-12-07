@@ -56,6 +56,7 @@ import numpy as np
 import pandas as pd
 
 from large_claims import above, motor_caps
+import recoveries
 from settings import S, year_basis, expected_claims_basis, current_year, report_as_of, months_known
 from development import DEV_DIAGONALS, TRIANGLES, cdf, cumulative, valuation_quarter
 from holiday_effects import HolidayEffects
@@ -985,10 +986,14 @@ def _written_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
         pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")
         cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "CLM_NO", "POLICY_MATCHED", "ULTIMATE_CLAIM",
-                         "ACC_DATE", "COB_DESC", "POLICY_TYPE_DESC"], parse_dates=["ACC_DATE"], low_memory=False)
+                         "ACC_DATE", "COB_DESC", "POLICY_TYPE_DESC", "RECOVERY_AMT"], parse_dates=["ACC_DATE"], low_memory=False)
         dated = cl.dropna(subset=["ACC_DATE"])
         cl["LARGE"] = above(dated["ULTIMATE_CLAIM"], motor_caps(dated)).reindex(cl.index, fill_value=0.0)   # one rule (large_claims.py)
-        cl = cl.drop(columns=["COB_DESC", "POLICY_TYPE_DESC", "ACC_DATE"])
+        # P1-11: the page's months start from each claim less its recovery received, so they add up to step 05's
+        # yearly totals (the manager's formula); the large-claim part above stays on gross amounts like the caps.
+        # Page view only: the models learn from the gross history.
+        cl["ULTIMATE_CLAIM"] = recoveries.net(cl, "ULTIMATE_CLAIM")
+        cl = cl.drop(columns=["COB_DESC", "POLICY_TYPE_DESC", "ACC_DATE", "RECOVERY_AMT"])
         cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"]
         cl = cl.merge(pp[["POLICY_NO", "POLICY_YEAR", "CLASS_DESC", "M"]].drop_duplicates(["POLICY_NO", "POLICY_YEAR"]),
                       on=["POLICY_NO", "POLICY_YEAR"])
@@ -1076,8 +1081,9 @@ def known_share(months: pd.PeriodIndex, data_end: pd.Timestamp) -> pd.DataFrame:
     number = np.where(eff.dt.year == pp["POLICY_YEAR"], eff.dt.month, np.where(eff.dt.year < pp["POLICY_YEAR"], 1, 12))
     pp["M"] = pd.PeriodIndex(year=pp["POLICY_YEAR"], month=number, freq="M")
 
-    cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_MATCHED", "ULTIMATE_CLAIM"])
+    cl = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_MATCHED", "ULTIMATE_CLAIM", "RECOVERY_AMT"])
     cl = cl[cl["POLICY_MATCHED"].astype(str).str.lower() == "true"]
+    cl["ULTIMATE_CLAIM"] = recoveries.net(cl, "ULTIMATE_CLAIM")      # P1-11: recorded so far, less recovery received
     cl = cl.merge(pp[["POLICY_NO", "POLICY_YEAR", "M"]].drop_duplicates(["POLICY_NO", "POLICY_YEAR"]), on=["POLICY_NO", "POLICY_YEAR"])
 
     term = (pp["POLICY_EXPIRY_DATE"] - eff).dt.days

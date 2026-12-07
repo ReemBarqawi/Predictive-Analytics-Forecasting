@@ -38,6 +38,7 @@ import pandas as pd
 
 from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
 from lines_development import develop
+import recoveries
 from settings import S, current_year, commission_expense, admin_rate
 
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
@@ -66,7 +67,8 @@ SEGMENT_COLUMNS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR",
                    "BREAK_EVEN_TOTAL", "BREAK_EVEN_PER_EXPOSURE", "MAX_SAFE_DISCOUNT",
                    "SAFE_ZONE_STATUS", "CREDIBILITY_FLAG",
                    "CLAIMS_BASIS", "ACTUAL_ULTIMATE_CLAIMS", "ACTUAL_CLAIM_COUNT",
-                   "MODEL_EXPECTED_CLAIMS", "MODEL_EXPECTED_CLAIM_COUNT"]
+                   "MODEL_EXPECTED_CLAIMS", "MODEL_EXPECTED_CLAIM_COUNT",
+                   "ULTIMATE_CLAIMS_GROSS", "RECOVERY_RECEIVED", "RECOVERY_ABOVE_CLAIM"]      # P1-11
 
 
 def kept() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -111,6 +113,11 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
                                  "ACTUAL_ULTIMATE_CLAIMS": 0.0, "ACTUAL_CLAIM_COUNT": 0}))
     df["ULTIMATE_CLAIMS"] = np.maximum(df["ULTIMATE"].fillna(df["ACTUAL_ULTIMATE_CLAIMS"]), df["ACTUAL_ULTIMATE_CLAIMS"])
     df["CLAIM_COUNT"] = np.maximum(df["ULTIMATE_COUNT"].fillna(df["ACTUAL_CLAIM_COUNT"]), df["ACTUAL_CLAIM_COUNT"]).round()
+    # P1-11: Total Claims Amount = Paid + Outstanding + IBNR - Recovery received, as motor's step 05 (recoveries.py)
+    rec = recoveries.by_key(c, k, "INCURRED")
+    df = df.merge(rec, on=k, how="left").fillna({"RECOVERY_RECEIVED": 0.0, "RECOVERY_ABOVE_CLAIM": 0.0})
+    df["ULTIMATE_CLAIMS_GROSS"] = df["ULTIMATE_CLAIMS"]
+    df["ULTIMATE_CLAIMS"] = df["ULTIMATE_CLAIMS_GROSS"] - df["RECOVERY_RECEIVED"]
     P = df["EARNED_PREMIUM"]
     div = lambda a, b: np.where(b != 0, a / b.replace(0, np.nan), np.nan)
     df["COMMISSION_SUM"] = commission_expense(df["COMMISSION_SUM"])      # P1-25: the commission deducted (0 after commission)
@@ -183,6 +190,12 @@ def main() -> None:
     exp.loc[~exp["USED"], "IBNR"] = 0.0
     exp["ULTIMATE"] = exp["INCURRED"] + exp["IBNR"]
     exp["CAPPED"] = exp["CAPPED"] + exp["IBNR"] * exp["CAPPED_SHARE"]          # capped and developed
+    # P1-11: the recovery received comes off the developed claims (the price level follows the manager's claims
+    # formula); taken off the capped part, as the large-claim load stays gross like the caps (recoveries.py)
+    exp = exp.merge(recoveries.by_key(used, k, "INCURRED")[k + ["RECOVERY_RECEIVED"]], on=k, how="left")
+    exp["RECOVERY_RECEIVED"] = exp["RECOVERY_RECEIVED"].fillna(0.0).where(exp["USED"], 0.0)
+    exp["ULTIMATE"] = exp["ULTIMATE"] - exp["RECOVERY_RECEIVED"]
+    exp["CAPPED"] = (exp["CAPPED"] - exp["RECOVERY_RECEIVED"]).clip(lower=0.0)
     exp["LOSS_RATIO"] = np.where(exp["USED"] & (exp["PREMIUM_USED"] > 0), exp["ULTIMATE"] / exp["PREMIUM_USED"], np.nan)
     # The class's own long run (every usable year, capped and developed, its large claims loaded back): the
     # complement when its department has no benchmark

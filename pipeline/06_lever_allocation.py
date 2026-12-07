@@ -78,6 +78,13 @@ def aggregate_segments(df):
     return agg
 
 
+def cost_adequacy(premium, claims, commission, admin):
+    """Premium / (claims + commission + admin): 1.0 = the segment just covers its costs. Commission and admin
+    are the amounts the company deducts (0 when it leaves them out). 999 when there is no cost to cover."""
+    cost = claims + commission + admin
+    return premium / cost if cost > 0 else 999
+
+
 def build_lever_allocation(seg_perf_df):
     """
     For each segment, compute how much each of the 5 levers
@@ -98,8 +105,6 @@ def build_lever_allocation(seg_perf_df):
         comm    = commission_expense(seg['COMMISSION_SUM'])
         admin   = seg['ADMIN_EXPENSE']
         cr      = seg['COMBINED_RATIO']
-        pp      = seg['PURE_PREMIUM_PER_YEAR']
-        avg_prem = seg['AVG_PREMIUM_PER_POLICY']
         msd     = seg['MAX_SAFE_DISCOUNT']
 
         gap_cr  = max(0, cr - TARGET_CR)
@@ -124,16 +129,18 @@ def build_lever_allocation(seg_perf_df):
                 'baseline_exposure_years': exp_yrs,
                 'baseline_avg_severity': uc / cc if cc > 0 else 0,
                 'baseline_frequency': cc / exp_yrs if exp_yrs > 0 else 0,
-                'pricing_adequacy': avg_prem / pp if pp > 0 else 999,
+                'pricing_adequacy': cost_adequacy(ep, uc, comm, admin),
                 'safe_zone_status': seg['SAFE_ZONE_STATUS'],
                 'credibility_flag': seg['CREDIBILITY_FLAG'],
             })
             continue
 
         # ── LEVER 1: Risk-Based Repricing ────────────────────────────
-        # Source: AVG_PREMIUM_PER_POLICY vs PURE_PREMIUM_PER_YEAR
-        # If avg charged < pure premium needed → segment is underpriced
-        adequacy = avg_prem / pp if pp > 0 else 999
+        # Audit #4 (2026-12-06): premium against everything it must pay for, claims + commission + admin
+        # (each 0 when the company leaves it out), so the check follows the all-in-or-all-out settings.
+        # One ratio of totals: no per-policy vs per-car-year mix (audit #6 made exposure car-years).
+        # Below 1.0 → the segment does not cover its costs → underpriced
+        adequacy = cost_adequacy(ep, uc, comm, admin)
         if adequacy < 1.0:
             reprice_pct = min((1.0 / adequacy) - 1.0, L["reprice_cap"])
             reprice_sar = ep * reprice_pct

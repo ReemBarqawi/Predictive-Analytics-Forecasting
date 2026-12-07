@@ -15,7 +15,9 @@ is a premium path times an expected loss ratio, and each choice is tested on the
   Claims        "credibility loss ratio": premium x the class's developed loss ratio over the [lines]
                 experience_years usable years up to the origin, blended toward its department by credibility on
                 the claim count (and the department toward its [lines] benchmark_loss_ratio when one is set), as
-                step 21; claim count the same way. Benchmark: the last usable year's claims, month by month.
+                step 21. Claim count: premium x the class's own claims per riyal over the same years (the
+                department's only for a class with no claims there: frequency is not shared between classes).
+                Benchmark: the last usable year's claims, month by month.
   Choice        backtest at every origin with a usable next year: error of the 3, 6 and 12-month totals, total
                 absolute miss / total actual over the origins (as motor's WAPE). A method replaces the benchmark only
                 if its error, averaged over the 3, 6 and 12-month horizons, is lower (the premium candidates have
@@ -46,6 +48,7 @@ import pandas as pd
 
 from large_claims import above, line_caps
 from lines_development import MIN_CAP_CLAIMS, develop
+import recoveries
 from settings import S, current_year
 
 HORIZONS = [3, 6, 12]          # as motor's page
@@ -122,8 +125,13 @@ def loss_ratios(y: pd.DataFrame, origin: int, years: int, full: float, bench: di
     own_ll = (cls["LARGE"] / cls["PREMIUM"].where(cls["PREMIUM"] > 0)).to_numpy()
     own_lr = (cls["CLAIMS"] / cls["PREMIUM"].where(cls["PREMIUM"] > 0)).to_numpy()
     own_cr = (cls["CLAIM_COUNT"] / cls["PREMIUM"].where(cls["PREMIUM"] > 0)).to_numpy()
+    # Claims per riyal: the class's own rate pooled over its usable years, not blended toward the department.
+    # Claim frequency differs between a department's classes far more than the loss ratio does (2026-12-06:
+    # FGA's Liabilities has many small claims, so blending gave Fire ~98 claims a year against 4-18 in its
+    # history). The department's rate only stands in for a class with no claims at all in the window.
+    own_cr = np.where(cls["COUNT"].to_numpy() > 0, own_cr, np.nan)
     return pd.DataFrame({"LR": z * np.where(np.isnan(own_lr), dl, own_lr) + (1 - z) * dl,
-                         "CR": z * np.where(np.isnan(own_cr), dc, own_cr) + (1 - z) * dc, "Z": z,
+                         "CR": np.where(np.isnan(own_cr), dc, own_cr), "Z": z,
                          "LL": z * np.where(np.isnan(own_ll), dll, own_ll) + (1 - z) * dll}, index=cls.index)
 
 
@@ -236,6 +244,11 @@ def main() -> None:
     _, pol = develop(kp, kc, policies=True)
     m = monthly(pol, kc)
     m["LARGE"] = large_part(m, pol, kc)
+    # P1-11: the recovery received in each month (as large_part: the same month rule), taken off the actual
+    # months the page shows only; the methods learn from the gross history
+    k_m = CLASS + ["MONTH"]
+    rec_m = monthly(pol, kc.assign(INCURRED=recoveries.received(kc, "INCURRED"))).set_index(k_m)["RECORDED"]
+    m["RECOVERY"] = rec_m.reindex(pd.MultiIndex.from_frame(m[k_m])).fillna(0.0).to_numpy()
     m["ALLOW"] = 0.0             # step 21's spread, over each year's months by premium
     lpath = S.facts_dir / "fact_line_claims_large.csv"
     al = pd.read_csv(lpath) if lpath.exists() else pd.DataFrame()
@@ -381,7 +394,7 @@ def main() -> None:
     act = m[m["YEAR"].between(cur - years + 1, cur)].merge(used, on=CLASS + ["YEAR"], how="inner")
     act = act[act.set_index(CLASS).index.isin(meth.loc[meth["STATUS"].str.startswith("forecast"), CLASS].apply(tuple, axis=1))]
     act = pd.DataFrame({"MONTH_DATE": act["MONTH"].dt.to_timestamp(), "FORECAST_HORIZON": "ACTUAL", "PERIOD_TYPE": "actual",
-                        "FORECAST_PREMIUM": act["PREMIUM"], "FORECAST_CLAIMS": act["CLAIMS"],
+                        "FORECAST_PREMIUM": act["PREMIUM"], "FORECAST_CLAIMS": act["CLAIMS"] - act["RECOVERY"],
                         "FORECAST_CLAIM_COUNT": act["CLAIM_COUNT"], "SEASONAL_INDEX": 1.0, "MODEL_TYPE": "actual",
                         "DEPARTMENT": act["DEPARTMENT"], "CLASS_DESC": act["CLASS_DESC"], "CLAIMS_LARGE": act["LARGE"], "LARGE_SPREAD": act["ALLOW"]})
     no_claims = ~act.set_index(["DEPARTMENT", "CLASS_DESC"]).index.isin(list(has_claims))

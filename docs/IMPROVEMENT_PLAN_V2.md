@@ -211,7 +211,7 @@ the pipeline code. Not checked: print layout and how each page looks today.
 |---|---|---|
 | 1 Forecast | P1-1, P1-2 (cards off the page), P1-3 | P1-4 and P1-5 (need P1-12); C3 target line is a manager question |
 | 2 Expected profitability | P1-7 and P1-8 (matrix, detail card, region chart), cards aligned with page 1 (user to swap the fields) | P1-6 wording on the card, P1-19 per SAR 100, sub-page 2b (2a dropped), P2-4, zone issue 6a, large-claims switch (P2-6) |
-| 3 Optimal price | - | P1-9 (rule and code unchanged: grid fixed at -10%), P1-10, P2-8; its "if we do nothing" must use the Forecast totals (see below) |
+| 3 Optimal price | P1-9 in the pipeline and model (2026-12-07, see 6h) | P1-9 visual (put `Rec Action` on the page), P1-10, P2-8; its "if we do nothing" must use the Forecast totals (see below) |
 | 4 What-If | Replay mode; P1-13 and P1-14 in the model (2026-11-29, `docs/WHAT_IF_REPLAY.md`, mockup `docs/mockups/page4_what_if.html`): two slider sections, new-business growth slider, wider ranges, stress table, replay claims fixed (option B, decision pack D6) | Page layout in Desktop (steps in `docs/WHAT_IF_REPLAY.md`); P1-16: Save link built, APEX page to do (`docs/SCENARIOS.md`) |
 | 5 Safe Zone | P1-15 (the optimum has its own column) | P1-18 |
 | 6 Action plan, Alerts | unchanged by plan | read the scenario (P1-17); D3 wording |
@@ -230,6 +230,65 @@ recommended prices, so it needs the backtest gate.
 page 2 for both years. Result -26.0M (2024 on the same basis: -69.3M). Alerts, Optimal price, What-If, Safe Zone and the
 95% target still include admin 10%, because it changes recommended prices. Confirm with the manager, and with the DBA that
 `VUW_TOTAL_PREM` is before commission.
+
+## 6h. P1-9 decreases ("Grow"), 2026-12-07
+
+**Built.** Step 09 reads the price grid from `config.toml` (`[optimizer] premium_change_min` / `premium_change_max` /
+`grid_step`; was fixed in code at −10% to +50%). With `selection_rule = "reach_target"` and `[pricing] allow_decreases =
+true`, a segment whose no-change combined ratio is at least `decrease_headroom` (5 points) under the target may take the
+decrease with the most profit, if it keeps the retention floors, stays under target and earns more than at no change
+(`binding_constraint = "grow"`). A small segment takes its group's decrease only if it earns it on its own figures,
+otherwise it holds. Power BI: `Rec Stopped By` explains "grow"; new measure `Rec Action` = Fix / Hold / Grow (one
+segment) or "Fix n · Hold n · Grow n" (several).
+
+**Demo defaults (manager question 3):** decreases allowed, down to −10% (`premium_change_min`, the range that ran
+before; config said −20% but the code never used it), headroom 5 points.
+
+**Result on Oracle: no segment takes a decrease, in any case or book.** Prices and profit are identical to the run
+before (258 rows, checked with the switch on and off). The 3 motor segments and all FGA/Marine segments under target
+lose profit at every decrease (motor −1%: −0.1K to −7.6K; −5%: −0.5K to −38K) because customers react little to price
+(arc elasticity about −0.5 at the measured renewal): a cut gives away more premium than the extra customers bring. A
+test run with very price-sensitive customers (k = 80, not kept) chose Grow for 3 motor and 62 other-line segments, all
+under 95% and all more profitable, so the rule works when the price reaction supports it. Grow becomes live only if the
+manager's price sensitivity (A2, `no-quote-logs`) or real quote data shows stronger reactions.
+
+**Not backtested:** the rule changes no price on Oracle today, so there is nothing for the gate to compare; it must pass
+the gate the first time it moves a price.
+
+**Decrease check (2026-12-07): is Grow worth offering this company?** Step 09 now answers it from the company's own
+data, per book, in `fact_decrease_verdict.csv` (one row per segment in `fact_decrease_check.csv`). For each credible
+segment it searches for the smallest price reaction **k** at which:
+
+- *grow*: a decrease (down to `premium_change_min`) earns more than no change and stays under target (segments at
+  least `decrease_headroom` under target only);
+- *target*: a decrease brings a segment that is over target down to the target. This is only possible if the customers a
+  cut brings are cheaper risks (`risk_gamma`); more customers of the same risk never lower the combined ratio.
+
+It also gives, at the deepest decrease, the extra customers needed against those the strongest case gives, and the
+fall in claims per customer needed against the one given. Verdict per book: **worth it now** (a sensitivity case
+already picks a decrease), **worth testing** (it would at k up to `[pricing] decrease_check_max_k`, demo default 16 =
+twice "high"), **not worth it** (needs more than that, or no segment is well under target). The mix of new customers
+is the model's assumption, not measured: there is no per-policy new/renewal flag with actual claims yet.
+
+On Oracle: **FGA worth testing** (pays from k = 11.08; cases 3 / 5 / 8), **Motor not worth it** (k = 25.20 for
+Northern Private TP at 59.4%, 50.15 for Southern Private TP; the 13 over-target segments can never reach target by a
+cut: the closest needs claims per customer 13.81% lower, the model gives 0.79%), **Marine not worth it** (k = 35.60).
+Check against the optimizer: with "high" set to k = 80 (test only) the check named exactly the 27 segments the
+optimizer chose Grow for. Prices and profit are unchanged. Power BI does not read the two files yet (add them in
+Desktop, Get data, so Power Query stays in step).
+
+**Measured: new vs renewing customers (2026-12-07, `tools/new_vs_renewal_lr.py` -> `fact_new_vs_renewal_lr.csv`).**
+Motor policies 2020-2025 split by chassis (renewal = every car insured with us just before, step 17's -30/+60 day
+window; 2019 left out, no earlier history): 2.46M new, 0.36M renewal policies, actual incurred over written premium.
+New customers' loss ratio is **4.3% higher** than renewers' (82.4% against 79.1%, 95% interval +1.6% to +6.8%):
+slightly fewer claims (0.099 against 0.103 per car-year) but dearer ones (6,043 against 5,465 SAR), for about the same
+price (726 against 715 SAR per car-year). It changes by year (cheaper in 2022-23, dearer in 2020 and 2024). No segment
+with enough claims shows new customers clearly cheaper; three small commercial segments show them clearly dearer.
+**So the data does not support cheaper risks joining after a cut**: a decrease cannot bring an over-target motor
+segment to target (it would need 13.81% cheaper customers), and `risk_gamma` = 0.5 (cheaper risks react more) leans,
+if anything, the wrong way. Not changed: `risk_gamma` is a manager setting (A2); this is the evidence for that talk.
+Limits: claims are per policy, so fleets with new and renewed cars (988 policies) are left apart; 2024 is the least
+developed year.
 
 ## 7. Order of work
 
@@ -384,3 +443,18 @@ empty gap). Admin the same, with its own setting. This covers:
 5. Run the settings on Oracle (with / without commission, with admin; then without admin). Checks: result in SAR equal
    across the two commission settings (to 0.01M) on every page; no admin anywhere when it is off; page 2 = Forecast = pricing
    pages within each setting; backtest gate passes in both.
+
+## 6h. From the report documentation review (2026-12-07)
+
+Found while writing the report documentation (Claude Doc "DSS Prediction Report — Documentation"). Check that each item is
+not needed before removing it.
+
+- **Unused model tables:** remove `fact_alerts`, `fact_line_experience`, `fact_line_quality`, `fact_model_performance`,
+  `fact_profitability_surface`, `dim_zone`, `ActionLevers`, `chart`, `Language`, `MR Error Rows`, `RecBridge`,
+  `Premium Change`, `Claim Cost Change` (no visual uses them).
+- **Older Safe Zone sliders:** remove the slicers and their tables (`Premium Change %`, `Claim frequency change`,
+  `Claim severity change`, `Exposure growth`, `Expense change`) if not needed.
+- **Unused measures:** review and remove the 107 of 520 measures that no visual uses.
+- **Company actions for Path to Profitability (APEX):** the company enters its own actions and sizes in APEX, replacing
+  the fixed levers. Not built.
+- **Underwriter worklist (APEX):** planned in APEX. Not built.

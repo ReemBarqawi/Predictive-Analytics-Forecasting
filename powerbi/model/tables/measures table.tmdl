@@ -71,16 +71,17 @@ table 'measures table'
 
 	measure 'AR Smart Waterfall Bars' =
 			
-			VAR step = SELECTEDVALUE(ActionLevers[Lever])
+			VAR step = SELECTEDVALUE ( ActionLevers[Lever] )
 			VAR startCR = [Today Combined Ratio]
-			VAR repPts = [PTP Repricing Active]
-			VAR bmPts = [PTP BonusMalus Active]
-			VAR uwPts = [PTP UW Controls Active]
-			VAR cmPts = [PTP Claims Mgmt Active]
-			VAR mxPts = [PTP Distribution Active]
+			VAR _s = [PTP Scale Factor]
+			VAR repPts = [PTP Repricing Net] * _s
+			VAR bmPts = [PTP BonusMalus Net] * _s
+			VAR uwPts = [PTP UW Controls Net] * _s
+			VAR cmPts = [PTP Claims Mgmt Net] * _s
+			VAR mxPts = [PTP Distribution Net] * _s
 			VAR totalPts = repPts + bmPts + uwPts + cmPts + mxPts
 			RETURN
-			SWITCH(
+			SWITCH (
 			    step,
 			    "Starting Point", startCR,
 			    "Risk-Based Repricing", -repPts,
@@ -89,7 +90,7 @@ table 'measures table'
 			    "Claims Management", -cmPts,
 			    "Distribution & Mix", -mxPts,
 			    "Projected Result", startCR - totalPts,
-			    BLANK()
+			    BLANK ()
 			)
 		displayFolder: 10 Path to Profitability
 		lineageTag: 416aadec-32a2-4c4e-a6eb-92f7d8dd423a
@@ -154,9 +155,10 @@ table 'measures table'
 
 	measure 'PTP Total Recovered SAR' =
 			
-			( [PTP Repricing Active] + [PTP BonusMalus Active] + [PTP UW Controls Active]
-			  + [PTP Claims Mgmt Active] + [PTP Distribution Active] )
-			* [Today Premium]
+			VAR _s = [PTP Scale Factor]
+			RETURN ( [PTP Repricing Net] * _s + [PTP BonusMalus Net] * _s + [PTP UW Controls Net] * _s
+			    + [PTP Claims Mgmt Net] * _s + [PTP Distribution Net] * _s )
+			    * [Today Premium]
 		formatString: "⃁"\ #,0;#,0\ -"⃁";"⃁"\ #,0
 		displayFolder: 10 Path to Profitability
 		lineageTag: e06e6179-da92-446a-be40-505737ec87cf
@@ -188,7 +190,43 @@ table 'measures table'
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000003-0001-0001-0001-000000000005
 
-	measure 'PTP Glide CR' = VAR _month = MAX(PTP_Timeline[Month]) VAR _start = [Today Combined Ratio] VAR _r = [PTP Repricing Active] VAR _b = [PTP BonusMalus Active] VAR _u = [PTP UW Controls Active] VAR _c = [PTP Claims Mgmt Active] VAR _d = [PTP Distribution Active] VAR _share = MAX ( dim_report_window[GLIDE_UW_SHARE_MONTH_9] ) RETURN SWITCH(_month, 0, _start, 3, _start - _r, 6, _start - _r - _b, 9, _start - _r - _b - _u * _share, 12, _start - _r - _b - _u, 18, _start - _r - _b - _u - _c, 24, _start - _r - _b - _u - _c - _d, BLANK())
+	measure 'PTP Glide CR' =
+			
+			-- Each lever's raw points are read once per point; nets and scale follow the same chain as 'PTP ... Net' and 'PTP Scale Factor'
+			VAR _month = MAX ( PTP_Timeline[Month] )
+			VAR _start = [Today Combined Ratio]
+			VAR rawR = [PTP Repricing Active Raw]
+			VAR rawB = [PTP BonusMalus Active Raw]
+			VAR rawU = [PTP UW Controls Active Raw]
+			VAR rawC = [PTP Claims Mgmt Active Raw]
+			VAR rawD = [PTP Distribution Active Raw]
+			VAR kR = MAX ( 0, 1 - DIVIDE ( rawR, _start ) )
+			VAR kB = MAX ( 0, 1 - DIVIDE ( rawB, _start ) )
+			VAR kU = MAX ( 0, 1 - DIVIDE ( rawU, _start ) )
+			VAR kC = MAX ( 0, 1 - DIVIDE ( rawC, _start ) )
+			VAR netR = rawR
+			VAR netB = rawB * kR
+			VAR netU = rawU * kR * kB
+			VAR netC = rawC * kR * kB * kU
+			VAR netD = rawD * kR * kB * kU * kC
+			VAR _gap = MAX ( _start - [Target Combined Ratio Value], 0 )
+			VAR _totalNet = netR + netB + netU + netC + netD
+			VAR _s = IF ( _totalNet <= 0, 0, MIN ( _gap / _totalNet, 1 ) )
+			VAR _r = netR * _s
+			VAR _b = netB * _s
+			VAR _u = netU * _s
+			VAR _c = netC * _s
+			VAR _d = netD * _s
+			VAR _share = MAX ( dim_report_window[GLIDE_UW_SHARE_MONTH_9] )
+			RETURN SWITCH ( _month,
+			    0, _start,
+			    3, _start - _r,
+			    6, _start - _r - _b,
+			    9, _start - _r - _b - _u * _share,
+			    12, _start - _r - _b - _u,
+			    18, _start - _r - _b - _u - _c,
+			    24, _start - _r - _b - _u - _c - _d,
+			    BLANK () )
 		formatString: 0.00%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000004-0001-0001-0001-000000000001
@@ -208,15 +246,15 @@ table 'measures table'
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000005-0001-0001-0001-000000000003
 
-	measure 'Glide After Actions CR' = ```
+	measure 'Glide After Actions CR' =
 			
-			[Today Combined Ratio] 
-			- [PTP Repricing Active] 
-			- [PTP BonusMalus Active] 
-			- [PTP UW Controls Active] 
-			- [PTP Claims Mgmt Active] 
-			- [PTP Distribution Active]
-			```
+			VAR _s = [PTP Scale Factor]
+			RETURN [Today Combined Ratio]
+			    - [PTP Repricing Net] * _s
+			    - [PTP BonusMalus Net] * _s
+			    - [PTP UW Controls Net] * _s
+			    - [PTP Claims Mgmt Net] * _s
+			    - [PTP Distribution Net] * _s
 		formatString: 0.00%
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000006-0001-0001-0001-000000000003
@@ -253,23 +291,31 @@ table 'measures table'
 
 	/// One cap for every Path card: the stacked lever points (Net measures, overlap allowed for) are scaled down so the plan stops at the target combined ratio, never past it.
 	measure 'PTP Scale Factor' =
-			VAR _gap = MAX ( [Today Combined Ratio] - [Target Combined Ratio Value], 0 )
-			VAR _totalNet = [PTP Repricing Net] + [PTP BonusMalus Net] + [PTP UW Controls Net] + [PTP Claims Mgmt Net] + [PTP Distribution Net]
+			
+			-- Each lever's raw points are read once; the nets follow the same chain as the 'PTP ... Net' measures
+			VAR cr0 = [Today Combined Ratio]
+			VAR rawR = [PTP Repricing Active Raw]
+			VAR rawB = [PTP BonusMalus Active Raw]
+			VAR rawU = [PTP UW Controls Active Raw]
+			VAR rawC = [PTP Claims Mgmt Active Raw]
+			VAR rawD = [PTP Distribution Active Raw]
+			VAR kR = MAX ( 0, 1 - DIVIDE ( rawR, cr0 ) )
+			VAR kB = MAX ( 0, 1 - DIVIDE ( rawB, cr0 ) )
+			VAR kU = MAX ( 0, 1 - DIVIDE ( rawU, cr0 ) )
+			VAR kC = MAX ( 0, 1 - DIVIDE ( rawC, cr0 ) )
+			VAR _gap = MAX ( cr0 - [Target Combined Ratio Value], 0 )
+			VAR _totalNet = rawR + rawB * kR + rawU * kR * kB + rawC * kR * kB * kU + rawD * kR * kB * kU * kC
 			RETURN IF ( _totalNet <= 0, 0, MIN ( _gap / _totalNet, 1 ) )
 		formatString: 0.00
 		displayFolder: 10 Path to Profitability
 		lineageTag: bb000007-0001-0001-0001-000000000006
 
+	/// Premium / everything it must pay for (claims + commission + admin, each 0 when the company leaves it out; cost = combined ratio x premium). 100% = just covers its costs. Same rule as step 06's pricing_adequacy (audit #4, 2026-12-06).
 	measure 'Portfolio Pricing Adequacy' =
-			DIVIDE(
-				SUM(fact_lever_allocation[baseline_earned_premium]),
-				SUMX(
-					fact_lever_allocation,
-					fact_lever_allocation[baseline_exposure_years]
-					* fact_lever_allocation[baseline_avg_severity]
-					* fact_lever_allocation[baseline_frequency]
-				),
-				BLANK()
+			DIVIDE (
+			    SUM ( fact_lever_allocation[baseline_earned_premium] ),
+			    SUMX ( fact_lever_allocation, fact_lever_allocation[baseline_cr] * fact_lever_allocation[baseline_earned_premium] ),
+			    BLANK ()
 			)
 		displayFolder: 06 Repricing
 		lineageTag: 31400dde-6bdd-40fa-89d2-d0b0c7778ae5
@@ -306,13 +352,8 @@ table 'measures table'
 
 		annotation PBI_FormatHint = {"currencyCulture":"ar-SA"}
 
-	measure 'What It Costs Us' =
-			SUMX(
-				fact_lever_allocation,
-				fact_lever_allocation[baseline_exposure_years]
-				* fact_lever_allocation[baseline_avg_severity]
-				* fact_lever_allocation[baseline_frequency]
-			)
+	/// Claims + commission + admin of the lever table's segments (combined ratio x premium; audit #4).
+	measure 'What It Costs Us' = SUMX ( fact_lever_allocation, fact_lever_allocation[baseline_cr] * fact_lever_allocation[baseline_earned_premium] )
 		formatString: "⃁"\ #,0;#,0\ -"⃁";"⃁"\ #,0
 		isHidden
 		displayFolder: 99 Kept for bookmarks
@@ -340,10 +381,16 @@ table 'measures table'
 		displayFolder: 99 Kept for bookmarks
 		lineageTag: 46c7fc32-7ddc-4a11-8117-96b883426296
 
+	/// Risk-Based page text for the current year (each line at its own year: the lever table, step 06). Under-priced = premium below claims + commission + admin; the amount is one year's extra premium to break even, capped at REPRICE_CAP (audit #5, 2026-12-06: it said 'across the 2008-2025 book, all policy years').
 	measure 'Inaction Cost Label' =
-			VAR yrs = MIN ( dim_report_window[HISTORY_FIRST_YEAR] ) & "-" & MAX ( dim_report_window[HISTORY_LAST_YEAR] )
+			VAR y0 = MINX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+			VAR y1 = MAXX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+			VAR yr = IF ( y0 = y1, FORMAT ( y1, "0" ), y0 & "-" & y1 )
+			VAR n = [Repricing Underpriced Count]
 			RETURN
-			"Across the " & yrs & " book, these " & [Repricing Underpriced Count] & " segments were under-priced by about SAR " & FORMAT ( [PTP Repricing SAR] / 1000000, "0.00" ) & "M in total (all policy years, not one year)."
+			IF ( n > 0,
+			    "In " & yr & ", " & n & IF ( n = 1, " segment does", " segments do" ) & " not cover " & IF ( n = 1, "its", "their" ) & " costs. Pricing " & IF ( n = 1, "it", "them" ) & " to break even (at most " & FORMAT ( MAX ( dim_report_window[REPRICE_CAP] ), "0.00%" ) & " up) would add about SAR " & FORMAT ( [PTP Repricing SAR] / 1000000, "0.00" ) & "M of premium a year.",
+			    "In " & yr & ", every segment covers its costs." )
 		displayFolder: 06 Repricing
 		lineageTag: 2b20841d-79fd-43ac-90f3-f6df3b38a88e
 
@@ -358,11 +405,8 @@ table 'measures table'
 		displayFolder: 06 Repricing
 		lineageTag: 6d235853-7738-4ff7-838e-fd5aecfe234d
 
-	measure 'BM Total Policies' =
-			CALCULATE(
-				COUNTROWS(fact_policy_pricing),
-				fact_policy_pricing[IS_CANCELLED] = FALSE
-			)
+	/// Policies of the current year (each line at its own year: step 12's report copy), every policy row like Profitability's Today policies (audit #9, 2026-12-06: cancelled ones were left out here only).
+	measure 'BM Total Policies' = COUNTROWS ( fact_policy_pricing )
 		formatString: #,##0
 		displayFolder: 07 Bonus-Malus
 		lineageTag: a97fbf5b-e27b-486c-9f58-8b72f3e04863
@@ -456,23 +500,25 @@ table 'measures table'
 		displayFolder: 07 Bonus-Malus
 		lineageTag: 32ef1a80-f3d6-499a-bad8-338ca9b4388f
 
+	/// Bonus-Malus page text for the current year (each line at its own year). Repeat claimants come from the claims reported so far; the expected count is the lever table's, the same as the page's tables (audit #5 and #9, 2026-12-06).
 	measure 'BM Inaction Cost' =
-			VAR win = MIN ( dim_report_window[FIRST_YEAR] ) & "-" & MAX ( dim_report_window[CURRENT_YEAR] )
-			VAR yrs = MIN ( dim_report_window[HISTORY_FIRST_YEAR] ) & "-" & MAX ( dim_report_window[HISTORY_LAST_YEAR] )
+			VAR y0 = MINX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+			VAR y1 = MAXX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+			VAR yr = IF ( y0 = y1, FORMAT ( y1, "0" ), y0 & "-" & y1 )
+			VAR reported = COUNTROWS ( fact_claim )
+			VAR expected = SUM ( fact_lever_allocation[baseline_claim_count] )
 			RETURN
-			"Without a bonus-malus system, repeat claimants pay the same rate as clean-record drivers. In " & win & ", " & FORMAT ( [BM Repeat Claimant Policies], "#,##0" ) & " policies had two or more claims. Across " & yrs & " the portfolio subsidised repeat claimants by about SAR " & FORMAT ( [PTP BonusMalus SAR] / 1000000, "0.00" ) & "M in total."
+			"Without a bonus-malus system, repeat claimants pay the same rate as clean-record drivers. In " & yr & ", " & FORMAT ( [BM Repeat Claimant Policies], "#,##0" ) & " policies already have two or more claims among the " & FORMAT ( reported, "#,##0" ) & " claims reported so far (" & FORMAT ( expected, "#,##0" ) & " expected once all of the year's claims are in). The portfolio subsidises repeat claimants by about SAR " & FORMAT ( [PTP BonusMalus SAR] / 1000000, "0.00" ) & "M a year."
 		displayFolder: 07 Bonus-Malus
 		lineageTag: c8aea5d1-f440-4f37-8abd-aee3a62c8b9f
 
-	measure 'BM Repeat Label' =
-			FORMAT([BM Repeat Claimant Policies], "#,##0") & " policies (" &
-			FORMAT([BM Repeat Claimant %], "0.00%") & ")"
+	/// Policies with two or more claims reported so far (fact_claim: reported claims; the year's expected final count is higher, see BM Inaction Cost).
+	measure 'BM Repeat Label' = FORMAT ( [BM Repeat Claimant Policies], "#,##0" ) & " policies (" & FORMAT ( [BM Repeat Claimant %], "0.00%" ) & ") so far"
 		displayFolder: 07 Bonus-Malus
 		lineageTag: 458761ec-dc55-4bb7-be00-9bee6f0ac7aa
 
-	measure 'BM Clean Label' =
-			FORMAT([BM Zero Claim Policies], "#,##0") & " policies (" &
-			FORMAT([BM Zero Claim %], "0.00%") & ")"
+	/// Policies with no claim reported so far (fact_claim: reported claims; some will still report one).
+	measure 'BM Clean Label' = FORMAT ( [BM Zero Claim Policies], "#,##0" ) & " policies (" & FORMAT ( [BM Zero Claim %], "0.00%" ) & ") so far"
 		displayFolder: 07 Bonus-Malus
 		lineageTag: eba529a5-7273-4f91-ba71-8e23d6302ec0
 
@@ -611,10 +657,13 @@ table 'measures table'
 		displayFolder: 08 UW Controls
 		lineageTag: 3978d582-94f1-4a77-8da4-1f9e64de3145
 
+	/// uw page text for the current year (each line at its own year): the lever table's expected claims, with the claims reported so far beside them (audit #5 and #9, 2026-12-06).
 	measure 'UW Inaction Cost' =
-			VAR yrs = MIN ( dim_report_window[HISTORY_FIRST_YEAR] ) & "-" & MAX ( dim_report_window[HISTORY_LAST_YEAR] )
+			VAR y0 = MINX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+			VAR y1 = MAXX ( VALUES ( dim_business_class[CLASS_DESC] ), [Today Year] )
+			VAR yr = IF ( y0 = y1, FORMAT ( y1, "0" ), y0 & "-" & y1 )
 			RETURN
-			"Without preferred garage agreements, every claim pays market repair rates. Across " & yrs & " the portfolio paid about SAR " & FORMAT ( [PTP UW Controls SAR] / 1000000, "0.00" ) & "M in avoidable repair costs on " & FORMAT ( SUM ( fact_lever_allocation[baseline_claim_count] ), "#,##0" ) & " claims."
+			"Without preferred garage agreements, every claim pays market repair rates. In " & yr & " that is about SAR " & FORMAT ( [PTP UW Controls SAR] / 1000000, "0.00" ) & "M in avoidable repair costs on the year's " & FORMAT ( SUM ( fact_lever_allocation[baseline_claim_count] ), "#,##0" ) & " expected claims (" & FORMAT ( COUNTROWS ( fact_claim ), "#,##0" ) & " reported so far)."
 		displayFolder: 08 UW Controls
 		lineageTag: cb4f8259-932b-4ae7-b7e9-76f13785d7a0
 
@@ -656,12 +705,8 @@ table 'measures table'
 		displayFolder: 99 Kept for bookmarks
 		lineageTag: c09b477f-4a2b-47a0-b363-b31db6f32839
 
-	measure 'UW High Cost Label' = ```
-			
-			    FORMAT([UW High Severity Claims], "#,##0") & " claims (" &
-			    FORMAT([UW High Severity Share of Total], "0.00%") & " of cost)"
-			
-			```
+	/// High-cost claims among the claims reported so far, and their share of those claims' cost (fact_claim).
+	measure 'UW High Cost Label' = FORMAT ( [UW High Severity Claims], "#,##0" ) & " reported claims (" & FORMAT ( [UW High Severity Share of Total], "0.00%" ) & " of their cost)"
 		displayFolder: 08 UW Controls
 		lineageTag: 31039eb2-87f6-46bf-aa2d-cf3052edd2cd
 
@@ -932,6 +977,8 @@ table 'measures table'
 			    nSeg > 1 && nReach = 0, "No segment reaches the target: all " & nSeg & " are held by the retention floors",
 			    nSeg > 1, nReach & " of " & nSeg & " segments reach the target; the rest are held by the retention floors",
 			    credLvl IN { "zone x class", "class" }, "Too few policies to price alone: uses the price of its larger group (" & IF ( credLvl = "class", "whole class", "zone and class" ) & ")",
+			    -- P1-9: well under target, a decrease brings back customers and raises profit, still under target
+			    why = "grow", "Well under target: a decrease brings more customers and more profit",
 			    why = "under target", "Already under target: no increase needed",
 			    [Rec Combined Ratio] <= [Target Combined Ratio Value], "Reaches the target",
 			    why = "portfolio retention floor", "Held by the portfolio retention floor (" & FORMAT ( [Rec Portfolio Floor], "0.00%" ) & ")",
@@ -939,6 +986,22 @@ table 'measures table'
 			    why )
 		displayFolder: 11 Price Recommendation\Recommended
 		lineageTag: e7ea933d-84eb-4948-8e5f-0ff132a3e33b
+
+	/// P1-9: the recommendation's kind. Fix = a price increase; Hold = no change; Grow = a decrease for a segment well under target that brings customers and profit. Several segments: the count of each.
+	measure 'Rec Action' =
+			VAR c = [Rec Case]
+			VAR t = CALCULATETABLE ( VALUES ( fact_optimal_scenarios[segment_id] ), dim_case[sensitivity_case] = c )
+			VAR chg = CALCULATETABLE ( ADDCOLUMNS ( t, "@pc", CALCULATE ( MAX ( fact_optimal_scenarios[optimal_premium_change] ) ) ), dim_case[sensitivity_case] = c )
+			VAR nFix = COUNTROWS ( FILTER ( chg, [@pc] > 0.00001 ) )
+			VAR nGrow = COUNTROWS ( FILTER ( chg, [@pc] < -0.00001 ) )
+			VAR nAll = COUNTROWS ( chg )
+			VAR nHold = nAll - COALESCE ( nFix, 0 ) - COALESCE ( nGrow, 0 )
+			RETURN SWITCH ( TRUE (),
+			    COALESCE ( nAll, 0 ) = 0, BLANK (),
+			    nAll = 1, IF ( nFix = 1, "Fix", IF ( nGrow = 1, "Grow", "Hold" ) ),
+			    "Fix " & COALESCE ( nFix, 0 ) & " · Hold " & nHold & " · Grow " & COALESCE ( nGrow, 0 ) )
+		displayFolder: 11 Price Recommendation\Recommended
+		lineageTag: ad7544c0-182a-4bdd-9e23-de36549530cd
 
 	measure 'Curve Profit' =
 			VAR c = [Rec Case]
@@ -2570,7 +2633,7 @@ table 'measures table'
 			    VAR ren2 = CALCULATE ( SUM ( fact_scenario_results[retained_policy_count] ), dim_case[sensitivity_case] = caseKey, fact_scenario_results[segment_id] = sid, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - ch ) < 0.00001 ) )
 			    VAR nb2 = CALCULATE ( SUM ( fact_scenario_results[nb_premium] ), dim_case[sensitivity_case] = caseKey, fact_scenario_results[segment_id] = sid, FILTER ( ALL ( fact_scenario_results[premium_change] ), ABS ( fact_scenario_results[premium_change] - ch ) < 0.00001 ) )
 			    RETURN ren2 + DIVIDE ( DIVIDE ( nb2, 1 + ch ), avgPrem0 ) )
-			VAR nSeg = COUNTROWS ( fact_alert_basis )
+			VAR nSeg = COUNTROWS ( SUMMARIZE ( fact_policy_pricing, fact_policy_pricing[ZONE], fact_policy_pricing[CLASS_DESC], fact_policy_pricing[POLICY_TYPE_DESC] ) )   -- audit #8: the current-year segments every page shows (the alert table leaves out segments with no premium in its window)
 			VAR zoneTxt = IF ( HASONEVALUE ( dim_zone_summary[ZONE] ), VALUES ( dim_zone_summary[ZONE] ), IF ( ISFILTERED ( dim_zone_summary ), COUNTROWS ( VALUES ( dim_zone_summary[ZONE] ) ) & " zones", "All zones" ) )
 			VAR classTxt = IF ( HASONEVALUE ( dim_business_class[CLASS_DESC] ), VALUES ( dim_business_class[CLASS_DESC] ), IF ( ISFILTERED ( dim_business_class ), COUNTROWS ( VALUES ( dim_business_class[CLASS_DESC] ) ) & " classes", "All classes" ) )
 			VAR typeSel = ISFILTERED ( dim_product )
@@ -3002,7 +3065,7 @@ table 'measures table'
 
 	/// Plain-text segment in context for a card or tooltip: only the selected parts (zone · class · policy type) and the segment count. With nothing selected it says All segments. Blank where no segment exists, so visuals that list zone x class x policy type (the Deneb drill label) only get real segments.
 	measure 'Segment Label' =
-			VAR nSeg = COUNTROWS ( fact_alert_basis )
+			VAR nSeg = COUNTROWS ( SUMMARIZE ( fact_policy_pricing, fact_policy_pricing[ZONE], fact_policy_pricing[CLASS_DESC], fact_policy_pricing[POLICY_TYPE_DESC] ) )   -- audit #8: the current-year segments every page shows (the alert table leaves out segments with no premium in its window)
 			VAR zoneTxt = IF ( ISFILTERED ( dim_zone_summary ), IF ( HASONEVALUE ( dim_zone_summary[ZONE] ), VALUES ( dim_zone_summary[ZONE] ), COUNTROWS ( VALUES ( dim_zone_summary[ZONE] ) ) & " zones" ) )
 			VAR classTxt = IF ( ISFILTERED ( dim_business_class ), IF ( HASONEVALUE ( dim_business_class[CLASS_DESC] ), VALUES ( dim_business_class[CLASS_DESC] ), COUNTROWS ( VALUES ( dim_business_class[CLASS_DESC] ) ) & " classes" ) )
 			VAR typeTxt = IF ( ISFILTERED ( dim_product ), IF ( HASONEVALUE ( dim_product[POLICY_TYPE_DESC] ), VALUES ( dim_product[POLICY_TYPE_DESC] ), COUNTROWS ( VALUES ( dim_product[POLICY_TYPE_DESC] ) ) & " policy types" ) )
