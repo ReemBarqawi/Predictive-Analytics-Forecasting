@@ -213,7 +213,7 @@ the pipeline code. Not checked: print layout and how each page looks today.
 | 2 Expected profitability | P1-7 and P1-8 (matrix, detail card, region chart), cards aligned with page 1 (user to swap the fields) | P1-6 wording on the card, P1-19 per SAR 100, sub-page 2b (2a dropped), P2-4, zone issue 6a, large-claims switch (P2-6) |
 | 3 Optimal price | P1-9 in the pipeline and model (2026-12-07, see 6h) | P1-9 visual (put `Rec Action` on the page), P1-10, P2-8; its "if we do nothing" must use the Forecast totals (see below) |
 | 4 What-If | Replay mode; P1-13 and P1-14 in the model (2026-11-29, `docs/WHAT_IF_REPLAY.md`, mockup `docs/mockups/page4_what_if.html`): two slider sections, new-business growth slider, wider ranges, stress table, replay claims fixed (option B, decision pack D6) | Page layout in Desktop (steps in `docs/WHAT_IF_REPLAY.md`); P1-16: Save link built, APEX page to do (`docs/SCENARIOS.md`) |
-| 5 Safe Zone | P1-15 (the optimum has its own column) | P1-18 |
+| 5 Safe Zone | P1-15 (the optimum has its own column); P1-18 (2026-12-06/07: picked plan or What-If sliders marked at their exact cell, red border, beside the optimum's green one; subtitle gives both results; `docs/SCENARIOS.md`; unused `SZ Choice *` / `SZ Opt *` fields removed from the map 2026-12-08) | - |
 | 6 Action plan, Alerts | unchanged by plan | read the scenario (P1-17); D3 wording |
 | 7 Print pack | - | P1-20 |
 | All | P1-22 in part (Forecast); P1-17 basic (2026-11-29: `dbo.Scenarios`, presets, step 27, `dim_scenario`, What-If reads it; `docs/SCENARIOS.md`) | P1-11 (manager), P1-12, P1-17 (APEX page, other pages reading the scenario), P1-19, P1-21, P1-23 glossary, P1-24 |
