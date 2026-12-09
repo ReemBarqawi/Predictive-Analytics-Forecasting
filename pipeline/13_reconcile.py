@@ -119,6 +119,19 @@ if rates_path.exists():       # E1: each segment's measured renewal rate (step 1
 align_path = F / "fact_renewal_alignment.csv"
 ren_scale = (pd.read_csv(align_path).set_index(SEG)["SCALE"] if align_path.exists() else pd.Series(dtype=float))
 renewal = renewal * ren_scale.reindex(now.index).fillna(1.0) if len(ren_scale) else renewal
+# 6b: step 09 puts each class's no-change book on the Forecast page's next 12 months (fact_forecast_alignment): a
+# claims factor per class, and the renewing book scaled down only where renewals alone pass the forecast premium
+fa_path = F / "fact_forecast_alignment.csv"
+fa = pd.read_csv(fa_path) if fa_path.exists() else pd.DataFrame(columns=["BOOK", "CLASS_DESC", "REN_FACTOR", "CLAIMS_FACTOR", "NB_AFTER"])
+
+
+def class_factor(index, book, col):
+    """6b: the alignment factor of each segment's class in `book` (1 where the class was not aligned)."""
+    f = fa[fa["BOOK"] == book].set_index("CLASS_DESC")[col]
+    return pd.Series(index.get_level_values("CLASS_DESC").map(f), index=index).astype(float).fillna(1.0)
+
+
+renewal = renewal * class_factor(now.index, "Motor", "REN_FACTOR")
 trend = float(pd.read_csv(F / "fact_trend_factor.csv")["TREND_FACTOR"].iloc[0]) if experience and (F / "fact_trend_factor.csv").exists() else 1.0
 optimal = pd.read_csv(F / "fact_optimal_scenarios.csv")
 books_opt = optimal[optimal["BOOK"] != "Motor"] if "BOOK" in optimal else optimal.iloc[0:0]
@@ -152,13 +165,14 @@ if months_known() < 12:
     rate_b = (rates.set_index(SEG)["RENEWAL_RATE"].reindex(base.index).fillna(float(rates["PORTFOLIO_RATE"].iloc[0]))
               if rates_path.exists() else renewal)
     rate_b = rate_b * ren_scale.reindex(base.index).fillna(1.0) if len(ren_scale) else rate_b
+    rate_b = rate_b * class_factor(base.index, "Motor", "REN_FACTOR")
     note = f"book written {(as_of - pd.DateOffset(years=1)).date()} to {as_of.date()}"
     check_segments("optimizer", f"Today premium ({note})", base[f"{ren}premium"] / rate_b, book_prem)
-    check_segments("optimizer", "Today claims (same book)", base[f"{ren}claims"] / rate_b, book_claims)
+    check_segments("optimizer", "Today claims (same book)", base[f"{ren}claims"] / (rate_b * class_factor(base.index, "Motor", "CLAIMS_FACTOR")), book_claims)
     check_segments("optimizer", "Today expenses (same book)", base[f"{ren}expenses"] / rate_b, book_exp)
 else:
     check_segments("optimizer", "Today premium", base[f"{ren}premium"] / renewal, now["EARNED_PREMIUM"])
-    check_segments("optimizer", "Today claims", base[f"{ren}claims"] / (renewal * trend), now["ULTIMATE_CLAIMS"])
+    check_segments("optimizer", "Today claims", base[f"{ren}claims"] / (renewal * trend * class_factor(now.index, "Motor", "CLAIMS_FACTOR")), now["ULTIMATE_CLAIMS"])
     check_segments("optimizer", "Today expenses", base[f"{ren}expenses"] / renewal, commission_expense(now["COMMISSION_SUM"]) + now["ADMIN_EXPENSE"])
 if "nochange_nb_premium" in base:
     check("optimizer", "No-change book = renewals + new business",
@@ -167,9 +181,13 @@ if "nochange_nb_premium" in base:
     if align_path.exists() and rf_path.exists():
         rf = pd.read_csv(rf_path).set_index(SEG)["RENEWAL_PREMIUM"]
         check("optimizer", "Renewals at no change = the Forecast page's, on the priced segments (P1-10)",
-              base["nochange_renewal_premium"].sum(), rf.reindex(base.index).fillna(0.0).sum())
+              base["nochange_renewal_premium"].sum(),
+              (rf.reindex(base.index).fillna(0.0) * class_factor(base.index, "Motor", "REN_FACTOR")).sum())
     nb_path = F / "fact_new_business.csv"
-    if nb_path.exists():
+    if (fa["BOOK"] == "Motor").any():         # 6b: new business = each class's forecast premium less its renewals
+        check("optimizer", "New business at no change = forecast premium less renewals, per class (6b)",
+              base["nochange_nb_premium"].sum(), fa.loc[fa["BOOK"] == "Motor", "NB_AFTER"].sum())
+    elif nb_path.exists():
         nb = pd.read_csv(nb_path).set_index(SEG)["NB_PREMIUM"]
         priced = nb.reindex(base.index).fillna(0.0)
         check("optimizer", "New business at no change = the forecast's, on the priced segments",
@@ -199,12 +217,26 @@ if len(books_opt):
         own = lrates[lrates["BOOK"] == book]        # as the optimizer: a segment without a rate takes its book's
         fill = (float(own["PORTFOLIO_RATE"].iloc[0]) if len(own) else float(S.config["optimizer"]["baseline_renewal"]))
         p0 = own.set_index(SEG)["RENEWAL_RATE"].reindex(ob.index).astype(float).fillna(fill)
+        p0 = p0 * class_factor(ob.index, book, "REN_FACTOR")
         check_segments("optimizer " + book, f"Today premium ({yr}) = its pricing book", ob["nochange_renewal_premium"] / p0,
                        pb.groupby(SEG)["charged_premium"].sum())
-        check_segments("optimizer " + book, f"Today claims ({yr}) = its pricing book", ob["nochange_renewal_claims"] / p0,
+        check_segments("optimizer " + book, f"Today claims ({yr}) = its pricing book", ob["nochange_renewal_claims"] / (p0 * class_factor(ob.index, book, "CLAIMS_FACTOR")),
                        (pb["pure_premium_per_year"] * pb["EXPOSURE_YEARS"]).groupby([pb[c] for c in SEG]).sum())
         nbb = lnb[lnb["BOOK"] == book].set_index(SEG)["NB_PREMIUM"].reindex(ob.index).fillna(0.0)
-        check("optimizer " + book, "New business at no change = step 24's", ob["nochange_nb_premium"].sum(), nbb.sum())
+        if (fa["BOOK"] == book).any():
+            check("optimizer " + book, "New business at no change = forecast premium less renewals, per class (6b)",
+                  ob["nochange_nb_premium"].sum(), fa.loc[fa["BOOK"] == book, "NB_AFTER"].sum())
+        else:
+            check("optimizer " + book, "New business at no change = step 24's", ob["nochange_nb_premium"].sum(), nbb.sum())
+
+# 6b: every aligned class's no-change book = the Forecast page's next 12 months (large claims as their spread)
+if len(fa):
+    nc = optimal[optimal["sensitivity_case"] == "base"].groupby(["BOOK", "CLASS_DESC"])[["nochange_premium", "nochange_claims"]].sum()
+    for r in fa[fa["STATUS"] != "kept: no forecast premium"].itertuples():
+        got = nc.loc[(r.BOOK, r.CLASS_DESC)] if (r.BOOK, r.CLASS_DESC) in nc.index else pd.Series({"nochange_premium": 0.0, "nochange_claims": 0.0})
+        check("optimizer " + r.BOOK, f"{r.CLASS_DESC}: no-change premium = the Forecast page's 12 months (6b)", got["nochange_premium"], r.FORECAST_PREMIUM)
+        if r.FORECAST_CLAIMS == r.FORECAST_CLAIMS:
+            check("optimizer " + r.BOOK, f"{r.CLASS_DESC}: no-change claims = the Forecast page's 12 months (6b)", got["nochange_claims"], r.FORECAST_CLAIMS)
 
 # ---- forecast page
 forecast = pd.read_csv(F / "fact_forecast_seasonal.csv", parse_dates=["MONTH_DATE"])

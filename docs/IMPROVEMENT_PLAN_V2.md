@@ -211,7 +211,7 @@ the pipeline code. Not checked: print layout and how each page looks today.
 |---|---|---|
 | 1 Forecast | P1-1, P1-2 (cards off the page), P1-3 | P1-4 and P1-5 (need P1-12); C3 target line is a manager question |
 | 2 Expected profitability | P1-7 and P1-8 (matrix, detail card, region chart), cards aligned with page 1 (user to swap the fields) | P1-6 wording on the card, P1-19 per SAR 100, sub-page 2b (2a dropped), P2-4, zone issue 6a, large-claims switch (P2-6) |
-| 3 Optimal price | P1-9 in the pipeline and model (2026-12-07, see 6h) | P1-9 visual (put `Rec Action` on the page), P1-10, P2-8; its "if we do nothing" must use the Forecast totals (see below) |
+| 3 Optimal price | P1-9 in the pipeline and model (2026-12-07, see 6h) | P1-9 visual (put `Rec Action` on the page), P1-10, P2-8. Its "if we do nothing" now uses the Forecast totals (2026-12-09, see below) |
 | 4 What-If | Replay mode; P1-13 and P1-14 in the model (2026-11-29, `docs/WHAT_IF_REPLAY.md`, mockup `docs/mockups/page4_what_if.html`): two slider sections, new-business growth slider, wider ranges, stress table, replay claims fixed (option B, decision pack D6) | Page layout in Desktop (steps in `docs/WHAT_IF_REPLAY.md`); P1-16: Save link built, APEX page to do (`docs/SCENARIOS.md`) |
 | 5 Safe Zone | P1-15 (the optimum has its own column); P1-18 (2026-12-06/07: picked plan or What-If sliders marked at their exact cell, red border, beside the optimum's green one; subtitle gives both results; `docs/SCENARIOS.md`; unused `SZ Choice *` / `SZ Opt *` fields removed from the map 2026-12-08) | - |
 | 6 Action plan, Alerts | unchanged by plan | read the scenario (P1-17); D3 wording |
@@ -225,6 +225,34 @@ pricing book only shares them between zones and types (`Exp Premium Factor`, `Ex
 because steps 21/24 price the other lines with large claims capped and no forecast, and motor's classes are split
 differently. Reconcile in the pipeline (step 09's no-change book to the forecast totals), not in DAX: it changes the
 recommended prices, so it needs the backtest gate.
+
+**Done 2026-12-09: pages 3-5 start from the Forecast totals.** With `[optimizer] nochange_basis = "forecast"` (demo
+default, manager to confirm; `"book"` = as before), step 09 sets each class's no-change book (renewals + new business at
+today's price) to the Forecast page's next 12 months, premium and claims, with large claims as their spread, as page 1
+shows them (`align_to_forecast`). Premium: the class's new business = forecast premium less its renewals, so P1-10's
+renewal figure stays as it is; renewals are scaled down only if they alone exceed the forecast (no class on Oracle). Claims:
+one factor per class on every policy's expected claims and technical price, so the model still shares the claims between
+segments and policies. Record per class: `fact_forecast_alignment.csv`. The gate (step 13) checks each class's no-change
+premium and claims against page 1, and divides its pricing-book checks by the class factors.
+On Oracle (as of 2024; 12M), all 9 classes match page 1:
+
+| Class | Premium before → after (M) | Claims before → after (M) | Claims factor |
+|---|---|---|---|
+| Motor Private | 259.46 → 266.72 | 281.49 → 289.31 | 1.00 |
+| Motor Commercial | 41.53 → 37.23 | 52.22 → 46.89 | 1.00 |
+| Motor Rent a Car | 29.70 → 26.74 | 37.60 → 34.06 | 1.01 |
+| Engineering / Fire / General Accident | unchanged | 1.35 / 4.45 / 0.47 → 1.39 / 4.20 / 0.44 | 1.03 / 0.94 / 0.92 |
+| Liabilities | unchanged | 0.97 → 0.40 | 0.41 |
+| Marine Cargo / Marine Hull | unchanged | 3.94 / 1.12 → 3.43 / 0.51 | 0.87 / 0.45 |
+
+Motor's total premium was already equal (330.69M); only its split by class moved (new business follows each class's
+forecast). Its claims are 371.31M → 370.26M. The other lines' claims come down most (FGA 7.24M → 6.43M, Marine 5.06M →
+3.94M). Their pricing book used a credible developed loss ratio with large claims capped. The forecast (step 22) is lower
+for Liabilities and Marine Hull. **Prices:** 4 of 258 segment-case prices move, all motor in the "low" case, each +1
+point (Central Rent a Car TP and Comprehensive, Southern Commercial TP and Comprehensive). Base and high are unchanged.
+FGA and Marine hold at 0% (all under target, as before). Gate 183 of 183 checks pass. Before-run copies are in
+`data/real/backups/nochange_forecast_2026-12-09`. Power BI: refresh only. Page 2's `Exp Premium` / `Exp Claims` read
+the same no-change book, so pages 1-5 show one figure per class.
 
 *Superseded by section 6g (manager, 2026-11-26).* **Expenses on page 2 (user decision 2026-11-25).** Commission only, deducted from the premium; the assumed admin is left out of
 page 2 for both years. Result -26.0M (2024 on the same basis: -69.3M). Alerts, Optimal price, What-If, Safe Zone and the
@@ -366,6 +394,7 @@ when the premium includes commission.*
 - **Open:** the pricing pages (Optimal Price, What-If, Safe Zone) use the same full premium but another total:
   427.1M and 96.5% loss ratio against 422.8M and 99.9%. The gap is mostly FGA claims (31.2M in the pricing book, 48.0M on
   Forecast). It needs step 09's no-change book scaled to each line's Forecast total, tested and through the gate.
+  *Done 2026-12-09 (section 6b): `nochange_basis = "forecast"`.*
 
 ## 6d. One number format (user rule, 2026-11-25)
 

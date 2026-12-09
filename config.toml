@@ -167,6 +167,11 @@ floor_basis = "relative"
 # ratio over the last 12 months), so pages 1 and 3-5 show one renewal figure; the measured rate above still sets how
 # customers react to price. "measured" = this year's book x the 3-year measured renewal rate (as before).
 renewal_premium_basis = "forecast"
+# 6b [DEMO DEFAULT 2026-12-09, manager to confirm]: "forecast" = each class's no-change book (renewals + new business at
+# today's price) equals the Forecast page's next 12 months, premium and claims, so Optimal price, What-If and Safe Zone
+# start from page 1's totals (new business = forecast premium less renewals; one claims factor per class; record in
+# fact_forecast_alignment.csv). "book" = the pricing book's own totals (as before 2026-12-09).
+nochange_basis = "forecast"
 retention_floor = 0.89        # segment
 portfolio_retention_floor = 0.94
 floor_sensitivity = [0.89, 0.91, 0.94, 0.96]   # relative floors compared in fact_floor_sensitivity

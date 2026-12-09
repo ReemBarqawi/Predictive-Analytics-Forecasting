@@ -7,6 +7,7 @@ Writes: SYNTHETIC_DSS_DATA/02_facts/fact_scenario_results.csv
         SYNTHETIC_DSS_DATA/02_facts/fact_optimal_scenarios.csv
         SYNTHETIC_DSS_DATA/02_facts/fact_optimizer_run.csv   (run record)
         SYNTHETIC_DSS_DATA/02_facts/fact_floor_sensitivity.csv  (portfolio floor what-if)
+        SYNTHETIC_DSS_DATA/02_facts/fact_forecast_alignment.csv (6b: no-change book per class vs the Forecast page)
 
 Every number depends on the ASSUMPTIONS block below. Retention parameters are
 ASSUMPTIONS (no renewal history exists) -- never present them as calibrated.
@@ -77,6 +78,9 @@ ASSUMPTIONS = {
     # P1-10 (2026-12-07): "forecast" = motor's no-change renewing premium equals the Forecast page's renewals (step 07,
     # fact_renewal_forecast.csv), each segment's renewing book scaled to it; "measured" = book x measured renewal rate
     "renewal_premium_basis": _o.get("renewal_premium_basis", "measured"),
+    # 6b (2026-12-09): "forecast" = each class's no-change book (premium and claims) equals the Forecast page's next 12
+    # months (align_to_forecast); "book" = the pricing book's own totals (as before)
+    "nochange_basis": _o.get("nochange_basis", "book"),
     "sensitivity_cases": _o["sensitivity_cases"],
     "risk_gamma": _o["risk_gamma"],
     "admin_rate_of_baseline_premium": admin_rate(),   # fixed PER POLICY; 0 unless [business] include_admin
@@ -252,6 +256,90 @@ def align_renewals(df, a, path=None):
     print(f"Renewals: no-change renewing premium {measured.sum():,.0f} (book x measured rate) -> "
           f"{(df['base_premium'] * df['p0'] * df['ren_scale']).sum():,.0f} (Forecast page, step 07); "
           f"forecast for segments not in the book: {fc.drop(measured.index, errors='ignore').sum():,.0f}")
+    return df
+
+
+FORECAST_FILES = {True: "fact_forecast_motor_class.csv", False: "fact_line_forecast.csv"}   # motor / other lines
+
+
+def forecast_class_totals(experience, path=None):
+    """6b: the Forecast page's next 12 months per class (motor: step 07's class rows; other lines: step 22), premium
+    and claims as page 1 shows them: large claims replaced by their spread (Power BI's CLAIMS_EX_LARGE)."""
+    path = path or os.path.join(BASE, FORECAST_FILES[experience])
+    if not os.path.exists(path):
+        return pd.DataFrame(columns=["PREMIUM", "CLAIMS"])
+    fc = pd.read_csv(path)
+    fc = fc[(fc["PERIOD_TYPE"] == "forecast") & (fc["FORECAST_HORIZON"] == "12M")]
+    claims = (fc["FORECAST_CLAIMS"].fillna(0.0) - fc.get("CLAIMS_LARGE", 0.0).fillna(0.0)
+              + fc.get("LARGE_SPREAD", 0.0).fillna(0.0))
+    return pd.DataFrame({"PREMIUM": fc["FORECAST_PREMIUM"].fillna(0.0), "CLAIMS": claims}).groupby(fc["SEGMENT_ID"]).sum()
+
+
+def align_to_forecast(df, a, book, experience, path=None):
+    """6b (2026-12-09): with [optimizer] nochange_basis = "forecast", each class's no-change book (renewals + new
+    business at 0%) equals the Forecast page's next 12 months, premium and claims, so Optimal price, What-If and Safe
+    Zone start from page 1's totals.
+    Premium: the class's new business becomes the forecast premium less its renewals, shared between its segments as
+    before (by their new business, else their renewals), so renewals keep the Forecast page's figure (P1-10). Only if
+    the renewals alone are above the forecast is the renewing book scaled down too (REN_FACTOR < 1, new business 0).
+    Claims: one factor per class on every policy's expected claims (and technical price), so the claims level is the
+    forecast's while the model still shares it between segments and policies.
+    A class without a forecast row, or with no forecast premium, keeps its book. Returns df; the record per class is
+    a["forecast_alignment"]."""
+    a["forecast_alignment"] = pd.DataFrame()
+    if a["nochange_basis"] != "forecast":
+        return df
+    fc = forecast_class_totals(experience, path)
+    if fc.empty:
+        print(f"[{book}] No-change book: no {FORECAST_FILES[experience]} - keeps the pricing book's totals")
+        return df
+    w = df["ren_scale"] if "ren_scale" in df else pd.Series(1.0, index=df.index)
+    keys = [df[c] for c in SEG]
+    seg = pd.DataFrame({"REN_PREMIUM": (df["base_premium"] * df["p0"] * w).groupby(keys).sum(),
+                        "REN_CLAIMS": (df["claims_if_retained"] * df["p0"] * w).groupby(keys).sum()})
+    seg["NB"] = [a["new_business"].get(k, 0.0) for k in seg.index]
+    seg["NB_CLAIMS"] = seg["NB"] * seg["REN_CLAIMS"] / seg["REN_PREMIUM"].where(seg["REN_PREMIUM"] > 0)
+    seg["NB_CLAIMS"] = seg["NB_CLAIMS"].fillna(0.0)
+    rows, nb_new, ren_f, claims_f = [], {}, {}, {}
+    for cls, s in seg.groupby(level="CLASS_DESC"):
+        prem0, claims0 = s["REN_PREMIUM"].sum() + s["NB"].sum(), s["REN_CLAIMS"].sum() + s["NB_CLAIMS"].sum()
+        tp = float(fc["PREMIUM"].get(cls, np.nan))
+        tc = float(fc["CLAIMS"].get(cls, np.nan))
+        row = {"BOOK": book, "CLASS_DESC": cls, "BOOK_PREMIUM": prem0, "BOOK_CLAIMS": claims0,
+               "FORECAST_PREMIUM": tp, "FORECAST_CLAIMS": tc, "RENEWAL_PREMIUM": s["REN_PREMIUM"].sum(),
+               "NB_BEFORE": s["NB"].sum(), "NB_AFTER": s["NB"].sum(), "REN_FACTOR": 1.0, "CLAIMS_FACTOR": 1.0,
+               "PREMIUM_AFTER": prem0, "CLAIMS_AFTER": claims0, "STATUS": "kept: no forecast premium"}
+        if not (tp > 0) or s["REN_PREMIUM"].sum() <= 0:
+            rows.append(row)
+            continue
+        ren = s["REN_PREMIUM"].sum()
+        nb_total = tp - ren
+        if nb_total >= 0:
+            share = s["NB"] if s["NB"].sum() > 0 else s["REN_PREMIUM"]
+            nb = share / share.sum() * nb_total
+            rf = 1.0
+        else:                       # the renewals alone are above the forecast: no new business, renewals scaled down
+            nb, rf = s["NB"] * 0.0, tp / ren
+        nb_claims = nb * s["REN_CLAIMS"] / s["REN_PREMIUM"].where(s["REN_PREMIUM"] > 0)
+        claims1 = (s["REN_CLAIMS"] * rf).sum() + (nb_claims.fillna(0.0) * rf).sum()
+        cf = tc / claims1 if (tc == tc and claims1 > 0) else 1.0
+        nb_new.update(nb.to_dict())
+        ren_f[cls], claims_f[cls] = rf, cf
+        row.update(NB_AFTER=float(nb.sum()), REN_FACTOR=rf, CLAIMS_FACTOR=cf, PREMIUM_AFTER=tp, CLAIMS_AFTER=claims1 * cf,
+                   STATUS="aligned" if tc == tc else "premium aligned; no forecast claims")
+        rows.append(row)
+    a["new_business"] = {**a["new_business"], **nb_new}
+    rf = df["CLASS_DESC"].map(ren_f).fillna(1.0)
+    cf = df["CLASS_DESC"].map(claims_f).fillna(1.0)
+    df["ren_scale"] = w * rf
+    for c in ("claims_if_retained", "technical_premium", "expected_severity", "pure_premium_per_year"):
+        df[c] = df[c] * cf
+    rec = pd.DataFrame(rows)
+    a["forecast_alignment"] = rec
+    print(f"[{book}] No-change book to the Forecast page (12M): premium {rec['BOOK_PREMIUM'].sum():,.0f} -> "
+          f"{rec['PREMIUM_AFTER'].sum():,.0f}, claims {rec['BOOK_CLAIMS'].sum():,.0f} -> {rec['CLAIMS_AFTER'].sum():,.0f}; "
+          + ", ".join(f"{r.CLASS_DESC} claims x{r.CLAIMS_FACTOR:.3f}" + (f", renewals x{r.REN_FACTOR:.3f}" if r.REN_FACTOR != 1 else "")
+                      for r in rec.itertuples()))
     return df
 
 
@@ -737,6 +825,8 @@ def run_book(a, book, path, renewal_path, nb_path, experience):
     df = align_renewals(df, a) if experience else df.assign(ren_scale=1.0)   # P1-10: motor only (the lines' forecast has no split)
     if experience:
         a["motor_renewal_alignment"] = a["renewal_alignment"]
+    df = align_to_forecast(df, a, book, experience)   # 6b: the no-change book on the Forecast page's class totals
+    a.setdefault("forecast_alignment_all", []).append(a["forecast_alignment"])
     print(f"[{book}] Policy year {yr}: {len(df):,} policies, "
           f"{df['base_premium'].sum():,.0f} baseline premium")
     p0_avg = float(np.average(df["p0"], weights=df["EXPOSURE_YEARS"]))
@@ -829,6 +919,7 @@ def main():
     # P1-9's settings stay out of the run record: Power BI reads it by position (they are in config.toml)
     left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
                 "renewal_premium_basis", "renewal_alignment", "motor_renewal_alignment",
+                "nochange_basis", "forecast_alignment", "forecast_alignment_all",
                 "allow_decreases", "decrease_headroom", "decrease_check_max_k")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
                             if k not in left_out and k not in added},
@@ -850,6 +941,14 @@ def main():
     verdict = decrease_verdict(chk, opt, a) if len(chk) else pd.DataFrame()
     chk.to_csv(os.path.join(BASE, "fact_decrease_check.csv"), index=False, encoding="utf-8")
     verdict.to_csv(os.path.join(BASE, "fact_decrease_verdict.csv"), index=False, encoding="utf-8")
+    # 6b: each class's no-change book against the Forecast page's next 12 months (factors applied in step 09)
+    parts_fa = [x for x in a.get("forecast_alignment_all", []) if len(x)]
+    fa = pd.concat(parts_fa, ignore_index=True) if parts_fa else pd.DataFrame()
+    fa_path = os.path.join(BASE, "fact_forecast_alignment.csv")
+    if len(fa):
+        fa.to_csv(fa_path, index=False, encoding="utf-8")
+    elif os.path.exists(fa_path):
+        os.remove(fa_path)
     # P1-10: motor's no-change renewals, book x measured rate against the Forecast page's (scale applied per segment)
     align = a.get("motor_renewal_alignment", pd.DataFrame())
     align_path = os.path.join(BASE, "fact_renewal_alignment.csv")
