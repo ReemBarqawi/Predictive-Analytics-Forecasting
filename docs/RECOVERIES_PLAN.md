@@ -1,6 +1,6 @@
 # Plan: claims net of recovery on every page (P1-11)
 
-Status: **plan only, nothing changed yet** (2026-11-26). Requested by the user after the manager gave the claims formula:
+Status: **switched on 2026-12-08** (`[claims] basis = "net_of_recovery"`), after the user approved the Oracle trial (`data/trial_recovery`, gate 165/165, `reports/gross_vs_net.md`). Live run the same day: gate 165/165, identical to the trial; gross backup in `data/real/backups/recovery_gross_2026-12-08`. Power BI done the same day (section 8). Still open: DBA question on recoveries above their claim (13.85M capped). Plan written 2026-11-26. Requested by the user after the manager gave the claims formula:
 
 > Total Claims Amount = Paid + Outstanding + IBNR − Recovery
 
@@ -92,3 +92,46 @@ Recommended prices move a little; the forecast year is unchanged.
 | Power BI measures and cards | S |
 
 About one week of work after the decision. Nothing is switched on until the trial is shown and approved.
+
+## 7. Result (2026-12-08, Oracle, live)
+
+| | Gross | Net of recovery |
+|---|---|---|
+| Motor 2024 claims | 348.93M | 345.14M (recovery 3.79M, 1.09%) |
+| Motor 2024 result | -7.50M | -3.71M |
+| Motor prices, base case | 388.00M, profit 24.39M, CR 93.71% | no price moved; profit 28.31M, CR 92.70% |
+| Motor prices, low case | | 6 of 86 prices moved |
+| Other lines indicated change | | largest move Marine Cargo -24.95% -> -26.25% |
+| Official alerts | 1 Critical, 9 Warning | 0 Critical, 9 Warning |
+| Motor forecast, next 12 months | claims 374.33M | 370.26M (premium unchanged 330.69M) |
+
+Differs from step 7 of section 3: the forecast **year** is net too (-1.09%), because the experience basis sets it from
+step 05's yearly results, which are net. The models still learn from gross history; only the level follows the formula.
+
+## 8. Power BI (2026-12-08)
+
+- `fact_segment_performance` query loads `RECOVERY_RECEIVED` (one line added to `Types` in Desktop by the user; the
+  pipeline always writes the column, 0 on a gross basis).
+- `Recoveries` reads it (capped at each claim, every year) instead of `fact_claim[RECOVERY_AMT]` (uncapped, current year only).
+- `Claims Still To Come` (IBNR) = Ultimate (net) + Recoveries - Reported (gross).
+- `CD Current HTML`: IBNR = c + rc - rp, Total Claims Amount = c (no second deduction).
+- `UW_CostBuildUp`: Paid, Outstanding, IBNR, Recovery (negative), Total Claims Amount; `UW Cost Component Value` follows.
+- `Final Claims Explain`: "Total Claims Amount = paid + outstanding + IBNR - recovery".
+- Checked: Paid + Outstanding + IBNR - Recovery = Total to the riyal; 2022 IBNR 19.84M = step 14's 582.99M - 563.15M.
+  Backup: `data/real/backups/recovery_powerbi_2026-12-08`.
+
+## 9. Expected claims breakdown in the cards (2026-12-09)
+
+User's scope: only next year's (expected) claims get a breakdown; the current year's Paid / Outstanding / IBNR /
+Recovery stays on the Claims drivers page. Next year's claims start from this year's claims after recovery (forecast:
+this year's claims per premium x trend; prices: reliable results x trend), so they carry the current year's recovery
+rate: `Recovery Rate` = recovery / claims before recovery for the current year, in the same selection (1.05% for all
+lines, 2024). Before recovery = expected / (1 - rate); Recovery = before - expected.
+
+- Tooltips: `FC Claims Explain` (Forecast card) and the new `Exp Claims Explain` (Expected claims cost card): before
+  recovery, recovery at this year's rate, expected claims, number and cost of claims, the trend.
+- HTML cards, two rows under the claims row (current-year column a dash, as for Renewals / New business): `Exp Detail
+  Card HTML`, `Rec KPI Card HTML`, `WI Impact HTML Body`, `Safe Zone Card HTML Body`.
+- `CD Forecast HTML`: "Before recovery" corrected to "After recovery at this year's rate".
+- Checked: 391.93M - 4.12M = 387.81M (expected profitability), 388.78M - 4.09M = 384.70M (forecast).
+  Backup and scripts: `data/real/backups/claims_breakdown_2026-12-09`.

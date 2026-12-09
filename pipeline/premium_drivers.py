@@ -104,6 +104,14 @@ class Drivers:
         own = (both["REN"] / both["EXP"].replace(0, np.nan)).fillna(portfolio)
         return (z * own + (1 - z) * portfolio).rename("RATIO")
 
+    def renewals_by_segment(self, origin: pd.Period, months: pd.PeriodIndex) -> pd.Series:
+        """renewals() over `months`, by segment instead of by month (the optimizer's no-change renewals)."""
+        p = self.p[(self.p["W"] <= origin) & self.p["E"].isin(months)]
+        ratio = self.renewal_ratio(origin)
+        exp = p.groupby(SEG)["TOTAL_PREMIUM"].sum().reset_index().merge(ratio.reset_index(), on=SEG, how="left")
+        exp["RATIO"] = exp["RATIO"].fillna(float(ratio.mean()) if len(ratio) else 0.0)
+        return (exp["TOTAL_PREMIUM"] * exp["RATIO"]).groupby([exp[c] for c in SEG]).sum().rename("RENEWAL_PREMIUM")
+
     def renewals(self, origin: pd.Period, months: pd.PeriodIndex) -> pd.Series:
         """Expected renewal premium written in each month after the origin, from the policies in
         force at the origin that expire in that month."""

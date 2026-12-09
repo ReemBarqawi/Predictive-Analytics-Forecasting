@@ -1784,6 +1784,22 @@ def main() -> None:
     path = FACTS_DIR / "fact_forecast_seasonal.csv"
     out.to_csv(path, index=False, encoding="utf-8")
     _log(f"wrote {path} ({len(out)} rows: {len(history)} actual months, forecast {fc.index[0]} to {fc.index[-1]})")
+    # P1-10 (2026-12-07): next 12 months' renewal premium per segment, summing to the page's FORECAST_RENEWALS, so the
+    # optimizer's no-change renewals equal the Forecast page's (step 09 scales its renewing book to these)
+    ren_path = FACTS_DIR / "fact_renewal_forecast.csv"
+    page = out[(out["PERIOD_TYPE"] == "forecast") & (out["FORECAST_HORIZON"] == "12M")]
+    page_ren = page["FORECAST_RENEWALS"].sum(min_count=1) if "FORECAST_RENEWALS" in page else np.nan
+    if split.available and page_ren == page_ren and page_ren > 0:
+        origin = full_history.index[-1]
+        by_seg = split.renewals_by_segment(origin, fc.index[:12])
+        ren = by_seg.reset_index().assign(
+            RENEWAL_PREMIUM=lambda d: d["RENEWAL_PREMIUM"] * page_ren / by_seg.sum(),
+            FORECAST_MONTHS=12, ORIGIN=str(origin))
+        ren.to_csv(ren_path, index=False, encoding="utf-8")
+        _log(f"renewals next 12 months: {page_ren / 1e6:,.2f}M over {len(ren)} segments (the page's total, "
+             "split by each segment's expiring premium x its renewal premium ratio)")
+    else:
+        ren_path.unlink(missing_ok=True)
     # Part of motor on the page: one set of rows per class (the written-year view is built per policy, so
     # its months split by class; the calendar view is not, so it has none and a part of motor shows blank)
     class_path = FACTS_DIR / "fact_forecast_motor_class.csv"

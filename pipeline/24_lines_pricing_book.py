@@ -119,6 +119,10 @@ def new_business(b: pd.DataFrame, rates: pd.DataFrame | None, baseline: float) -
     seg = priced.groupby(["BOOK"] + SEG)["charged_premium"].sum().rename("PREMIUM").reset_index()
     if rates is not None:
         seg = seg.merge(rates[["BOOK"] + SEG + ["RENEWAL_RATE"]], on=["BOOK"] + SEG, how="left")
+        # a segment without its own rate takes its book's measured rate, as step 09 does (2026-12-07: it took
+        # baseline_renewal, 90%, so the new business came out smaller than the optimizer's renewals left room for)
+        book_rate = rates.groupby("BOOK")["PORTFOLIO_RATE"].first()
+        seg["RENEWAL_RATE"] = seg["RENEWAL_RATE"].fillna(seg["BOOK"].map(book_rate))
     else:
         seg["RENEWAL_RATE"] = np.nan
     seg["RENEWAL_RATE"] = seg["RENEWAL_RATE"].fillna(baseline)

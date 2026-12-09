@@ -162,6 +162,11 @@ tech_tolerance = 0.05         # may price up to this many points above the techn
 # The relative floors keep the old strictness: 80% and 85% of the book at an assumed 90% renewal let a
 # price lose 11% and 6% of the renewers, i.e. keep 0.80/0.90 = 89% and 0.85/0.90 = 94% of them.
 floor_basis = "relative"
+# P1-10 [DEMO DEFAULT 2026-12-07, chosen with the user; manager to confirm]: "forecast" = motor's no-change renewing
+# premium equals the Forecast page's renewals (step 07: premium expiring next year x each segment's renewal premium
+# ratio over the last 12 months), so pages 1 and 3-5 show one renewal figure; the measured rate above still sets how
+# customers react to price. "measured" = this year's book x the 3-year measured renewal rate (as before).
+renewal_premium_basis = "forecast"
 retention_floor = 0.89        # segment
 portfolio_retention_floor = 0.94
 floor_sensitivity = [0.89, 0.91, 0.94, 0.96]   # relative floors compared in fact_floor_sensitivity
@@ -186,8 +191,8 @@ high = 8.0
 # "net_of_recovery": every result, ratio, price level and alert uses claims less the recovery received so far on
 # each claim (capped at the claim's own amount); triangles, IBNR, large-claim caps and the forecast's training stay
 # gross (pipeline/recoveries.py). "gross": claims before recovery. User 2026-12-06: every page follows the formula;
-# stays "gross" until the trial run (data/trial_recovery) is shown and approved, then switched here.
-basis = "gross"
+# Trial (data/trial_recovery, gate 165/165, reports/gross_vs_net.md) shown and approved by the user 2026-12-08: on.
+basis = "net_of_recovery"
 
 [large_claims]
 # One definition of a large claim for pages and prices, all lines (pipeline/large_claims.py). Method constants, per

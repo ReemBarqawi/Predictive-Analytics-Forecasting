@@ -115,6 +115,10 @@ rates_path = F / "fact_renewal_rates.csv"
 if rates_path.exists():       # E1: each segment's measured renewal rate (step 17), as the optimizer uses it
     rates = pd.read_csv(rates_path)
     renewal = rates.set_index(SEG)["RENEWAL_RATE"].reindex(now.index).fillna(float(rates["PORTFOLIO_RATE"].iloc[0]))
+# P1-10: step 09 scales each motor segment's renewing book to the Forecast page's renewals (fact_renewal_alignment)
+align_path = F / "fact_renewal_alignment.csv"
+ren_scale = (pd.read_csv(align_path).set_index(SEG)["SCALE"] if align_path.exists() else pd.Series(dtype=float))
+renewal = renewal * ren_scale.reindex(now.index).fillna(1.0) if len(ren_scale) else renewal
 trend = float(pd.read_csv(F / "fact_trend_factor.csv")["TREND_FACTOR"].iloc[0]) if experience and (F / "fact_trend_factor.csv").exists() else 1.0
 optimal = pd.read_csv(F / "fact_optimal_scenarios.csv")
 books_opt = optimal[optimal["BOOK"] != "Motor"] if "BOOK" in optimal else optimal.iloc[0:0]
@@ -147,6 +151,7 @@ if months_known() < 12:
     book_exp = commission_expense(pp.groupby(SEG)["COMMISSION"].sum().clip(lower=0)) + admin * book_prem
     rate_b = (rates.set_index(SEG)["RENEWAL_RATE"].reindex(base.index).fillna(float(rates["PORTFOLIO_RATE"].iloc[0]))
               if rates_path.exists() else renewal)
+    rate_b = rate_b * ren_scale.reindex(base.index).fillna(1.0) if len(ren_scale) else rate_b
     note = f"book written {(as_of - pd.DateOffset(years=1)).date()} to {as_of.date()}"
     check_segments("optimizer", f"Today premium ({note})", base[f"{ren}premium"] / rate_b, book_prem)
     check_segments("optimizer", "Today claims (same book)", base[f"{ren}claims"] / rate_b, book_claims)
@@ -158,6 +163,11 @@ else:
 if "nochange_nb_premium" in base:
     check("optimizer", "No-change book = renewals + new business",
           base["nochange_premium"].sum(), (base["nochange_renewal_premium"] + base["nochange_nb_premium"]).sum())
+    rf_path = F / "fact_renewal_forecast.csv"
+    if align_path.exists() and rf_path.exists():
+        rf = pd.read_csv(rf_path).set_index(SEG)["RENEWAL_PREMIUM"]
+        check("optimizer", "Renewals at no change = the Forecast page's, on the priced segments (P1-10)",
+              base["nochange_renewal_premium"].sum(), rf.reindex(base.index).fillna(0.0).sum())
     nb_path = F / "fact_new_business.csv"
     if nb_path.exists():
         nb = pd.read_csv(nb_path).set_index(SEG)["NB_PREMIUM"]

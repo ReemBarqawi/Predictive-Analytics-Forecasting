@@ -74,6 +74,9 @@ ASSUMPTIONS = {
     "price_reaction_reference_renewal": _o.get("price_reaction_reference_renewal", _o["baseline_renewal"]),
     # E4: "relative" = the floors are the share of no-change renewers kept; "absolute" = share of the book
     "floor_basis": _o.get("floor_basis", "absolute"),
+    # P1-10 (2026-12-07): "forecast" = motor's no-change renewing premium equals the Forecast page's renewals (step 07,
+    # fact_renewal_forecast.csv), each segment's renewing book scaled to it; "measured" = book x measured renewal rate
+    "renewal_premium_basis": _o.get("renewal_premium_basis", "measured"),
     "sensitivity_cases": _o["sensitivity_cases"],
     "risk_gamma": _o["risk_gamma"],
     "admin_rate_of_baseline_premium": admin_rate(),   # fixed PER POLICY; 0 unless [business] include_admin
@@ -227,6 +230,31 @@ def load_new_business(path=None, book=None):
     return {tuple(r[c] for c in SEG): float(r["NB_PREMIUM"]) for _, r in nb.iterrows()}
 
 
+def align_renewals(df, a, path=None):
+    """P1-10: scale each segment's renewing book (premium, claims, expenses, policies; not the renewal rate, which still
+    sets how customers react to price) so its no-change renewal premium equals step 07's forecast for that segment.
+    ren_scale = 1 when the basis is "measured", the file is missing, or a segment has no forecast row."""
+    df["ren_scale"] = 1.0
+    path = path or os.path.join(BASE, "fact_renewal_forecast.csv")
+    a["renewal_alignment"] = pd.DataFrame()
+    if a["renewal_premium_basis"] != "forecast":
+        return df
+    if not os.path.exists(path):
+        print(f"Renewals: no {os.path.basename(path)} - no-change renewals stay book x measured rate")
+        return df
+    fc = pd.read_csv(path).set_index(SEG)["RENEWAL_PREMIUM"]
+    measured = (df["base_premium"] * df["p0"]).groupby([df[c] for c in SEG]).sum()
+    scale = (fc.reindex(measured.index) / measured.replace(0, np.nan)).fillna(1.0)
+    df["ren_scale"] = df[SEG].merge(scale.rename("S").reset_index(), on=SEG, how="left")["S"].fillna(1.0).to_numpy()
+    a["renewal_alignment"] = pd.DataFrame({"MEASURED_RENEWAL_PREMIUM": measured,
+                                           "FORECAST_RENEWAL_PREMIUM": fc.reindex(measured.index),
+                                           "SCALE": scale}).reset_index()
+    print(f"Renewals: no-change renewing premium {measured.sum():,.0f} (book x measured rate) -> "
+          f"{(df['base_premium'] * df['p0'] * df['ren_scale']).sum():,.0f} (Forecast page, step 07); "
+          f"forecast for segments not in the book: {fc.drop(measured.index, errors='ignore').sum():,.0f}")
+    return df
+
+
 def renewal_rates(df, a, path=None, book=None):
     """E1: chance each policy renews at an unchanged price = its segment's measured renewal rate
     (step 17; other lines step 24); config.toml baseline_renewal when the rates are missing."""
@@ -278,18 +306,20 @@ def evaluate(g, pc, k, a, nb0=0.0):
     expo = g["EXPOSURE_YEARS"].values
     retained_expo = expo * p
     base = g["base_premium"].values
-    ren_premium = (base * (1 + pc) * p).sum()
-    ren_claims = (g["claims_if_retained"].values * p).sum()
-    ren_commission = (base * (1 + pc) * p * g["commission_rate"].values).sum()
-    ren_admin = (g["admin_per_policy"].values * p).sum()          # per retained policy
+    # P1-10: the renewing book's size on the Forecast page's renewals (align_renewals); the rate p is unchanged
+    w = g["ren_scale"].values if "ren_scale" in g else np.ones(len(g))
+    ren_premium = (base * (1 + pc) * p * w).sum()
+    ren_claims = (g["claims_if_retained"].values * p * w).sum()
+    ren_commission = (base * (1 + pc) * p * w * g["commission_rate"].values).sum()
+    ren_admin = (g["admin_per_policy"].values * p * w).sum()          # per retained policy
     # E4: next year's new business for these segments (step 07), at the same relative volume reaction as the
     # renewers (no quote data: an assumption, the sensitivity cases give the range), with the renewers'
     # no-change claims and expense rates per riyal
-    prem0 = (base * p0).sum()
+    prem0 = (base * p0 * w).sum()
     volume = (expo * p).sum() / max((expo * p0).sum(), 1e-9)
     nb_premium = nb0 * (1 + pc) * volume
-    nb_claims = nb0 * volume * (g["claims_if_retained"].values * p0).sum() / max(prem0, 1e-9)
-    nb_commission = nb_premium * (base * p0 * g["commission_rate"].values).sum() / max(prem0, 1e-9)
+    nb_claims = nb0 * volume * (g["claims_if_retained"].values * p0 * w).sum() / max(prem0, 1e-9)
+    nb_commission = nb_premium * (base * p0 * w * g["commission_rate"].values).sum() / max(prem0, 1e-9)
     nb_admin = nb0 * volume * a["admin_rate_of_baseline_premium"]
     premium, claims = ren_premium + nb_premium, ren_claims + nb_claims
     commission, admin = ren_commission + nb_commission, ren_admin + nb_admin
@@ -301,7 +331,7 @@ def evaluate(g, pc, k, a, nb0=0.0):
         "premium_change": pc,
         "scenario_premium": premium,
         "retention": ret_expo_total / expo.sum(),             # exposure-weighted
-        "retained_policy_count": p.sum(),
+        "retained_policy_count": (p * w).sum(),
         "retained_exposure": ret_expo_total,
         "original_exposure": expo.sum(),
         # risk mix: exposure-weighted pure premium of retained book
@@ -704,6 +734,9 @@ def run_book(a, book, path, renewal_path, nb_path, experience):
     a["renewal_path"] = renewal_path
     a["new_business"] = load_new_business(nb_path, None if experience else book)
     df, yr = load_policies(a, path, None if experience else book, experience)
+    df = align_renewals(df, a) if experience else df.assign(ren_scale=1.0)   # P1-10: motor only (the lines' forecast has no split)
+    if experience:
+        a["motor_renewal_alignment"] = a["renewal_alignment"]
     print(f"[{book}] Policy year {yr}: {len(df):,} policies, "
           f"{df['base_premium'].sum():,.0f} baseline premium")
     p0_avg = float(np.average(df["p0"], weights=df["EXPOSURE_YEARS"]))
@@ -795,6 +828,7 @@ def main():
     added = ("price_reaction_reference_renewal", "floor_basis")     # 2026-11-11: after the original columns
     # P1-9's settings stay out of the run record: Power BI reads it by position (they are in config.toml)
     left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
+                "renewal_premium_basis", "renewal_alignment", "motor_renewal_alignment",
                 "allow_decreases", "decrease_headroom", "decrease_check_max_k")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
                             if k not in left_out and k not in added},
@@ -816,6 +850,13 @@ def main():
     verdict = decrease_verdict(chk, opt, a) if len(chk) else pd.DataFrame()
     chk.to_csv(os.path.join(BASE, "fact_decrease_check.csv"), index=False, encoding="utf-8")
     verdict.to_csv(os.path.join(BASE, "fact_decrease_verdict.csv"), index=False, encoding="utf-8")
+    # P1-10: motor's no-change renewals, book x measured rate against the Forecast page's (scale applied per segment)
+    align = a.get("motor_renewal_alignment", pd.DataFrame())
+    align_path = os.path.join(BASE, "fact_renewal_alignment.csv")
+    if len(align):
+        align.to_csv(align_path, index=False, encoding="utf-8")
+    elif os.path.exists(align_path):
+        os.remove(align_path)
 
     # A. portfolio summary by case
     print()
