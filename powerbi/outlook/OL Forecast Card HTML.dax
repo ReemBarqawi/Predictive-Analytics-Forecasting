@@ -1,0 +1,42 @@
+VAR py = [Current Year] - 1
+VAR p = [FC Total Premium]
+VAR c = [FC Total Claims]
+VAR e = [FC Total Premium] * DIVIDE ( [Expenses], [Written Premium] )
+VAR pp = [Written Premium]
+VAR cp = [Ultimate Claims]
+VAR ep = [Expenses]
+VAR tgt = [Target Combined Ratio Value]
+VAR uw = p - c - e
+VAR cr = DIVIDE ( c + e, p )
+VAR crp = DIVIDE ( cp + ep, pp )
+VAR mx = MAX ( p, c + e )
+VAR showE = [Show Expenses]
+VAR crCol = IF ( cr <= tgt, "#28A745", IF ( cr <= 1, "#F2A900", "#DB0032" ) )
+-- gauge: 0% on the left, twice the target on the right, so the target sits at the top
+VAR arcLen = PI () * 80
+VAR f = MIN ( MAX ( DIVIDE ( cr, 2 * tgt ), 0 ), 1 )
+VAR gauge =
+    "<svg viewBox='0 0 200 112' role='img' aria-label='Combined ratio " & FORMAT ( cr, "0.00%" ) & ", target " & FORMAT ( tgt, "0.00%" ) & "'>"
+    & "<path d='M 20 100 A 80 80 0 0 1 180 100' fill='none' stroke='#E6E6E6' stroke-width='18'/>"
+    & "<path d='M 20 100 A 80 80 0 0 1 180 100' fill='none' stroke='" & crCol & "' stroke-width='18' stroke-dasharray='" & FORMAT ( f * arcLen, "0.0" ) & " 400'/>"
+    & "<line x1='100' y1='6' x2='100' y2='34' stroke='#1A1A1A' stroke-width='3'/>"
+    & "<text x='100' y='108' text-anchor='middle' font-size='12' fill='#5C5C5C'>target " & FORMAT ( tgt, "0.00%" ) & "</text></svg>"
+VAR gap = ( cr - tgt ) * 100
+VAR gapTxt = FORMAT ( ABS ( gap ), "0.00" ) & " pts " & IF ( gap <= 0, "inside", "over" ) & " the " & FORMAT ( tgt, "0.00%" ) & " target"
+VAR crDelta = IF ( ISBLANK ( crp ), "", "<span class='" & IF ( cr <= crp, "g", "r" ) & "'>" & IF ( cr >= crp, "&#9650; ", "&#9660; " ) & FORMAT ( ABS ( cr - crp ) * 100, "0.00" ) & " pts</span> vs " & [Current Year] )
+VAR bar = "<div class='tr'><div class='br' style='width:"
+RETURN IF ( NOT ISBLANK ( p ) && p > 0,
+"<style>*{box-sizing:border-box;margin:0}.ol{font:16px 'Segoe UI',Arial,sans-serif;color:#1A1A1A;background:#fff;height:100%;padding:18px 22px;display:flex;flex-direction:column;gap:14px;overflow:hidden}.hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.hd h2{font:600 22px 'Segoe UI Semibold','Segoe UI',Arial,sans-serif}.hd span,.lb,.nt{color:#5C5C5C;font-size:14px}.big{display:flex;align-items:center;gap:10px}.big b{font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}.pl{font-size:13px;font-weight:700;color:#fff;border-radius:11px;padding:2px 10px}.rw{display:flex;flex-direction:column;gap:5px}.rv{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rv b{font-size:26px;font-variant-numeric:tabular-nums}.rv span{color:#5C5C5C;font-size:14px;white-space:nowrap}.rv span b{font-size:15px}.tr{height:10px;border-radius:5px;background:#E6E6E6}.br{height:10px;border-radius:5px}.g{color:#28A745}.r{color:#DB0032}.ft{margin-top:auto}.gg{margin-top:4px;border-top:1px solid #E6E6E6;padding-top:14px;display:flex;align-items:center;gap:16px}.gg svg{width:190px;height:106px;flex:none}.gv{display:flex;flex-direction:column;gap:3px}.gv b{font-size:34px;font-variant-numeric:tabular-nums}.ld{font-size:16px;line-height:1.4}.ls{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}.ls li{border-bottom:1px solid #E6E6E6;padding-bottom:8px}.ls li:last-child{border-bottom:0}.ln{display:flex;justify-content:space-between;gap:10px;font-size:16px}.ln b:last-child{color:#DB0032;white-space:nowrap}.ls span{color:#5C5C5C;font-size:14px}.bx{margin-top:auto;background:#F5F5F5;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.4}</style><div class='ol'>"
+& "<div class='hd'><h2>" & "Forecast " & [Forecast Year] & "</h2><span>" & "No price change assumed" & "</span></div>"
+& "<div class='rw'><span class='lb'>Underwriting result</span><div class='big'><b style='color:" & IF ( uw >= 0, "#1A1A1A", "#DB0032" ) & "'>" & ( VAR _v = uw VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b>"
+& "<span class='pl' style='background:" & IF ( uw >= 0, "#28A745", "#DB0032" ) & "'>" & IF ( uw >= 0, "Profit", "Loss" ) & "</span></div></div>"
+& "<div class='rw'><div class='rv'><b>" & ( VAR _v = p VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b><span>Premium &middot; " & ( VAR _n = p VAR _p = pp VAR _d = DIVIDE ( _n - _p, _p ) RETURN IF ( ISBLANK ( _d ), "", "<b class='" & IF ( _d >= 0, "g", "r" ) & "'>" & IF ( _d >= 0, "&#9650; ", "&#9660; " ) & FORMAT ( ABS ( _d ), "0.00%" ) & "</b> vs " & [Current Year] ) ) & "</span></div>"
+& bar & FORMAT ( DIVIDE ( p, mx ) * 100, "0.0" ) & "%;background:#1A1A1A'></div></div></div>"
+& "<div class='rw'><div class='rv'><b>" & ( VAR _v = c VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b><span>Claims &middot; " & ( VAR _n = c VAR _p = cp VAR _d = DIVIDE ( _n - _p, _p ) RETURN IF ( ISBLANK ( _d ), "", "<b class='" & IF ( _d >= 0, "r", "g" ) & "'>" & IF ( _d >= 0, "&#9650; ", "&#9660; " ) & FORMAT ( ABS ( _d ), "0.00%" ) & "</b> vs " & [Current Year] ) ) & "</span></div>"
+& bar & FORMAT ( DIVIDE ( c, mx ) * 100, "0.0" ) & "%;background:#8C8C8C'></div></div></div>"
+& IF ( showE, "<div class='rw'><div class='rv'><b>" & ( VAR _v = e VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b><span>Expenses &middot; " & ( VAR _n = e VAR _p = ep VAR _d = DIVIDE ( _n - _p, _p ) RETURN IF ( ISBLANK ( _d ), "", "<b class='" & IF ( _d >= 0, "r", "g" ) & "'>" & IF ( _d >= 0, "&#9650; ", "&#9660; " ) & FORMAT ( ABS ( _d ), "0.00%" ) & "</b> vs " & [Current Year] ) ) & "</span></div>"
+    & bar & FORMAT ( DIVIDE ( e, mx ) * 100, "0.0" ) & "%;background:#8C8C8C'></div></div></div>" )
+& "<div class='gg'>" & gauge & "<div class='gv'><span class='lb'>Combined ratio</span><b style='color:" & crCol & "'>" & FORMAT ( cr, "0.00%" ) & "</b>"
+& "<span class='nt'>" & gapTxt & "</span><span class='nt'>" & crDelta & "</span></div></div>"
+& "<div class='nt ft'>" & "Loss ratio likely range " & [Loss Ratio Range] & " &middot; compared with the current-year card" & "</div>"
+& "</div>" )

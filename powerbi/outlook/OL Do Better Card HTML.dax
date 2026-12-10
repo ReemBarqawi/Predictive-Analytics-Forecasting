@@ -1,0 +1,55 @@
+VAR tgt = [Target Combined Ratio Value]
+VAR nShow = 5   -- how many segments the card lists
+VAR wpAll = [Written Premium]
+VAR uwAll = [Written Premium] - [Ultimate Claims] - [Expenses]
+VAR costAll = [Ultimate Claims] + [Expenses]
+-- every segment the model prices (class x policy type), with the result it would gain at the target
+VAR seg =
+    FILTER (
+        ADDCOLUMNS (
+            CROSSJOIN ( VALUES ( dim_business_class[CLASS_DESC] ), VALUES ( dim_product[POLICY_TYPE_DESC] ) ),
+            "@wp", [Written Premium],
+            "@cr", [Combined Ratio],
+            "@ecr", [Expected Combined Ratio]
+        ),
+        NOT ISBLANK ( [@wp] ) && [@wp] > 0 && [@cr] > tgt
+    )
+VAR seg2 = ADDCOLUMNS ( seg, "@gain", [@wp] * ( [@cr] - tgt ), "@again", NOT ISBLANK ( [@ecr] ) && [@ecr] > tgt )
+VAR nOver = COUNTROWS ( seg2 )
+VAR gainAll = SUMX ( seg2, [@gain] )
+-- repeat: still over target next year with no price change; one-off: over this year only
+VAR repeatSeg = FILTER ( seg2, [@again] )
+VAR oneOff = FILTER ( seg2, NOT [@again] )
+VAR shown = TOPN ( nShow, repeatSeg, [@gain], DESC )
+VAR nTop = COUNTROWS ( shown )
+VAR gainTop = SUMX ( shown, [@gain] )
+VAR itemTxt =
+    CONCATENATEX (
+        shown,
+        "<li><div class='ln'><b>" & SUBSTITUTE ( dim_business_class[CLASS_DESC], "&", "&amp;" ) & " &middot; " & SUBSTITUTE ( dim_product[POLICY_TYPE_DESC], "&", "&amp;" ) & "</b><b>+" & ( VAR _v = [@gain] VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b></div>"
+            & "<span>" & FORMAT ( [@cr], "0.00%" ) & " on " & ( VAR _v = [@wp] VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & " premium (" & FORMAT ( DIVIDE ( [@wp], wpAll ), "0.00%" ) & " of the company) &middot; "
+            & FORMAT ( [@ecr], "0.00%" ) & " expected next year</span></li>",
+        "",
+        [@gain], DESC
+    )
+VAR oneOffTxt =
+    IF ( NOT ISEMPTY ( oneOff ),
+        "<div class='nt'>Over target this year only, expected inside it next year, so check their large claims before repricing: "
+        & CONCATENATEX ( oneOff, SUBSTITUTE ( dim_business_class[CLASS_DESC], "&", "&amp;" ) & " &middot; " & SUBSTITUTE ( dim_product[POLICY_TYPE_DESC], "&", "&amp;" ) & " (+" & ( VAR _v = [@gain] VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & ")", ", ", [@gain], DESC ) & ".</div>" )
+VAR leadTxt =
+    "<p class='ld'>Bringing the " & nOver & IF ( nOver = 1, " segment", " segments" ) & " above the " & FORMAT ( tgt, "0.00%" ) & " target down to it would add <b>"
+    & ( VAR _v = gainAll VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b> to the result"
+    & IF ( uwAll > 0 && gainAll > uwAll, ", more than this year's whole result of " & ( VAR _v = uwAll VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ), "" ) & "."
+    & IF ( nTop > 0, " The ones still over target next year:", "" ) & "</p>"
+VAR sumBox =
+    IF ( nTop > 0,
+        "<div class='bx'>The top " & nTop & " alone: result <b>" & ( VAR _v = uwAll + gainTop VAR _a = ABS ( _v ) RETURN IF ( ISBLANK ( _v ), "&ndash;", IF ( _v < 0, "&minus;" ) & SWITCH ( TRUE (), _a >= 999500000, FORMAT ( _a / 1E9, "#,0.00" ) & "B", _a >= 999500, FORMAT ( _a / 1E6, "#,0.00" ) & "M", _a >= 1000, FORMAT ( _a / 1E3, "#,0.00" ) & "K", FORMAT ( _a, "#,0" ) ) ) ) & "</b>, combined ratio <b>"
+        & FORMAT ( DIVIDE ( costAll - gainTop, wpAll ), "0.00%" ) & "</b></div>" )
+RETURN
+"<style>*{box-sizing:border-box;margin:0}.ol{font:16px 'Segoe UI',Arial,sans-serif;color:#1A1A1A;background:#fff;height:100%;padding:18px 22px;display:flex;flex-direction:column;gap:14px;overflow:hidden}.hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.hd h2{font:600 22px 'Segoe UI Semibold','Segoe UI',Arial,sans-serif}.hd span,.lb,.nt{color:#5C5C5C;font-size:14px}.big{display:flex;align-items:center;gap:10px}.big b{font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}.pl{font-size:13px;font-weight:700;color:#fff;border-radius:11px;padding:2px 10px}.rw{display:flex;flex-direction:column;gap:5px}.rv{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rv b{font-size:26px;font-variant-numeric:tabular-nums}.rv span{color:#5C5C5C;font-size:14px;white-space:nowrap}.rv span b{font-size:15px}.tr{height:10px;border-radius:5px;background:#E6E6E6}.br{height:10px;border-radius:5px}.g{color:#28A745}.r{color:#DB0032}.ft{margin-top:auto}.gg{margin-top:4px;border-top:1px solid #E6E6E6;padding-top:14px;display:flex;align-items:center;gap:16px}.gg svg{width:190px;height:106px;flex:none}.gv{display:flex;flex-direction:column;gap:3px}.gv b{font-size:34px;font-variant-numeric:tabular-nums}.ld{font-size:16px;line-height:1.4}.ls{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}.ls li{border-bottom:1px solid #E6E6E6;padding-bottom:8px}.ls li:last-child{border-bottom:0}.ln{display:flex;justify-content:space-between;gap:10px;font-size:16px}.ln b:last-child{color:#DB0032;white-space:nowrap}.ls span{color:#5C5C5C;font-size:14px}.bx{margin-top:auto;background:#F5F5F5;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.4}</style><div class='ol'>"
+& "<div class='hd'><h2>How we can do better</h2><span>Current year " & [Current Year] & "</span></div>"
+& IF ( nOver = 0,
+    "<p class='ld'>Every segment is inside the " & FORMAT ( tgt, "0.00%" ) & " target.</p>",
+    leadTxt & IF ( nTop > 0, "<ol class='ls'>" & itemTxt & "</ol>" ) & oneOffTxt & sumBox )
+& "<div class='nt'>+ = extra result if that segment reached the target, at this year's premium</div>"
+& "</div>"
