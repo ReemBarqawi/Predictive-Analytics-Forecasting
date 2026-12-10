@@ -211,7 +211,7 @@ the pipeline code. Not checked: print layout and how each page looks today.
 |---|---|---|
 | 1 Forecast | P1-1, P1-2 (cards off the page), P1-3 | P1-4 and P1-5 (need P1-12); C3 target line is a manager question |
 | 2 Expected profitability | P1-7 and P1-8 (matrix, detail card, region chart), cards aligned with page 1 (user to swap the fields) | P1-6 wording on the card, P1-19 per SAR 100, sub-page 2b (2a dropped), P2-4, zone issue 6a, large-claims switch (P2-6) |
-| 3 Optimal price | P1-9 in the pipeline and model (2026-12-07, see 6h) | P1-9 visual (put `Rec Action` on the page), P1-10, P2-8. Its "if we do nothing" now uses the Forecast totals (2026-12-09, see below) |
+| 3 Optimal price | P1-9 in the pipeline and model (2026-12-07, see 6h); P1-9 visual: `Rec Action` in the Rec KPI card (2026-12-10) | P1-10, P2-8. Its "if we do nothing" now uses the Forecast totals (2026-12-09, see below) |
 | 4 What-If | Replay mode; P1-13 and P1-14 in the model (2026-11-29, `docs/WHAT_IF_REPLAY.md`, mockup `docs/mockups/page4_what_if.html`): two slider sections, new-business growth slider, wider ranges, stress table, replay claims fixed (option B, decision pack D6) | Page layout in Desktop (steps in `docs/WHAT_IF_REPLAY.md`); P1-16: Save link built, APEX page to do (`docs/SCENARIOS.md`) |
 | 5 Safe Zone | P1-15 (the optimum has its own column); P1-18 (2026-12-06/07: picked plan or What-If sliders marked at their exact cell, red border, beside the optimum's green one; subtitle gives both results; `docs/SCENARIOS.md`; unused `SZ Choice *` / `SZ Opt *` fields removed from the map 2026-12-08) | - |
 | 6 Action plan, Alerts | unchanged by plan | read the scenario (P1-17); D3 wording |
@@ -269,6 +269,14 @@ decrease with the most profit, if it keeps the retention floors, stays under tar
 otherwise it holds. Power BI: `Rec Stopped By` explains "grow"; new measure `Rec Action` = Fix / Hold / Grow (one
 segment) or "Fix n · Hold n · Grow n" (several).
 
+**Visual (2026-12-10).** `Rec KPI Card HTML` shows `Rec Action` in its "Recommended price change" box: one segment
+gets a tag beside the % (FIX · price up, amber; HOLD · no change, grey; GROW · price down, more customers, green);
+several segments get a line under it, "By segment: Fix n · Hold n · Grow n" (all segments on Oracle: Fix 18 · Hold
+68 · Grow 0). Edited in Desktop (`Desktop\DSS prediction.pbix`, not yet saved or published); before-copy, script and
+the measure's before/after DAX in `data/real/backups/rec_action_card_2026-12-10`. The repo's
+`powerbi/model/tables/measures table.tmdl` is behind Desktop for this measure (no P1-10/P1-11 rows yet), so it was
+not patched.
+
 **Demo defaults (manager question 3):** decreases allowed, down to −10% (`premium_change_min`, the range that ran
 before; config said −20% but the code never used it), headroom 5 points.
 
@@ -282,6 +290,25 @@ manager's price sensitivity (A2, `no-quote-logs`) or real quote data shows stron
 
 **Not backtested:** the rule changes no price on Oracle today, so there is nothing for the gate to compare; it must pass
 the gate the first time it moves a price.
+*Test case (2026-12-10): `tests/grow_backtest.py`.* It forces Grow on the Oracle results by making customers
+price-sensitive (the "high" case's k = 80, test only), in a scratch folder (`data/trial_grow`; real results untouched,
+checked). It reruns step 09 and the gate (step 13) with Grow on, checks every decrease against the rules
+(`tests/grow_checks.py`), then reruns step 09 with Grow off as a control. **First run: 21 of 21 checks pass.**
+- **Gate:** 183 of 183.
+- **Decreases:** 66 segments take one (FGA 51, Marine 12, Motor 3). Every one comes from the Grow rule, stays inside
+  −10%, was at least 5 points under target at no change, stays under target, keeps the retention floor and earns more
+  than no change.
+- **Segment rules:** each of the 27 credible segments takes its most profitable allowed decrease, and no credible
+  segment holds when one exists. The 39 small segments that borrow their group's decrease each earn it on their own
+  figures.
+- **Decrease check:** it agrees per book ("worth it now", same count).
+- **Control (Grow off):** no price below 0. Only the 66 Grow segments move, and they gain 17.53M profit at that price
+  reaction.
+- **The test can fail:** run against a stricter headroom, target or minimum, the checks flag the decreases.
+
+Run it again when the manager sets the price reaction or the decrease limits, and before Grow moves a real price:
+`.venv/Scripts/python.exe tests/grow_backtest.py` (about 3 minutes; `--k-high` sets the price reaction). The same rules
+check any run: `.venv/Scripts/python.exe tests/grow_checks.py data/real/02_facts`.
 
 **Decrease check (2026-12-07): is Grow worth offering this company?** Step 09 now answers it from the company's own
 data, per book, in `fact_decrease_verdict.csv` (one row per segment in `fact_decrease_check.csv`). For each credible
@@ -302,8 +329,11 @@ On Oracle: **FGA worth testing** (pays from k = 11.08; cases 3 / 5 / 8), **Motor
 Northern Private TP at 59.4%, 50.15 for Southern Private TP; the 13 over-target segments can never reach target by a
 cut: the closest needs claims per customer 13.81% lower, the model gives 0.79%), **Marine not worth it** (k = 35.60).
 Check against the optimizer: with "high" set to k = 80 (test only) the check named exactly the 27 segments the
-optimizer chose Grow for. Prices and profit are unchanged. Power BI does not read the two files yet (add them in
-Desktop, Get data, so Power Query stays in step).
+optimizer chose Grow for. Prices and profit are unchanged.
+*Loaded in Power BI 2026-12-10* (Desktop, blank queries through `DataFile`, M kept in `powerbi/queries/`):
+`fact_decrease_check` (40 rows) and `fact_decrease_verdict` (3 rows), no relationships yet; "inf" (no price reaction
+is enough) loads as blank. Current run, after the 12-09 forecast change: **FGA worth testing from k = 10.30**, Motor
+not worth it (k = 25.15), Marine not worth it (k = 26.12). No visual reads them yet.
 
 **Measured: new vs renewing customers (2026-12-07, `tools/new_vs_renewal_lr.py` -> `fact_new_vs_renewal_lr.csv`).**
 Motor policies 2020-2025 split by chassis (renewal = every car insured with us just before, step 17's -30/+60 day
@@ -509,9 +539,28 @@ not needed before removing it.
 - **Unused model tables:** remove `fact_alerts`, `fact_line_experience`, `fact_line_quality`, `fact_model_performance`,
   `fact_profitability_surface`, `dim_zone`, `ActionLevers`, `chart`, `Language`, `MR Error Rows`, `RecBridge`,
   `Premium Change`, `Claim Cost Change` (no visual uses them).
+  *Checked 2026-12-09* (report layout, DAX dependencies, relationships in `DSS prediction.pbix`): **keep `dim_zone`**,
+  claims get their zone through it (`fact_claim` → `dim_zone` → `dim_zone_summary`). The other 12 are safe to remove
+  after deleting what reads them, none of it used: measures `AR Smart Waterfall Bars`, `Line Premium Extracted`,
+  `Line Premium Left Out`, `Line Claims Match Rate`, `Line Year Loss Ratio`, `MR Error 3/6/12 Months`, and the
+  Forecast horizon slicer's leftover visual filter on `fact_model_performance` ("not Next 2 weeks"). Delete in Desktop.
 - **Older Safe Zone sliders:** remove the slicers and their tables (`Premium Change %`, `Claim frequency change`,
   `Claim severity change`, `Exposure growth`, `Expense change`) if not needed.
+  *Checked 2026-12-09:* the 5 slicers are hidden on Safe Zone; the tables have no measures or relationships and nothing
+  reads them. Safe to remove.
+- **Done 2026-12-10** (both items above, in Desktop, `Desktop\DSS prediction.pbix`; before-copy in
+  `data/real/backups/unused_tables_2026-12-10`): 17 tables removed (87 → 70), `dim_zone` kept; the 8 measures, the
+  Forecast slicer's filter, the 5 hidden Safe Zone slicers and the `fact_alerts` / "Errors in fact_alerts" queries removed.
+  No measure in error; Forecast and Safe Zone figures unchanged; the Forecast filter-panel bookmarks still work. Left as
+  they were: stale filter entries inside some bookmarks (the 3 Forecast filter bookmarks now also hold the old
+  `fact_model_performance` filter, ignored by Power BI, next to older ones for `Annual Growth Rate`, `WaterfallSteps`,
+  `Target Combined Ratio`) and two old "Errors in fact_claim" queries. Not yet published to Report Server.
 - **Unused measures:** review and remove the 107 of 520 measures that no visual uses.
+  *Done 2026-12-10:* 115 of 534 were unused (not on any page, tooltip, filter, conditional format or bookmark, and
+  not feeding a used measure; nothing in the pipeline or paginated reports reads them). 102 deleted (534 → 432), no
+  measure in error, every measure on a page still present. Kept on purpose: `Rec Action` (P1-9 visual to come) and
+  the 12 P1-26 retention measures (`docs/RETENTION_RENEWALS_NEW_BUSINESS.md`). Before-copy and measure list in
+  `data/real/backups/unused_measures_2026-12-10`; `docs/report_documentation/build/explain.py` updated.
 - **Company actions for Path to Profitability (APEX):** the company enters its own actions and sizes in APEX, replacing
   the fixed levers. Not built.
 - **Underwriter worklist (APEX):** planned in APEX. Not built.
