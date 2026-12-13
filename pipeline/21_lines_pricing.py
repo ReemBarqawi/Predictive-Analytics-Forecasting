@@ -39,7 +39,7 @@ import pandas as pd
 from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
 from lines_development import develop
 import recoveries
-from settings import S, current_year, commission_expense, admin_rate
+from settings import S, current_year, commission_expense, admin_rate, safe_zone_status
 
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
 # change is the gross technical indication, not a recommendation, until the manager decides the basis
@@ -100,7 +100,7 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     ultimate (`dev`, lines_development.develop); the recorded ones stay in ACTUAL_*. CLAIMS_BASIS as motor's
     (step 05): "Actual developed" up to the year before the current one, "Developed estimate" after; without
     triangles "Incurred, not developed"."""
-    biz, cred, bands = S.config["business"], S.config["credibility"], S.config["safe_zone"]
+    biz, cred = S.config["business"], S.config["credibility"]
     p = p.copy()
     p["EXPOSURE_YEARS"] = ((p["POLICY_EXPIRY_DATE"] - p["POLICY_EFFECTIVE_DATE"]).dt.days / 365.25).clip(lower=0)
     k = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"]
@@ -135,8 +135,7 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     df["BREAK_EVEN_PER_EXPOSURE"] = div(df["BREAK_EVEN_TOTAL"], df["EXPOSURE_YEARS"])
     df["MAX_SAFE_DISCOUNT"] = 1 - div(df["BREAK_EVEN_TOTAL"], P)
     cr = df["COMBINED_RATIO"]
-    df["SAFE_ZONE_STATUS"] = np.select([cr <= bands["green"], cr <= bands["yellow"], cr <= bands["red"], cr > bands["red"]],
-                                       ["Green", "Yellow", "Red", "Loss"], default="No premium")
+    df["SAFE_ZONE_STATUS"] = safe_zone_status(cr)
     df["CREDIBILITY_FLAG"] = np.select([df["CLAIM_COUNT"] >= cred["full_claims"], df["CLAIM_COUNT"] >= cred["partial_claims"]],
                                        ["Full", "Partial"], default="Low")
     developed = dev["BASIS"].str.startswith("developed").any()

@@ -12,10 +12,10 @@ Inputs (already produced by the pipeline, nothing is regenerated):
 Output:
     02_facts/fact_segment_performance_by_year.csv
 
-Rates and bands come from config.toml ([business], [safe_zone], [credibility]):
+Rates come from config.toml ([business], [credibility]); the safe zone follows the target (settings.safe_zone_status):
     admin expense      = admin rate x earned premium
     break-even premium = (claims x (1 + risk margin) + commission) / (1 - admin rate)
-    safe zone          = Green, Yellow, Red by combined ratio, else Loss
+    safe zone          = Green up to the target, Yellow up to 100%, Red above
     credibility        = Full, Partial by claim count, else Low
 
 Claims: ULTIMATE_CLAIMS comes from step 14 (fact_claims_ultimate.csv, reserving), the one place
@@ -30,13 +30,12 @@ import pandas as pd
 
 # ---- settings -------------------------------------------------------------
 import recoveries
-from settings import S, is_motor, expected_claims_basis, last_full_year, commission_expense, admin_rate  # folders + motor classes for the active data source
+from settings import S, is_motor, expected_claims_basis, last_full_year, commission_expense, admin_rate, safe_zone_status  # folders + motor classes for the active data source
 FACTS = Path(sys.argv[1]) if len(sys.argv) > 1 else S.facts_dir
 LATEST_MATURE_YEAR = last_full_year() - 1      # years after this use model-expected claims (P1-12: a part year is never mature)
 ADMIN_RATE = admin_rate()      # 0 unless [business] include_admin
 RISK_MARGIN = S.config["business"]["risk_margin_rate"]
 FULL_CRED_CLAIMS, PARTIAL_CRED_CLAIMS = S.config["credibility"]["full_claims"], S.config["credibility"]["partial_claims"]
-ZONE_BANDS = S.config["safe_zone"]
 KEYS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"]
 
 # ---- load -----------------------------------------------------------------
@@ -125,8 +124,7 @@ df["BREAK_EVEN_TOTAL"] = (df.ULTIMATE_CLAIMS * (1 + RISK_MARGIN) + charged) / (1
 df["BREAK_EVEN_PER_EXPOSURE"] = div(df.BREAK_EVEN_TOTAL, df.EXPOSURE_YEARS)
 df["MAX_SAFE_DISCOUNT"] = 1 - div(df.BREAK_EVEN_TOTAL, P)
 cr = df.COMBINED_RATIO
-df["SAFE_ZONE_STATUS"] = np.select([cr <= ZONE_BANDS["green"], cr <= ZONE_BANDS["yellow"], cr <= ZONE_BANDS["red"], cr > ZONE_BANDS["red"]],
-                                   ["Green", "Yellow", "Red", "Loss"], default="No premium")
+df["SAFE_ZONE_STATUS"] = safe_zone_status(cr)
 df["CREDIBILITY_FLAG"] = np.select([df.CLAIM_COUNT >= FULL_CRED_CLAIMS, df.CLAIM_COUNT >= PARTIAL_CRED_CLAIMS],
                                    ["Full", "Partial"], default="Low")
 

@@ -1,0 +1,43 @@
+-- DSSCDE.DSS_CONFIG: company-wide thresholds and settings (tracker UW-02)
+-- Run as DSSCDE in PL/SQL Developer (SQL Window, F8). Ends with COMMIT and a check query.
+-- Safe to run again: each MERGE updates the row with that CF_KEY, or inserts it if missing.
+--
+-- Columns: CF_KEY (unique number), CF_NAME, CF_LOB, CF_VALUE, CF_DESC
+-- CF_LOB empty = the whole company. To give one line of business its own value, add a row with the
+-- same CF_NAME, a new CF_KEY (10, 11, ...) and the line of business exactly as the warehouse writes it.
+-- The pipeline looks a value up by CF_NAME + CF_LOB; a line of business with no row of its own
+-- uses the company row.
+-- Values: ratios as decimals (0.95 = 95.00%), flags 1 = on / 0 = off.
+
+MERGE INTO DSSCDE.DSS_CONFIG t
+USING (
+  SELECT 1 k, 'TARGET_COMBINED_RATIO' n, 0.95 v,
+         'The company''s target combined ratio. Every page, price and alert is judged against it; the safe-zone colours follow it (green up to target, yellow up to 100%, red above).' d FROM dual
+  UNION ALL SELECT 2, 'RETENTION_FLOOR', 0.89,
+         'A price change must keep at least this share of a segment''s renewing customers (0.89 = keep 89%). This limits how far a recommended price can move.' FROM dual
+  UNION ALL SELECT 3, 'PORTFOLIO_RETENTION_FLOOR', 0.94,
+         'The same retention limit for the whole book: the recommended prices together must keep at least this share of renewing customers.' FROM dual
+  UNION ALL SELECT 4, 'INCLUDE_COMMISSION', 0,
+         '1 = commission is included in every calculation and page (full premium, commission as a cost). 0 = left out everywhere (premium after commission). Commission amounts come from the data.' FROM dual
+  UNION ALL SELECT 5, 'INCLUDE_GENERAL_EXPENSES', 0,
+         '1 = general expenses are included in every calculation and page, at GENERAL_EXPENSE_RATE. 0 = left out everywhere.' FROM dual
+  UNION ALL SELECT 6, 'GENERAL_EXPENSE_RATE', CAST(NULL AS NUMBER),
+         'General expenses as a share of premium (0.10 = 10%). No default: the company enters it. Required when INCLUDE_GENERAL_EXPENSES = 1.' FROM dual
+  UNION ALL SELECT 7, 'SENSITIVITY_LOW', 3,
+         'Weak customer reaction to a price change (low case). Management''s assumption: there is no quote data to measure it.' FROM dual
+  UNION ALL SELECT 8, 'SENSITIVITY_BASE', 5,
+         'Normal customer reaction to a price change (base case). Management''s assumption.' FROM dual
+  UNION ALL SELECT 9, 'SENSITIVITY_HIGH', 8,
+         'Strong customer reaction to a price change (high case); also used to test whether a price cut pays off. Management''s assumption.' FROM dual
+) s
+ON (t.CF_KEY = s.k)
+WHEN MATCHED THEN UPDATE SET t.CF_NAME = s.n, t.CF_LOB = NULL, t.CF_VALUE = s.v, t.CF_DESC = s.d
+WHEN NOT MATCHED THEN INSERT (CF_KEY, CF_NAME, CF_LOB, CF_VALUE, CF_DESC)
+                      VALUES (s.k, s.n, NULL, s.v, s.d);
+
+COMMIT;
+
+-- Check: 9 rows
+SELECT CF_KEY, CF_NAME, CF_LOB, CF_VALUE, CF_DESC
+FROM   DSSCDE.DSS_CONFIG
+ORDER  BY CF_KEY;

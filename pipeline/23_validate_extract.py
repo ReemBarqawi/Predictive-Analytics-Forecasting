@@ -105,6 +105,37 @@ def match_share(child: pd.DataFrame, parent: pd.DataFrame, key: list[str]) -> fl
     return float(m.notna().mean()) if len(m) else np.nan
 
 
+def check_dss_config(data: dict) -> None:
+    """UW-02: the company settings table (sql/dss_config.sql). Bad values already stopped the run in settings.py;
+    here: is it there, and do its line-of-business rows name a line of business in the data."""
+    path = S.raw_dir / "dss_config.parquet"
+    if not path.exists():
+        add("dss_config", "file present", "WARN",
+            note="not extracted: config.toml values used (sql/dss_config.sql; DTWCDE needs SELECT on DSSCDE.DSS_CONFIG)")
+        return
+    from settings import read_dss_config
+    values, lob_rows, unknown = read_dss_config(path)
+    add("dss_config", "company values", "PASS", len(values),
+        note="; ".join(f"{k}={'' if v is None else f'{v:g}'}" for k, v in values.items()))
+    if unknown:
+        add("dss_config", "names the pipeline knows", "WARN", len(unknown),
+            note="not used by any step: " + ", ".join(unknown))
+    if len(lob_rows):
+        lobs = {"Motor"}
+        for name, col in (("policies", "DEPARTMENT_NAME"), ("lines_policies", "DEPARTMENT")):
+            df = data.get(name)
+            if df is not None and col in df:
+                lobs |= set(df[col].dropna().astype(str).str.strip())
+        bad = sorted(set(lob_rows["CF_LOB"]) - lobs)
+        if bad:
+            add("dss_config", "CF_LOB matches a line of business", "WARN", len(bad),
+                note="not in the data, so they would never apply: " + ", ".join(bad)
+                     + " (known: " + ", ".join(sorted(lobs)) + ")")
+        add("dss_config", "line-of-business values", "WARN", len(lob_rows),
+            note="read but not applied yet: every step uses the company value ("
+                 + ", ".join(f"{r.CF_NAME} {r.CF_LOB}" for r in lob_rows.itertuples()) + ")")
+
+
 def main() -> int:
     if S.raw_dir is None:
         _log("no raw folder for this source (synthetic data is built, not extracted): nothing to check")
@@ -144,6 +175,8 @@ def main() -> int:
                 usable = sorted(y for y in prem_years & clm_years if y <= complete)
                 add("policies", "complete years with premium and claims", "PASS" if usable else "STOP", len(usable),
                     1, f"{usable[0]}-{usable[-1]}" if usable else "no policy year up to the cut-off has both premium and claims")
+
+    check_dss_config(data)
 
     out = pd.DataFrame(results, columns=["FILE", "CHECK", "STATUS", "VALUE", "LIMIT", "NOTE"])
     out["VALUE"], out["LIMIT"] = out["VALUE"].astype(str), out["LIMIT"].astype(str)

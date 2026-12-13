@@ -60,12 +60,103 @@ class Settings:
                 d.mkdir(parents=True, exist_ok=True)
 
 
+# UW-02: the company's thresholds and settings in DSSCDE.DSS_CONFIG (sql/dss_config.sql, extracted by step 00 to
+# <raw_dir>/dss_config.parquet). On an oracle run with that extract, these rows replace the config.toml values below,
+# so every step reads them through S.config unchanged. CF_LOB empty = the company value; a CF_LOB row is a line of
+# business's own value (read and checked by step 23, not applied yet: every step uses the company value).
+#   name: (kind, config section, config key)   kind: ratio 0-1 | flag 0/1 | number > 0
+DSS_CONFIG = {
+    "TARGET_COMBINED_RATIO":     ("ratio", "business", "target_combined_ratio"),
+    "RETENTION_FLOOR":           ("ratio", "optimizer", "retention_floor"),
+    "PORTFOLIO_RETENTION_FLOOR": ("ratio", "optimizer", "portfolio_retention_floor"),
+    "INCLUDE_COMMISSION":        ("flag", "business", "premium_basis"),
+    "INCLUDE_GENERAL_EXPENSES":  ("flag", "business", "include_admin"),
+    "GENERAL_EXPENSE_RATE":      ("ratio", "business", "admin_expense_rate"),
+    "SENSITIVITY_LOW":           ("number", "optimizer.sensitivity_cases", "low"),
+    "SENSITIVITY_BASE":          ("number", "optimizer.sensitivity_cases", "base"),
+    "SENSITIVITY_HIGH":          ("number", "optimizer.sensitivity_cases", "high"),
+}
+COMPANY_ONLY = ("INCLUDE_COMMISSION", "INCLUDE_GENERAL_EXPENSES")   # all in or all out for the whole company
+
+
+def read_dss_config(path: Path):
+    """The DSS_CONFIG extract, checked. Returns (company values {name: value or None}, line-of-business rows,
+    unknown names). Stops the run on a value no step can use, naming the row to fix."""
+    import math
+    import pandas as pd
+    df = pd.read_parquet(path)
+    df.columns = [c.upper() for c in df.columns]
+    df["CF_NAME"] = df["CF_NAME"].astype("string").str.strip().str.upper()
+    df["CF_LOB"] = df["CF_LOB"].astype("string").str.strip().replace("", pd.NA)
+
+    def stop(msg):
+        raise SystemExit(f"DSSCDE.DSS_CONFIG: {msg} Fix the row, then run step 00 again "
+                         "(python pipeline/00_extract_oracle.py --only dss_config).")
+
+    dup = df[df.duplicated(["CF_NAME", "CF_LOB"], keep=False)]
+    if len(dup):
+        stop(f"{dup['CF_NAME'].iloc[0]} has more than one row for the same line of business "
+             f"(CF_KEY {', '.join(str(k) for k in dup['CF_KEY'])}).")
+    for _, r in df[df["CF_NAME"].isin(list(DSS_CONFIG))].iterrows():
+        name, kind, v = r["CF_NAME"], DSS_CONFIG[r["CF_NAME"]][0], r["CF_VALUE"]
+        where = f"{name} (CF_KEY {r['CF_KEY']}{', ' + r['CF_LOB'] if pd.notna(r['CF_LOB']) else ''}) = {v}:"
+        if pd.notna(r["CF_LOB"]) and name in COMPANY_ONLY:
+            stop(f"{where} this setting is for the whole company; leave CF_LOB empty.")
+        if v is None or (isinstance(v, float) and math.isnan(v)):
+            if name != "GENERAL_EXPENSE_RATE":
+                stop(f"{name} (CF_KEY {r['CF_KEY']}) has no value.")
+            continue
+        v = float(v)
+        if kind == "ratio" and not 0 <= v <= 1:
+            stop(f"{where} enter a ratio as a decimal between 0 and 1 (30% = 0.30).")
+        if kind == "ratio" and v == 0 and name != "GENERAL_EXPENSE_RATE":
+            stop(f"{where} must be above 0.")
+        if kind == "flag" and v not in (0, 1):
+            stop(f"{where} use 1 (on) or 0 (off).")
+        if kind == "number" and v <= 0:
+            stop(f"{where} must be above 0.")
+    company = df[df["CF_LOB"].isna()].set_index("CF_NAME")["CF_VALUE"]
+    missing = [n for n in DSS_CONFIG if n not in company.index]
+    if missing:
+        stop(f"no company row (CF_LOB empty) for {', '.join(missing)}; sql/config/dss_config_load.sql adds them.")
+    values = {n: (None if pd.isna(company[n]) else float(company[n])) for n in DSS_CONFIG}
+    if values["INCLUDE_GENERAL_EXPENSES"] == 1 and values["GENERAL_EXPENSE_RATE"] is None:
+        stop("INCLUDE_GENERAL_EXPENSES = 1 but GENERAL_EXPENSE_RATE has no company value.")
+    if not values["SENSITIVITY_LOW"] <= values["SENSITIVITY_BASE"] <= values["SENSITIVITY_HIGH"]:
+        stop("the sensitivities must go LOW <= BASE <= HIGH.")
+    lob_rows = df[df["CF_LOB"].notna() & df["CF_NAME"].isin(list(DSS_CONFIG))]
+    unknown = sorted(set(df["CF_NAME"].dropna()) - set(DSS_CONFIG))
+    return values, lob_rows, unknown
+
+
+def _apply_dss_config(cfg: dict, values: dict) -> dict:
+    """Puts the table's company values where every step already reads them."""
+    out = _merge(cfg, {})
+    for name, (_, section, key) in DSS_CONFIG.items():
+        v = values[name]
+        if name == "INCLUDE_COMMISSION":
+            v = "before_commission" if v == 1 else "after_commission"
+        elif name == "INCLUDE_GENERAL_EXPENSES":
+            v = v == 1
+        elif v is None:          # GENERAL_EXPENSE_RATE left empty: unused while general expenses are off
+            v = 0.0
+        node = out
+        for part in section.split("."):
+            node[part] = dict(node.get(part, {}))
+            node = node[part]
+        node[key] = v
+    out["dss_config"] = {"applied": True}
+    return out
+
+
 def get_settings() -> Settings:
     cfg = load_config()
     source = os.environ.get("AMAN_SOURCE") or cfg.get("run", {}).get("source", "synthetic")
     if source not in SOURCES:
         raise SystemExit(f"Unknown data source '{source}'. Use one of: {', '.join(SOURCES)}")
     prof = cfg["profiles"][source]
+    if source == "oracle" and "raw_dir" in prof and (_path(prof["raw_dir"]) / "dss_config.parquet").exists():
+        cfg = _apply_dss_config(cfg, read_dss_config(_path(prof["raw_dir"]) / "dss_config.parquet")[0])
     root = _path(prof["output_root"])
     s = Settings(
         source=source,
@@ -173,6 +264,15 @@ def include_admin() -> bool:
 def admin_rate() -> float:
     """The admin expense rate every step uses: [business] admin_expense_rate when include_admin, else 0."""
     return float(S.config["business"]["admin_expense_rate"]) if include_admin() else 0.0
+
+
+def safe_zone_status(cr, target: float | None = None):
+    """SAFE_ZONE_STATUS from the combined ratio (user 2026-12-13: the colours follow the target, no bands of their
+    own): Green = on target (up to the target), Yellow = profitable but above target (up to 100%, break-even, the
+    same for every company), Red = losing money (above 100%). No combined ratio (no premium) = "No premium"."""
+    import numpy as np
+    t = float(S.config["business"]["target_combined_ratio"] if target is None else target)
+    return np.select([cr <= t, cr <= 1.0, cr > 1.0], ["Green", "Yellow", "Red"], default="No premium")
 
 
 def commission_expense(commission):

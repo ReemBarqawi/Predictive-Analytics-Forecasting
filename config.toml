@@ -106,6 +106,10 @@ use_gender      = false
 use_nationality = false
 
 [business]
+# UW-02: on an oracle run, DSSCDE.DSS_CONFIG replaces premium_basis (INCLUDE_COMMISSION), include_admin
+# (INCLUDE_GENERAL_EXPENSES), admin_expense_rate (GENERAL_EXPENSE_RATE), target_combined_ratio, [optimizer]
+# retention_floor / portfolio_retention_floor and [optimizer.sensitivity_cases]. The values here are the fallback
+# when the table has not been extracted (pipeline/settings.py DSS_CONFIG).
 # [ASSUMPTIONS — confirm with the manager; see docs/TASK_PLAN.md Task 1]
 # Commission and admin: all in or all out (manager rule 2026-11-26), set per company (APEX later). Default
 # (user 2026-12-02): WITHOUT both until the company turns them on. A change needs a new pipeline run.
@@ -128,11 +132,8 @@ full_standard_claims = 1082   # classical full-credibility standard, default of 
 reliability_high = 0.70       # report wording: "You can rely on this result" at or above
 reliability_low = 0.30        # below this a segment is a small book: at most a Warning
 
-[safe_zone]
-# Combined ratio bands of SAFE_ZONE_STATUS
-green = 0.90
-yellow = 1.00
-red = 1.10
+# [safe_zone] removed 2026-12-13: SAFE_ZONE_STATUS follows the target (Green up to target_combined_ratio, Yellow up
+# to 100% break-even, Red above): pipeline/settings.py safe_zone_status.
 
 [levers]
 # [ASSUMPTIONS] Path to Profitability sizes, share of premium or claims each lever can recover

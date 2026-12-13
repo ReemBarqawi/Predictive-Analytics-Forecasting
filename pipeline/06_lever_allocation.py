@@ -169,8 +169,8 @@ def build_lever_allocation(seg_perf_df):
         cm_cr_pts = cm_sar / ep if ep > 0 else 0
 
         # ── LEVER 5: Distribution & Mix ──────────────────────────────
-        # Source: SAFE_ZONE_STATUS — Loss segments close part of their gap by mix shift
-        if seg['SAFE_ZONE_STATUS'] == 'Loss':
+        # Source: SAFE_ZONE_STATUS — loss-making segments (Red: combined ratio above 100%) close part of their gap by mix shift
+        if seg['SAFE_ZONE_STATUS'] == 'Red':
             mix_sar = gap_sar * L["mix_share_of_gap"]
             mix_cr_pts = mix_sar / ep if ep > 0 else 0
         else:
