@@ -56,7 +56,7 @@ def statement_lines(d0, d1):
     L.append((10, "Expected premium",           d0["scenario_premium"], d1["scenario_premium"], False))
     L.append((20, "Expected claims",            -d0["expected_claims"], -d1["expected_claims"], False))
     L.append((30, "Commission",                 -d0["expected_commission"], -d1["expected_commission"], False))
-    L.append((40, "Admin expense",              -d0["expected_admin_expense"], -d1["expected_admin_expense"], False))
+    L.append((40, "General expenses",           -d0["expected_admin_expense"], -d1["expected_admin_expense"], False))
     L.append((50, "Total expenses",             -d0["expected_total_expenses"], -d1["expected_total_expenses"], False))
     L.append((60, "UNDERWRITING PROFIT",        d0["underwriting_profit"], d1["underwriting_profit"], False))
     L.append((70, "Loss ratio",                 r(d0["expected_claims"], d0["scenario_premium"]),

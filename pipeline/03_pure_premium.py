@@ -329,7 +329,7 @@ def write_report(scored: pd.DataFrame, segments: pd.DataFrame, n_missing_si: int
                 "This matches how Phase 1 trained, so predictions are consistent, but the 'Unknown' bucket "
                 "does not benefit from sum-insured signal.\n")
         f.write("2. **Adequacy ≠ profitability** — adequacy compares charged premium to expected ultimate claim cost only. "
-                "The full profitability picture requires subtracting commission, admin expenses, and a risk margin. "
+                "The full profitability picture requires subtracting commission, general expenses, and a risk margin. "
                 "That is what `fact_segment_performance.csv` already provides.\n")
         f.write("3. **Portfolio adequacy < 1.0 does not mean the book is broken** — it means charged premium is below "
                 "expected ultimate. On a synthetic dataset this is a function of the paid-to-ultimate assumptions in "

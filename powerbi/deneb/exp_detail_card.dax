@@ -81,7 +81,7 @@ VAR moneyRows =
     CONCATENATEX (
         UNION (
             ROW ( "o", 1, "l", "Premium", "key", "p" ), ROW ( "o", 2, "l", "Expected final claims", "key", "c" ),
-            ROW ( "o", 3, "l", "Commission", "key", "m" ), ROW ( "o", 4, "l", "Admin expenses", "key", "a" ),
+            ROW ( "o", 3, "l", "Commission", "key", "m" ), ROW ( "o", 4, "l", "General expenses", "key", "a" ),
             ROW ( "o", 5, "l", "Result", "key", "r" )
         ),
         VAR k = [key]

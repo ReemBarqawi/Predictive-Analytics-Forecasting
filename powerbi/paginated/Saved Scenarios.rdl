@@ -106,7 +106,7 @@ ORDER BY O, SAVED_BY</CommandText>
 </Textbox></CellContents></TablixCell><TablixCell><CellContents><Textbox Name="H4">
   <CanGrow>true</CanGrow><KeepTogether>true</KeepTogether>
   <Paragraphs><Paragraph>
-    <TextRuns><TextRun><Value>Admin</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
+    <TextRuns><TextRun><Value>General expenses</Value><Style><FontFamily>Segoe UI Semibold</FontFamily><FontSize>8pt</FontSize><Color>#1A1A1A</Color></Style></TextRun></TextRuns>
     <Style><TextAlign>Right</TextAlign></Style>
   </Paragraph></Paragraphs>
   <Style><BottomBorder><Color>#E6E6E6</Color><Style>Solid</Style><Width>0.5pt</Width></BottomBorder><VerticalAlign>Middle</VerticalAlign><PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom></Style>
