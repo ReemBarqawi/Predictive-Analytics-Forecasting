@@ -7,7 +7,7 @@ Mockup: `docs/mockups/page4_what_if.html` (real figures, both modes).
 
 | Section | Sliders | Range | In replay |
 |---|---|---|---|
-| **1 Your decisions** | Price change | the engine's price grid (−10% to +50%; each step reads a computed row) | used |
+| **1 Your decisions** | Price change | the engine's price grid (from the data, −39% to +41% on Oracle 2026-12-14; each step reads a computed row) | used |
 | | Commission change | −100% to +100% | used |
 | | Admin change | −50% to +100% | used |
 | | New business growth (new) | −100% to +100% | not used |

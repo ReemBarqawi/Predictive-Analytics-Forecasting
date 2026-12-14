@@ -36,6 +36,10 @@ Changes in v0.3
 
 P1-9 (2026-12-07)
   The price grid's limits come from config.toml ([optimizer] premium_change_min / max / grid_step).
+2026-12-14: the limits come from the data (price_limits): the top is where the retention floor is lost in the
+  weakest-reaction case; the bottom is the deeper of the win-back cut (the floor mirrored in customers, What-If range)
+  and the cut past which no cut pays in the strongest-reaction case (optimizer). Only grid_step stays in config.toml.
+  The decrease check's strongest believable reaction is the "high" sensitivity case (DSS_CONFIG SENSITIVITY_HIGH).
   "Grow": with reach_target and [pricing] allow_decreases, a segment at least decrease_headroom under target
   at no change may take the decrease with the most profit, if it stays under target and earns more than at no
   change (binding_constraint "grow"). A small segment takes its group's decrease only if it earns it itself.
@@ -64,8 +68,8 @@ def price_grid(lo, hi, step):
 ASSUMPTIONS = {
     "model_version": "proto-0.3",
     "policy_year": None,            # None = latest complete POLICY_YEAR (see complete_years)
-    # C. 1% steps; P1-9: the limits come from config.toml (were fixed here at -10% to +50%)
-    "premium_grid": price_grid(_o["premium_change_min"], _o["premium_change_max"], _o.get("grid_step", 0.01)),
+    # C. 1% steps; 2026-12-14: the limits come from the data (price_limits, set in main before any book runs)
+    "premium_grid": None,
     # E1: each segment's renewal rate is measured by step 17 (fact_renewal_rates.csv); this is the
     # fallback when there is no vehicle extract
     "baseline_renewal": _o["baseline_renewal"],
@@ -91,8 +95,8 @@ ASSUMPTIONS = {
     "tech_tolerance": _o["tech_tolerance"],
     "retention_floor": _o["retention_floor"],
     "portfolio_retention_floor": _o["portfolio_retention_floor"],
-    "premium_change_min": _o["premium_change_min"],
-    "premium_change_max": _o["premium_change_max"],
+    "premium_change_min": None,       # 2026-12-14: price_limits (kept here: the run record is read by position)
+    "premium_change_max": None,
     "min_profit_improvement": _o["min_profit_improvement"],
     "contraction_flag_threshold": _o["contraction_flag_threshold"],
     "min_segment_policies": _o["min_segment_policies"],
@@ -102,9 +106,6 @@ ASSUMPTIONS = {
     # P1-9 Grow: a segment well under target may take a decrease that raises its profit (reach_target only)
     "allow_decreases": bool(_p.get("allow_decreases", False)),
     "decrease_headroom": float(_p.get("decrease_headroom", 0.05)),
-    # the strongest price reaction believable for this company: the decrease check's line between "worth testing"
-    # and "not worth it" (default: twice the strongest sensitivity case)
-    "decrease_check_max_k": float(_p.get("decrease_check_max_k", 2 * max(_o["sensitivity_cases"].values()))),
     # F. portfolio floors to compare (the selected one is portfolio_retention_floor)
     "floor_sensitivity": _o["floor_sensitivity"],
 }
@@ -769,25 +770,30 @@ def decrease_check(df, a, book):
 
 def decrease_verdict(chk, opt, a):
     """One verdict per book: are decreases worth offering this company? 'worth it now' = the sensitivity cases
-    already choose one; 'worth testing' = they would at a price reaction up to decrease_check_max_k; else not."""
-    k_strong, k_max, out = max(a["sensitivity_cases"].values()), a["decrease_check_max_k"], []
+    already choose one; 'worth testing' = they would at a price reaction up to the high case; else not."""
+    # 2026-12-14: the strongest believable reaction is the company's "high" case (DSS_CONFIG SENSITIVITY_HIGH), not a
+    # separate number. 'worth it now' = the base case takes a decrease; 'worth testing' = only up to the high case
+    cases = a["sensitivity_cases"]
+    k_strong = k_max = max(cases.values())
+    plan_case = "base" if "base" in cases else sorted(cases, key=cases.get)[len(cases) // 2]
+    out = []
     for book, c in chk.groupby("BOOK"):
-        o = opt[opt["BOOK"] == book]
+        o = opt[(opt["BOOK"] == book) & (opt["sensitivity_case"] == plan_case)]
         n_grow = int(o.loc[o["binding_constraint"] == "grow", "segment_id"].nunique())
         el, ov = c[c["eligible_grow"]], c[c["over_target"]]
         kg = float(el["k_needed_grow"].min()) if len(el) else np.inf
         kt = float(ov["k_needed_target"].min()) if len(ov) else np.inf
         if n_grow:
-            verdict, why = "worth it now", f"{n_grow} segment(s) take a decrease in the sensitivity cases"
+            verdict, why = "worth it now", f"{n_grow} segment(s) take a decrease in the {plan_case} case"
         elif el.empty:
             verdict, why = "not worth it", f"no segment is {a['decrease_headroom'] * 100:.2f} points or more under target"
         elif kg <= k_max:
-            verdict, why = "worth testing", (f"decreases pay if customers react at k >= {kg:.2f} "
-                                             f"(strongest case {k_strong:.2f}, believable up to {k_max:.2f})")
+            verdict, why = "worth testing", (f"decreases pay if customers react at k >= {kg:.2f}, "
+                                             f"within the high case {k_max:.2f} but above the {plan_case} case")
         else:
             verdict = "not worth it"
             why = ("a decrease never pays at any price reaction tested" if np.isinf(kg) else
-                   f"decreases pay only at k >= {kg:.2f}, beyond the believable {k_max:.2f} (strongest case {k_strong:.2f})")
+                   f"decreases pay only at k >= {kg:.2f}, beyond the high case {k_max:.2f}")
         n_target = int((ov["k_needed_target"] <= k_max).sum()) if len(ov) else 0
         best = ov.loc[(ov["claims_cut_needed"] - ov["claims_cut_given"]).idxmin()] if len(ov) else None
         out.append({"BOOK": book, "verdict": verdict, "reason": why, "segments_checked": len(c),
@@ -817,8 +823,8 @@ def books():
     return out
 
 
-def run_book(a, book, path, renewal_path, nb_path, experience):
-    """One book through the optimizer: (results, optimal picks, floor rows, policy year, priced policies)."""
+def prepare_book(a, book, path, renewal_path, nb_path, experience):
+    """One book's priced policies, aligned as the optimizer uses them (also sets the book's state in `a`)."""
     a["renewal_path"] = renewal_path
     a["new_business"] = load_new_business(nb_path, None if experience else book)
     df, yr = load_policies(a, path, None if experience else book, experience)
@@ -826,6 +832,56 @@ def run_book(a, book, path, renewal_path, nb_path, experience):
     if experience:
         a["motor_renewal_alignment"] = a["renewal_alignment"]
     df = align_to_forecast(df, a, book, experience)   # 6b: the no-change book on the Forecast page's class totals
+    return df, yr
+
+
+PRICE_SEARCH = (-0.99, 10.0)   # method constant: a price cannot fall to zero; the widest increase searched
+
+
+def price_limits(df, a, step):
+    """2026-12-14: the price grid's limits from the data, so no price range is typed in. Per credible segment
+    (small segments take a parent group's price, a mix of these):
+    top      - the first step at which the weakest-reaction case (smallest k, the one allowing the highest prices)
+               keeps fewer renewers than the retention floor allows;
+    win-back - the What-If range's bottom, the floor mirrored in customers: the first cut at which the same case wins
+               back as many renewers as the floor lets a price lose (relative floor 0.89 -> 111% of no change);
+    pays     - the optimizer's bottom: the first cut at which the strongest-reaction case (largest k) earns less than
+               no change; no believable reaction makes a deeper cut pay, and every cut that pays lies above it.
+    The grid runs from the deeper bottom to the highest top. Returns (bottom, top, win-back, pays)."""
+    k_lo, k_hi = min(a["sensitivity_cases"].values()), max(a["sensitivity_cases"].values())
+    rel = a["floor_basis"] == "relative"
+    top = winback = pays = 0.0
+    for _, g in df.groupby(SEG):
+        if len(g) < a["min_segment_policies"]:
+            continue
+        e, rp, p0 = g["EXPOSURE_YEARS"].values, g["risk_pct"].values, g["p0"].values
+        kept0, book = (e * p0).sum(), e.sum()
+
+        def kept(pc):
+            k = (e * retention_prob(pc, k_lo, rp, a, p0)).sum()
+            return k / kept0 if rel else k / book
+        pc = 0.0
+        while pc < PRICE_SEARCH[1] and kept(pc) >= a["retention_floor"]:
+            pc = round(pc + step, 4)
+        top = max(top, pc)
+        # mirror of the floor in customers: what the floor lets a price lose, won back by a cut
+        gain = kept(0.0) + (kept(0.0) - a["retention_floor"])
+        pc = -step
+        while pc > PRICE_SEARCH[0] and kept(pc) < gain:
+            pc = round(pc - step, 4)
+        winback = min(winback, pc)
+        nb0 = new_business_for(g, a)
+        profit0 = evaluate(g, 0.0, k_hi, a, nb0)["underwriting_profit"]
+        pc = -step
+        while pc > PRICE_SEARCH[0] and evaluate(g, pc, k_hi, a, nb0)["underwriting_profit"] > profit0:
+            pc = round(pc - step, 4)
+        pays = min(pays, pc)
+    return min(winback, pays), top, winback, pays
+
+
+def run_book(a, book, path, renewal_path, nb_path, experience):
+    """One book through the optimizer: (results, optimal picks, floor rows, policy year, priced policies)."""
+    df, yr = prepare_book(a, book, path, renewal_path, nb_path, experience)
     a.setdefault("forecast_alignment_all", []).append(a["forecast_alignment"])
     print(f"[{book}] Policy year {yr}: {len(df):,} policies, "
           f"{df['base_premium'].sum():,.0f} baseline premium")
@@ -863,6 +919,17 @@ def main():
     a = ASSUMPTIONS
     res_parts, opt_parts, floor_rows, book_rows, chk_rows = [], [], [], [], []
     motor_df, yr = None, None
+    # 2026-12-14: one price grid for every book (the What-If sliders list its values), its limits from the data
+    step, lims = _o.get("grid_step", 0.01), []
+    for book, path, renewal_path, nb_path, experience in books():
+        lims.append((book, *price_limits(prepare_book(a, book, path, renewal_path, nb_path, experience)[0], a, step)))
+    a["premium_change_min"] = min(x[1] for x in lims)
+    a["premium_change_max"] = max(x[2] for x in lims)
+    a["premium_grid"] = price_grid(a["premium_change_min"], a["premium_change_max"], step)
+    for b, lo, hi, wb, pay in lims:
+        print(f"Price range {b}: top {hi:+.2%} (retention floor, low case); bottom {lo:+.2%} = deeper of "
+              f"win-back {wb:+.2%} (floor mirrored in customers) and cuts that pay {pay:+.2%} (high case)")
+    print(f"Price grid: {a['premium_change_min']:+.2%} to {a['premium_change_max']:+.2%} in {step:.2%} steps")
     for book, path, renewal_path, nb_path, experience in books():
         r, o, fl, y, df, chk = run_book(a, book, path, renewal_path, nb_path, experience)
         chk_rows += chk
@@ -920,7 +987,7 @@ def main():
     left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
                 "renewal_premium_basis", "renewal_alignment", "motor_renewal_alignment",
                 "nochange_basis", "forecast_alignment", "forecast_alignment_all",
-                "allow_decreases", "decrease_headroom", "decrease_check_max_k")
+                "allow_decreases", "decrease_headroom")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
                             if k not in left_out and k not in added},
                          "policy_year": yr, "run_ts": pd.Timestamp.now(),

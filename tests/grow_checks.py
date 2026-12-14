@@ -25,7 +25,7 @@ def _settings(cfg: dict) -> dict:
     o, p = cfg["optimizer"], cfg.get("pricing", {})
     return {"target": float(cfg["business"]["target_combined_ratio"]),
             "headroom": float(p.get("decrease_headroom", 0.05)),
-            "min": float(o["premium_change_min"]),
+            "min": None,          # 2026-12-14: the grid's bottom comes from the data (the run's own grid, below)
             "allow": bool(p.get("allow_decreases", False))}
 
 
@@ -43,6 +43,7 @@ def run_checks(facts: Path, cfg: dict, require_grow: bool = True) -> list[tuple[
     s = _settings(cfg)
     opt, res, verdict = load(facts)
     res = res.assign(PRICE=res["premium_change"].round(4))
+    s["min"] = float(res["premium_change"].min())
     opt = opt.assign(PRICE=opt["optimal_premium_change"].round(4))
     at = opt.merge(res.drop(columns=["nochange_combined_ratio"]), on=KEY + ["PRICE"], how="left", suffixes=("", "_own"))
     out: list[tuple[str, bool, str]] = []
@@ -66,7 +67,7 @@ def run_checks(facts: Path, cfg: dict, require_grow: bool = True) -> list[tuple[
         add("allow_decreases off: no price below 0", dec, len(at))
         return out
     add("Every decrease comes from the Grow rule", dec[dec["binding_constraint"] != "grow"], len(dec))
-    add(f"A decrease stays inside the grid (>= premium_change_min {s['min']:+.0%})",
+    add(f"A decrease stays inside the grid (>= its bottom {s['min']:+.0%})",
         dec[dec["optimal_premium_change"] < s["min"] - EPS], len(dec))
     add(f"Only segments well under target take one (no change <= target {s['target']:.0%} - {s['headroom']:.0%})",
         dec[dec["nochange_combined_ratio"] > s["target"] - s["headroom"] + 1e-12], len(dec))
