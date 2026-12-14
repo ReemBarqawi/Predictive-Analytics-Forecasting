@@ -23,7 +23,7 @@ Changes in v0.2
 Books (2026-11-16): every line of business goes through this optimizer. The pricing-book contract is
 fact_policy_pricing.csv's columns (step 03, motor) and fact_line_policy_pricing.csv (step 24, the other lines,
 one book per department). Each book is priced on its own, with its own policy year, portfolio retention floor,
-renewal rates (motor: fact_renewal_rates.csv; other lines: fact_line_renewal_rates.csv, else baseline_renewal)
+renewal rates (motor: fact_renewal_rates.csv; other lines: fact_line_renewal_rates.csv, else the company's measured rate)
 and new business (fact_new_business.csv / fact_line_new_business.csv), so adding a line never moves another's
 prices. Outputs carry BOOK; fact_optimizer_books.csv has one row per book.
 
@@ -50,7 +50,7 @@ import numpy as np
 import pandas as pd
 
 # ------------------------------------------------------------------ CONFIG
-from settings import S, is_motor, expected_claims_basis, commission_expense, admin_rate, current_year, months_known, report_as_of  # folders + motor classes for the active data source
+from settings import S, company_renewal_rate, is_motor, expected_claims_basis, commission_expense, admin_rate, current_year, months_known, report_as_of  # folders + motor classes for the active data source
 BASE = str(S.facts_dir)
 if len(sys.argv) > 1:               # allows: python pipeline/09_profit_optimizer.py <folder>
     BASE = sys.argv[1]
@@ -71,12 +71,15 @@ ASSUMPTIONS = {
     # C. 1% steps; 2026-12-14: the limits come from the data (price_limits, set in main before any book runs)
     "premium_grid": None,
     # E1: each segment's renewal rate is measured by step 17 (fact_renewal_rates.csv); this is the
-    # fallback when there is no vehicle extract
-    "baseline_renewal": _o["baseline_renewal"],
+    # fallback for a book with no measured rates: 2026-12-14 the company's own measured rate (company_renewal_rate,
+    # set in main), no longer a typed 90%. Kept here: the run record is read by position
+    "baseline_renewal": None,
     # E2: the sensitivity cases' k were set against this renewal rate; k is rescaled to each segment's
     # measured rate so customers react to a price change as strongly as before (semi-elasticity
     # k x (1 - P0) at no change held fixed). Without it k=5 at 16% renewal would mean 6x the reaction.
-    "price_reaction_reference_renewal": _o.get("price_reaction_reference_renewal", _o["baseline_renewal"]),
+    # 2026-12-14: no reference renewal any more (the sensitivities are "% of renewers lost at +10%"); kept as a
+    # placeholder because the run record is read by position
+    "price_reaction_reference_renewal": "none",
     # E4: "relative" = the floors are the share of no-change renewers kept; "absolute" = share of the book
     "floor_basis": _o.get("floor_basis", "absolute"),
     # P1-10 (2026-12-07): "forecast" = motor's no-change renewing premium equals the Forecast page's renewals (step 07,
@@ -346,15 +349,15 @@ def align_to_forecast(df, a, book, experience, path=None):
 
 def renewal_rates(df, a, path=None, book=None):
     """E1: chance each policy renews at an unchanged price = its segment's measured renewal rate
-    (step 17; other lines step 24); config.toml baseline_renewal when the rates are missing."""
+    (step 17; other lines step 24); the company's measured rate (company_renewal_rate) when the rates are missing."""
     path = path or os.path.join(BASE, "fact_renewal_rates.csv")
     rates = pd.read_csv(path) if os.path.exists(path) else pd.DataFrame()
     if book is not None and "BOOK" in rates:
         rates = rates[rates["BOOK"] == book]
     if rates.empty:
-        print(f"Renewal: no {os.path.basename(path)} rates - using baseline_renewal {a['baseline_renewal']:.0%} "
-              "for every segment (ASSUMED, not measured)")
-        a["renewal_source"] = "baseline_renewal (assumed)"
+        print(f"Renewal: no {os.path.basename(path)} rates for this book - using the company's measured rate "
+              f"{a['baseline_renewal']:.2%} for every segment (other books' renewals)")
+        a["renewal_source"] = "company measured rate (other books)"
         return pd.Series(a["baseline_renewal"], index=df.index)
     a["renewal_source"] = f"measured ({os.path.basename(path)})"
     p0 = df[SEG].merge(rates[SEG + ["RENEWAL_RATE"]], on=SEG, how="left")["RENEWAL_RATE"]
@@ -370,9 +373,15 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
-def effective_k(k, p0, a):
-    """E2: rescale k from the reference renewal rate to p0, holding k x (1 - P0) fixed."""
-    return k * (1 - a["price_reaction_reference_renewal"]) / (1 - p0)
+REACTION_PRICE_STEP = 0.10   # method constant: a sensitivity is the share of renewers lost when the price rises 10%
+
+
+def effective_k(s, p0, a=None):
+    """2026-12-14: the logit slope (per +100% price) at which a price 10% higher keeps (1 - s%) of the customers who
+    would renew at no change, for a renewal rate p0. s = the company's SENSITIVITY_LOW / BASE / HIGH (DSS_CONFIG), a
+    business number; replaces k rescaled from an assumed 90% reference renewal."""
+    p1 = p0 * (1 - s / 100.0)
+    return (logit(p0) - logit(p1)) / REACTION_PRICE_STEP
 
 
 def retention_prob(pc, k, risk_pct, a, p0):
@@ -702,7 +711,7 @@ def floor_sensitivity(picks, results, case, a):
 
 
 # ------------------------------------------------------------------ DECREASE CHECK (P1-9)
-DECREASE_K_SEARCH = 200.0   # method constant: the strongest price reaction searched (k per +100% price)
+DECREASE_K_SEARCH = 99.9    # method constant: the strongest price reaction searched (% of renewers lost at +10%)
 
 
 def _floor_ok(row, base, a):
@@ -711,7 +720,8 @@ def _floor_ok(row, base, a):
 
 
 def _smallest_k(test, hi=DECREASE_K_SEARCH, tol=0.05):
-    """Smallest price reaction k for which test(k) holds (it gets easier as k grows); inf when even `hi` fails."""
+    """Smallest price reaction (% of renewers lost at +10%) for which test holds (it gets easier as the reaction
+    grows); inf when even `hi` fails."""
     if not test(hi):
         return np.inf
     lo = 0.0
@@ -788,12 +798,13 @@ def decrease_verdict(chk, opt, a):
         elif el.empty:
             verdict, why = "not worth it", f"no segment is {a['decrease_headroom'] * 100:.2f} points or more under target"
         elif kg <= k_max:
-            verdict, why = "worth testing", (f"decreases pay if customers react at k >= {kg:.2f}, "
-                                             f"within the high case {k_max:.2f} but above the {plan_case} case")
+            verdict, why = "worth testing", (f"decreases pay if a 10% increase loses {kg:.2f}% of renewers or more, "
+                                             f"within the high case {k_max:.2f}% but above the {plan_case} case")
         else:
             verdict = "not worth it"
             why = ("a decrease never pays at any price reaction tested" if np.isinf(kg) else
-                   f"decreases pay only at k >= {kg:.2f}, beyond the high case {k_max:.2f}")
+                   f"decreases pay only if a 10% increase loses {kg:.2f}% of renewers or more, beyond the high case "
+                   f"{k_max:.2f}%")
         n_target = int((ov["k_needed_target"] <= k_max).sum()) if len(ov) else 0
         best = ov.loc[(ov["claims_cut_needed"] - ov["claims_cut_given"]).idxmin()] if len(ov) else None
         out.append({"BOOK": book, "verdict": verdict, "reason": why, "segments_checked": len(c),
@@ -890,9 +901,8 @@ def run_book(a, book, path, renewal_path, nb_path, experience):
           + ("share of the no-change renewers kept (relative)" if a["floor_basis"] == "relative"
              else "share of the book kept (absolute)"))
     for case, k in a["sensitivity_cases"].items():
-        print(f"  case {case:5s} k={k} (at {a['price_reaction_reference_renewal']:.0%} renewal; "
-              f"{effective_k(k, p0_avg, a):.2f} at {p0_avg:.1%}): implied arc elasticity at +10% = "
-              f"{implied_arc_elasticity(k, a, p0_avg):.2f}")
+        print(f"  case {case:5s} {k:.2f}% of renewers lost at +10% (slope {effective_k(k, p0_avg, a):.2f} at "
+              f"{p0_avg:.1%} renewal): implied arc elasticity at +10% = {implied_arc_elasticity(k, a, p0_avg):.2f}")
 
     # A. coverage of the credibility rule
     sizes = df.groupby(SEG).size()
@@ -920,6 +930,7 @@ def main():
     res_parts, opt_parts, floor_rows, book_rows, chk_rows = [], [], [], [], []
     motor_df, yr = None, None
     # 2026-12-14: one price grid for every book (the What-If sliders list its values), its limits from the data
+    a["baseline_renewal"] = company_renewal_rate()     # 2026-12-14: a book without measured rates takes this
     step, lims = _o.get("grid_step", 0.01), []
     for book, path, renewal_path, nb_path, experience in books():
         lims.append((book, *price_limits(prepare_book(a, book, path, renewal_path, nb_path, experience)[0], a, step)))

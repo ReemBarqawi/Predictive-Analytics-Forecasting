@@ -7,7 +7,9 @@ Reads the totals that `tools/profile_renewal.py --price [--notices]` saved; need
 
 The optimizer (pipeline/09_profit_optimizer.py) uses
     P(renew) = 1 / (1 + exp(-(logit(P0) - k * price_change)))
-with P0 = baseline_renewal and k = the slope per +100% price change (config.toml: 0.90 and 3 / 5 / 8).
+with P0 = the segment's measured renewal and k = the slope per +100% price change. 2026-12-14: the company's setting is
+the % of renewers lost at +10% (DSS_CONFIG SENSITIVITY_*, 2.96 / 4.90 / 7.73); compare a fitted k through
+1 - P(+10%) / P0 at the same renewal rate.
 
 Method 1, segment-years (retail; no offered price for customers who left): each segment
 (office x policy type x class x source x vehicle age) in each expiry year has a renewal rate and the

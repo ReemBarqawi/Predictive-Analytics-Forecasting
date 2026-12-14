@@ -146,13 +146,11 @@ mix_share_of_gap = 0.10       # share of a Loss segment's gap closed by mix shif
 glide_uw_share_month_9 = 0.60 # share of the UW lever reached by month 9 of the timeline
 
 [optimizer]
-# [PROVISIONAL, NEEDS MANAGER REVIEW 2026-11-11] Renewal at an unchanged price is measured per segment
-# by step 17 (the same car insured again, chassis link; fact_renewal_rates.csv). baseline_renewal is
-# only the fallback when there is no vehicle extract.
-baseline_renewal = 0.90       # fallback chance of renewal at an unchanged price
-# The sensitivity cases' k below were set against this renewal rate. k is rescaled to each segment's
-# measured rate so customers react to price as strongly as before (k x (1 - renewal) held fixed).
-price_reaction_reference_renewal = 0.90
+# Renewal at an unchanged price is measured per segment by step 17 (the same car insured again, chassis link;
+# fact_renewal_rates.csv) and step 24 (other lines). 2026-12-14: a book with no measured rates takes the company's own
+# measured rate (settings.company_renewal_rate, 13.48% on Oracle); the typed baseline_renewal = 0.90 is gone.
+# 2026-12-14: price_reaction_reference_renewal (0.90) is gone: the sensitivity cases below are the share of renewers
+# lost when the price rises 10%, at each segment's own measured renewal rate.
 risk_gamma = 0.5              # low-risk customers react more to price, high-risk less; 0 = off
 target_margin = 0.05          # profit loading in the technical price
 tech_tolerance = 0.05         # may price up to this many points above the technical change
@@ -185,10 +183,12 @@ contraction_flag_threshold = 0.10
 min_segment_policies = 30     # smaller segments take the price of their parent group
 
 [optimizer.sensitivity_cases]
-# Logit slope per +100% price change: bigger = customers more price sensitive
-low = 3.0
-base = 5.0
-high = 8.0
+# 2026-12-14: % of renewing customers lost when the price rises 10% (bigger = more price sensitive). Fallback when
+# DSS_CONFIG is not extracted (SENSITIVITY_LOW / BASE / HIGH). 2.96 / 4.90 / 7.73 = the old logit slopes 3 / 5 / 8 at
+# the company's average renewal (13.55%), so prices stay as they were.
+low = 2.96
+base = 4.90
+high = 7.73
 
 [claims]
 # P1-11 (docs/RECOVERIES_PLAN.md): the manager's formula, Total Claims Amount = Paid + Outstanding + IBNR - Recovery.

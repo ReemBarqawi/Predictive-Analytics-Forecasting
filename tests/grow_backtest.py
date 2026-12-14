@@ -13,7 +13,7 @@ data/real's small files; the four large input files that steps 09 and 13 only re
 the end. Steps after 09 that 13 does not read (10, 27 with its database sync, 12, 15, 26, 19) are not run.
 
     .venv/Scripts/python.exe tests/grow_backtest.py               # about 3 minutes
-    .venv/Scripts/python.exe tests/grow_backtest.py --k-high 40   # another price reaction
+    .venv/Scripts/python.exe tests/grow_backtest.py --k-high 40   # another price reaction (% of renewers lost at +10%)
 """
 from __future__ import annotations
 
@@ -117,7 +117,8 @@ def gate_summary(facts: Path) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--k-high", type=float, default=80.0, help="price reaction of the 'high' case (default 80)")
+    ap.add_argument("--k-high", type=float, default=50.0,
+                    help="price reaction of the 'high' case, %% of renewers lost at +10%% (default 50; 2026-12-14 was slope 80)")
     ap.add_argument("--work", type=Path, default=ROOT / "data" / "trial_grow")
     a = ap.parse_args()
     work = a.work.resolve()

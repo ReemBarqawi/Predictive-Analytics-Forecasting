@@ -125,7 +125,7 @@ Implemented as (real file names):
 How the optimizer works:
 - Uses one policy year: the latest **complete** one, meaning its policies were written from January through December (2024 on the current real extract). The extract's last year is usually a stub, and future-dated policies can add a later one.
 - Tests premium changes in 1% steps over a range from the data (2026-12-14: −39% to +41% on Oracle; see step 09 `price_limits`).
-- Retention is a logistic function of the price change: baseline renewal 0.90, slope k = 3 / 5 / 8 for the low / base / high sensitivity cases, and lower-risk policies react more (γ = 0.5).
+- Retention is a logistic function of the price change from each segment's measured renewal rate. The low / base / high sensitivity cases are the % of renewers lost when the price rises 10% (2026-12-14: 2.96 / 4.90 / 7.73, DSS_CONFIG; were slopes 3 / 5 / 8 at an assumed 90% renewal), and lower-risk policies react more (γ = 0.5).
 - Picks the highest-profit price that passes all of these: segment retention ≥ 80%, price within the technical-price cap + 5 pts, and profit ≥ the no-change profit.
 - A portfolio repair loop then steps segments down until portfolio retention ≥ 85%. Floor sensitivity is also run at 80 / 82 / 85 / 88%.
 - Segments with fewer than 30 policies borrow the price from zone × class, then from class.

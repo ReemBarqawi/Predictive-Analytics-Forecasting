@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 import recoveries
-from settings import S, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, admin_rate, months_known, report_as_of
+from settings import S, company_renewal_rate, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, admin_rate, months_known, report_as_of
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 TOL_SAR = S.config["reconcile"]["tolerance_sar"]
@@ -110,7 +110,7 @@ check_segments("levers", "Premium", levers["baseline_earned_premium"], now["EARN
 check_segments("levers", "Claims", levers["baseline_ultimate_claims"], now["ULTIMATE_CLAIMS"])
 
 # ---- optimizer: its today book = segment results
-renewal = S.config["optimizer"]["baseline_renewal"]
+renewal = company_renewal_rate()       # 2026-12-14: the fallback step 09 uses (was the typed baseline_renewal)
 rates_path = F / "fact_renewal_rates.csv"
 if rates_path.exists():       # E1: each segment's measured renewal rate (step 17), as the optimizer uses it
     rates = pd.read_csv(rates_path)
@@ -215,7 +215,7 @@ if len(books_opt):
         pb = lb[(lb["BOOK"] == book) & inbook & (lb["charged_premium"] > 0) & (lb["EXPOSURE_YEARS"] > 0)]
         ob = ob.set_index(SEG)
         own = lrates[lrates["BOOK"] == book]        # as the optimizer: a segment without a rate takes its book's
-        fill = (float(own["PORTFOLIO_RATE"].iloc[0]) if len(own) else float(S.config["optimizer"]["baseline_renewal"]))
+        fill = float(own["PORTFOLIO_RATE"].iloc[0]) if len(own) else company_renewal_rate()
         p0 = own.set_index(SEG)["RENEWAL_RATE"].reindex(ob.index).astype(float).fillna(fill)
         p0 = p0 * class_factor(ob.index, book, "REN_FACTOR")
         check_segments("optimizer " + book, f"Today premium ({yr}) = its pricing book", ob["nochange_renewal_premium"] / p0,

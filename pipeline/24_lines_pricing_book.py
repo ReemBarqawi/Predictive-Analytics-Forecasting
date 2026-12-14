@@ -23,7 +23,7 @@ How the other lines fill it:
   Renewal       the same client (CLIENT_NO) insured again in the class from RENEW_BEFORE_DAYS before to
                 RENEW_AFTER_DAYS after the cover ends, per segment with credibility and the window chosen by
                 backtest (step 17's own functions). Without CLIENT_NO in the extract: no rates are written and
-                the optimizer uses [optimizer] baseline_renewal for these books (flagged in the run log)
+                the optimizer uses the company's measured renewal rate for these books (flagged in the run log)
   New business  next 12 months: step 22's forecast premium of the class less its expected renewals at no change,
                 spread over the class's segments by premium; none when step 22 has no forecast for the class
   Not priced    a class without a loss ratio (no claims data, e.g. Medical) stays out of the book: its pages
@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 from lines_development import develop
-from settings import S, current_year
+from settings import S, company_renewal_rate, current_year
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 CLASS = ["DEPARTMENT", "CLASS_DESC"]
@@ -153,10 +153,10 @@ def main() -> None:
     if rates is None:
         files[1].unlink(missing_ok=True)
         _log("no CLIENT_NO in the other-lines extract (sql/lines_policies.sql): their renewal is not measured; "
-             "the optimizer uses [optimizer] baseline_renewal for them")
+             "the optimizer uses the company's measured renewal rate for them")
     else:
         rates.to_csv(files[1], index=False, encoding="utf-8")
-    baseline = float(S.config["optimizer"]["baseline_renewal"])
+    baseline = company_renewal_rate()      # 2026-12-14: the company's measured rate, this file just written (was the typed 90%)
     nb = new_business(b, rates, baseline)
     nb.to_csv(files[2], index=False, encoding="utf-8")
     y = b.groupby(["BOOK", "POLICY_YEAR"]).agg(POLICIES=("POLICY_NO", "size"), PREMIUM=("charged_premium", "sum"))

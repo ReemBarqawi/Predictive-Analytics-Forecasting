@@ -36,7 +36,7 @@ How it was made one number (2026-11-03, second pass):
 
 - **Pricing pages.** `Cur Premium / Claims / Expenses / Retained Exposure / Retention` and `WI Cur
   Retained Policies` now show today's book: the optimizer's 0% row divided by `[Baseline Renewal]`
-  (`fact_optimizer_run[baseline_renewal]`, 90%). Exact, because at 0% price change every policy renews
+  (`fact_optimizer_run[baseline_renewal]`, 90%; since then the measure reads the optimizer's 0% row, and 2026-12-14 that column holds the company's measured fallback rate, 13.48%). Exact, because at 0% price change every policy renews
   with that probability. The **Scenario** column is unchanged, so at 0% it shows the 10% expected lapse
   (premium 323.0M, customers kept 90%). `WI Bridge Value` starts from today's book; its *Volume
   (retention)* step now includes the lapse, and the steps still add up to the scenario profit.

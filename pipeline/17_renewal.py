@@ -22,7 +22,7 @@ almost every renewed car).
   Credibility   classical: Z = min(1, sqrt(renewals / [credibility] full_standard_claims)); a
                 segment is blended toward its class x policy type, and that toward the portfolio
   Fallback      no vehicle extract (sql/vehicles.sql) -> no file is written and the optimizer
-                keeps [optimizer] baseline_renewal from config.toml
+                falls back to the company's measured rate (settings.company_renewal_rate)
 
 Output: <facts>/fact_renewal_rates.csv, one row per segment; fact_renewal_history.csv (the portfolio rate
 by expiry year); fact_renewal_window.csv (the window backtest).
@@ -121,7 +121,7 @@ def main() -> None:
     path = S.facts_dir / "fact_vehicle.parquet"
     if not path.exists():
         _log("no fact_vehicle.parquet (run the vehicle extract: 00_extract_oracle.py --only vehicles); "
-             "the optimizer keeps [optimizer] baseline_renewal")
+             "the optimizer falls back to the company's measured renewal rate")
         (S.facts_dir / "fact_renewal_rates.csv").unlink(missing_ok=True)
         return
     cutoff, _ = current_year()

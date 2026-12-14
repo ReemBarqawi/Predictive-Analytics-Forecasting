@@ -72,9 +72,10 @@ DSS_CONFIG = {
     "INCLUDE_COMMISSION":        ("flag", "business", "premium_basis"),
     "INCLUDE_GENERAL_EXPENSES":  ("flag", "business", "include_admin"),
     "GENERAL_EXPENSE_RATE":      ("ratio", "business", "admin_expense_rate"),
-    "SENSITIVITY_LOW":           ("number", "optimizer.sensitivity_cases", "low"),
-    "SENSITIVITY_BASE":          ("number", "optimizer.sensitivity_cases", "base"),
-    "SENSITIVITY_HIGH":          ("number", "optimizer.sensitivity_cases", "high"),
+    # 2026-12-14: % of renewing customers lost when the price rises 10% (2.96 = 2.96%)
+    "SENSITIVITY_LOW":           ("percent", "optimizer.sensitivity_cases", "low"),
+    "SENSITIVITY_BASE":          ("percent", "optimizer.sensitivity_cases", "base"),
+    "SENSITIVITY_HIGH":          ("percent", "optimizer.sensitivity_cases", "high"),
 }
 COMPANY_ONLY = ("INCLUDE_COMMISSION", "INCLUDE_GENERAL_EXPENSES")   # all in or all out for the whole company
 
@@ -113,8 +114,8 @@ def read_dss_config(path: Path):
             stop(f"{where} must be above 0.")
         if kind == "flag" and v not in (0, 1):
             stop(f"{where} use 1 (on) or 0 (off).")
-        if kind == "number" and v <= 0:
-            stop(f"{where} must be above 0.")
+        if kind == "percent" and not 0 < v < 100:
+            stop(f"{where} enter a percent above 0 and below 100 (5% = 5).")
     company = df[df["CF_LOB"].isna()].set_index("CF_NAME")["CF_VALUE"]
     missing = [n for n in DSS_CONFIG if n not in company.index]
     if missing:
@@ -273,6 +274,21 @@ def safe_zone_status(cr, target: float | None = None):
     import numpy as np
     t = float(S.config["business"]["target_combined_ratio"] if target is None else target)
     return np.select([cr <= t, cr <= 1.0, cr > 1.0], ["Green", "Yellow", "Red"], default="No premium")
+
+
+def company_renewal_rate() -> float:
+    """2026-12-14: the renewal rate a segment or book without its own measured rate falls back to: the company's own
+    measured rate, renewed / expiring over every segment of every book that has one (step 17 motor, step 24 other
+    lines). Replaces the typed [optimizer] baseline_renewal
+    (90%). Stops when no book's renewal could be measured: renewal must come from the data."""
+    import pandas as pd
+    parts = [pd.read_csv(f, usecols=["EXPIRING", "RENEWED"])
+             for f in (S.facts_dir / "fact_renewal_rates.csv", S.facts_dir / "fact_line_renewal_rates.csv") if f.exists()]
+    t = pd.concat(parts) if parts else pd.DataFrame(columns=["EXPIRING", "RENEWED"])
+    if t["EXPIRING"].sum() <= 0:
+        raise SystemExit("No measured renewal rate in any book (steps 17 / 24 found no renewals): renewal cannot be "
+                         "assumed. Check the vehicle link (sql/vehicles) and CLIENT_NO in sql/lines_policies.sql.")
+    return float(t["RENEWED"].sum() / t["EXPIRING"].sum())
 
 
 def commission_expense(commission):
