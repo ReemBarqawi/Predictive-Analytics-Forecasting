@@ -35,7 +35,7 @@ FACTS = Path(sys.argv[1]) if len(sys.argv) > 1 else S.facts_dir
 LATEST_MATURE_YEAR = last_full_year() - 1      # years after this use model-expected claims (P1-12: a part year is never mature)
 ADMIN_RATE = admin_rate()      # 0 unless [business] include_admin
 RISK_MARGIN = S.config["business"]["risk_margin_rate"]
-FULL_CRED_CLAIMS, PARTIAL_CRED_CLAIMS = S.config["credibility"]["full_claims"], S.config["credibility"]["partial_claims"]
+import credibility as cred
 KEYS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"]
 
 # ---- load -----------------------------------------------------------------
@@ -125,8 +125,11 @@ df["BREAK_EVEN_PER_EXPOSURE"] = div(df.BREAK_EVEN_TOTAL, df.EXPOSURE_YEARS)
 df["MAX_SAFE_DISCOUNT"] = 1 - div(df.BREAK_EVEN_TOTAL, P)
 cr = df.COMBINED_RATIO
 df["SAFE_ZONE_STATUS"] = safe_zone_status(cr)
-df["CREDIBILITY_FLAG"] = np.select([df.CLAIM_COUNT >= FULL_CRED_CLAIMS, df.CLAIM_COUNT >= PARTIAL_CRED_CLAIMS],
-                                   ["Full", "Partial"], default="Low")
+# 2026-12-15: High / Low from the credibility the data measures (step 11's K, segment against its class, in earned
+# premium): High when the segment's own year counts at least as much as its class's. Was Full / Partial at 30 / 10 claims
+_ab = S.facts_dir / "fact_alert_basis.csv"
+_k = float(pd.read_csv(_ab, usecols=["CRED_K"])["CRED_K"].iloc[0]) if _ab.exists() else np.nan
+df["CREDIBILITY_FLAG"] = cred.level(cred.weight(df.EARNED_PREMIUM, _k))
 
 cols = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR",
         "EARNED_PREMIUM", "ULTIMATE_CLAIMS", "CLAIM_COUNT", "EXPOSURE_YEARS", "POLICY_COUNT",

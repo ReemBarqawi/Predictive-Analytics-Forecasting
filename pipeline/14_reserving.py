@@ -21,8 +21,8 @@ Basis: the report's written (policy) year. For each segment x policy year:
     and cover not yet run.
   - expected loss ratio (Bornhuetter-Ferguson a priori): Cape Cod for each class x policy type
     over the latest CAPE_COD_YEARS policy years (recorded / premium x share recorded), blended
-    toward the portfolio's by classical credibility on its claim count ([credibility]
-    full_standard_claims in config.toml). Nothing is typed in.
+    toward the portfolio's by Buhlmann-Straub credibility measured from the data (pipeline/credibility.py,
+    2026-12-15; was classical on the claim count, [credibility] full_standard_claims). Nothing is typed in.
   - claim counts the same way, with the reported-count pattern and a claims-per-premium rate.
 
 Backtest (Oracle, 2026-11-10; 5 past valuations, recorded-at-the-time rebuilt from the triangle's
@@ -54,7 +54,7 @@ GROUP = ["CLASS_DESC", "POLICY_TYPE_DESC"]
 # Method constant: the expected loss ratio is measured over the latest three policy years, recent
 # enough to reflect today's book, long enough to be stable.
 CAPE_COD_YEARS = 3
-FULL_STANDARD = S.config["credibility"]["full_standard_claims"]
+import credibility as cred
 
 
 def _log(m: str) -> None:
@@ -91,8 +91,9 @@ def expected_shares(ep: pd.DataFrame, shares: dict[str, pd.Series], last_q: pd.P
 
 
 def expected_rates(df: pd.DataFrame, cur_year: int) -> pd.DataFrame:
-    """Cape Cod rate (claims per unit of premium used up) per class x policy type, blended toward
-    the portfolio by classical credibility on the window's recorded claim count."""
+    """Cape Cod rate (claims per unit of premium used up) per class x policy type, blended toward the portfolio by
+    Buhlmann-Straub credibility: Z = premium used / (premium used + K), K from every policy year up to cur_year
+    (each class x type's rate relative to the portfolio's that year)."""
     w = df[(df["POLICY_YEAR"] <= cur_year) & (df["POLICY_YEAR"] > cur_year - CAPE_COD_YEARS)]
     rows, portfolio = [], {}
     for name, rec, share in (("ELR", "RECORDED_TO_VAL", "SHARE_CLAIMS_COST"),
@@ -101,7 +102,12 @@ def expected_rates(df: pd.DataFrame, cur_year: int) -> pd.DataFrame:
         port = portfolio[name] = w[rec].sum() / used.sum()
         g = w.assign(USED=used).groupby(GROUP).agg(REC=(rec, "sum"), USED=("USED", "sum"),
                                                    N=("COUNT_TO_VAL", "sum"))
-        z = np.minimum(1.0, np.sqrt(g["N"] / FULL_STANDARD))
+        hist = df[df["POLICY_YEAR"] <= cur_year].assign(USED=lambda d: d["WRITTEN_PREMIUM"] * d[share])
+        hist = hist.groupby(GROUP + ["POLICY_YEAR"])[[rec, "USED"]].sum().reset_index()
+        hist["X"] = hist[rec] / hist["USED"].replace(0, np.nan)
+        k, _, _ = cred.k_from_periods(hist, GROUP, "POLICY_YEAR", "X", "USED")
+        _log(cred.describe(f"credibility of {name}", k, "of premium used"))
+        z = cred.weight(g["USED"], k)
         rows.append((z * (g["REC"] / g["USED"].replace(0, np.nan)).fillna(port) + (1 - z) * port).rename(name))
         if name == "ELR":
             rows.append(z.rename("CREDIBILITY_Z"))

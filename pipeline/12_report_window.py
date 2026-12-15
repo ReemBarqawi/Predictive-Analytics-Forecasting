@@ -30,6 +30,7 @@ import pandas as pd
 
 import recoveries
 from settings import S, current_year, year_basis, expected_claims_basis, report_as_of, months_known, premium_after_commission, include_admin
+import credibility as cred
 
 # Columns of fact_policy_pricing the dashboard uses: the segment keys of its relationships,
 # the year and the cancelled flag (measure "BM Total Policies").
@@ -72,9 +73,12 @@ out = pd.DataFrame([{
     "TREND_FACTOR": float(pd.read_csv(trend_path)["TREND_FACTOR"].iloc[0]) if trend_path.exists() else 1.0,
     # Settings the report's measures read, so no threshold is typed in DAX
     "TARGET_COMBINED_RATIO": S.config["business"]["target_combined_ratio"],
-    "FULL_STANDARD_CLAIMS": S.config["credibility"]["full_standard_claims"],
-    "RELIABILITY_HIGH": S.config["credibility"]["reliability_high"],
-    "RELIABILITY_LOW": S.config["credibility"]["reliability_low"],
+    # 2026-12-15: credibility is measured from the data (pipeline/credibility.py); the report reads each book's K from
+    # fact_alert_basis[CRED_K]. Two levels: High / Low at 0.5, so both bands hold the same value (no Medium).
+    # FULL_STANDARD_CLAIMS stays empty (the classical 1,082 standard is gone; the column is kept for the model).
+    "FULL_STANDARD_CLAIMS": None,
+    "RELIABILITY_HIGH": cred.HIGH,
+    "RELIABILITY_LOW": cred.HIGH,
     "REPRICE_CAP": S.config["levers"]["reprice_cap"],
     "UW_SEVERITY_REDUCTION": S.config["levers"]["uw_severity_reduction"],
     "GLIDE_UW_SHARE_MONTH_9": S.config["levers"]["glide_uw_share_month_9"],

@@ -13,7 +13,7 @@ is a premium path times an expected loss ratio, and each choice is tested on the
                   "level x month pattern"  the last usable year's total, spread by the class's month shares over
                                            its latest PATTERN_YEARS usable years
   Claims        "credibility loss ratio": premium x the class's developed loss ratio over the [lines]
-                experience_years usable years up to the origin, blended toward its department by credibility on
+                experience_years usable years up to the origin, blended toward its department by credibility measured from the data
                 the claim count (and the department toward its [lines] benchmark_loss_ratio when one is set), as
                 step 21. Claim count: premium x the class's own claims per riyal over the same years (the
                 department's only for a class with no claims there: frequency is not shared between classes).
@@ -49,6 +49,7 @@ import pandas as pd
 from large_claims import above, line_caps
 from lines_development import MIN_CAP_CLAIMS, develop
 import recoveries
+import credibility as credmod
 from settings import S, current_year
 
 HORIZONS = [3, 6, 12]          # as motor's page
@@ -105,18 +106,45 @@ def year_table(m: pd.DataFrame, used: pd.DataFrame) -> pd.DataFrame:
     return y.merge(used, on=CLASS + ["YEAR"], how="inner")
 
 
-def loss_ratios(y: pd.DataFrame, origin: int, years: int, full: float, bench: dict) -> pd.DataFrame:
+_K_CACHE: dict = {}
+
+
+def credibility_k(y: pd.DataFrame, origin: int) -> tuple[pd.Series, float]:
+    """2026-12-15: K for a class (against its department) and for a department, measured from the data: each usable
+    year up to `origin` (never later, so the backtest does not see the future), loss ratio relative to the group's that
+    year. Replaces the classical sqrt(claims / [credibility] full_standard_claims)."""
+    key = (origin, len(y))
+    if key not in _K_CACHE:
+        # the noise is measured without the large claims (as step 21's capped loss ratio): they come back as a load
+        h = y[(y["YEAR"] <= origin) & (y["PREMIUM"] > 0)].assign(LR=lambda d: (d["CLAIMS"] - d["LARGE"]) / d["PREMIUM"])
+        k_cls = credmod.k_by_group(h, CLASS, "YEAR", "LR", "PREMIUM", "DEPARTMENT")
+        dh = h.groupby(["DEPARTMENT", "YEAR"])[["CLAIMS", "LARGE", "PREMIUM"]].sum().reset_index()
+        dh["LR"] = (dh["CLAIMS"] - dh["LARGE"]) / dh["PREMIUM"]
+        _K_CACHE[key] = (k_cls, credmod.k_from_periods(dh, ["DEPARTMENT"], "YEAR", "LR", "PREMIUM")[0])
+    return _K_CACHE[key]
+
+
+CRED_MODES = ("own record", "measured credibility", "department")
+
+
+def loss_ratios(y: pd.DataFrame, origin: int, years: int, bench: dict, mode: dict | None = None) -> pd.DataFrame:
     """Per class: credibility-weighted developed loss ratio and claims per riyal over its usable years in
-    [origin - years + 1, origin], toward its department (and the department toward its benchmark, if set)."""
+    [origin - years + 1, origin], toward its department (and the department toward its benchmark, if set).
+    `mode` per department (choose_credibility): "own record" Z = 1, "department" Z = 0, else the measured K."""
+    k_cls, k_dep = credibility_k(y, origin)
     w = y[y["YEAR"].between(origin - years + 1, origin)]
     cls = w.groupby(CLASS)[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum()
     dep = w.groupby("DEPARTMENT")[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum()
     d_lr = dep["CLAIMS"] / dep["PREMIUM"].where(dep["PREMIUM"] > 0)
     d_cr = dep["CLAIM_COUNT"] / dep["PREMIUM"].where(dep["PREMIUM"] > 0)
-    d_z = np.minimum(1.0, np.sqrt(dep["COUNT"] / full))
+    d_z = credmod.weight(dep["PREMIUM"], k_dep)
     b = pd.Series(bench, dtype=float).reindex(dep.index)
     d_lr = pd.Series(np.where(b.notna(), d_z * d_lr + (1 - d_z) * b, d_lr), index=dep.index)
-    z = np.minimum(1.0, np.sqrt(cls["COUNT"] / full))
+    deps = cls.index.get_level_values("DEPARTMENT")
+    z = credmod.weight_by(cls["PREMIUM"], deps, k_cls).to_numpy()
+    if mode:
+        md = np.array([mode.get(d, "measured credibility") for d in deps])
+        z = np.where(md == "own record", 1.0, np.where(md == "department", 0.0, z))
     dl = d_lr.reindex(cls.index.get_level_values("DEPARTMENT")).to_numpy()
     dc = d_cr.reindex(cls.index.get_level_values("DEPARTMENT")).to_numpy()
     # the large-claims part of LR, weighted the same way; a benchmark is taken to carry the department's large share
@@ -133,6 +161,40 @@ def loss_ratios(y: pd.DataFrame, origin: int, years: int, full: float, bench: di
     return pd.DataFrame({"LR": z * np.where(np.isnan(own_lr), dl, own_lr) + (1 - z) * dl,
                          "CR": np.where(np.isnan(own_cr), dc, own_cr), "Z": z,
                          "LL": z * np.where(np.isnan(own_ll), dll, own_ll) + (1 - z) * dll}, index=cls.index)
+
+
+def choose_credibility(y: pd.DataFrame, used: pd.DataFrame, years: int, bench: dict) -> tuple[dict, pd.DataFrame]:
+    """2026-12-15: per department, the credibility that predicted past years best. Each origin with a usable next
+    year: next year's claims = its actual premium x the class's loss ratio up to the origin, under each of
+    CRED_MODES; error = sum |forecast - actual| / sum actual over the department's classes and origins. The lowest
+    error wins (the measured K on a tie). Nothing typed in: the candidates are the class's own record, the K measured
+    from the data, and the department's figure."""
+    rows = []
+    for key, yrs in used.groupby(CLASS)["YEAR"]:
+        yrs = sorted(yrs)
+        for origin in yrs[:-1]:
+            if origin + 1 not in yrs or len([v for v in yrs if v <= origin]) < 2:
+                continue
+            nxt = y[(y["DEPARTMENT"] == key[0]) & (y["CLASS_DESC"] == key[1]) & (y["YEAR"] == origin + 1)]
+            if nxt.empty or nxt["PREMIUM"].sum() <= 0:
+                continue
+            for md in CRED_MODES:
+                r = loss_ratios(y[y["YEAR"] <= origin], origin, years, bench, {key[0]: md})
+                if key not in r.index or not np.isfinite(r.at[key, "LR"]):
+                    continue
+                rows.append({"DEPARTMENT": key[0], "CLASS_DESC": key[1], "ORIGIN": origin, "MODE": md,
+                             "FORECAST": float(nxt["PREMIUM"].sum() * r.at[key, "LR"]), "ACTUAL": float(nxt["CLAIMS"].sum())})
+    t = pd.DataFrame(rows, columns=["DEPARTMENT", "CLASS_DESC", "ORIGIN", "MODE", "FORECAST", "ACTUAL"])
+    if t.empty:
+        return {}, t
+    t["ABS_ERROR"] = (t["FORECAST"] - t["ACTUAL"]).abs()
+    s = t.groupby(["DEPARTMENT", "MODE"])[["ABS_ERROR", "ACTUAL"]].sum()
+    s["ERROR"] = s["ABS_ERROR"] / s["ACTUAL"].where(s["ACTUAL"] > 0)
+    s = s.reset_index()
+    s["ORDER"] = s["MODE"].map({"measured credibility": 0, "own record": 1, "department": 2})
+    best = s.sort_values(["DEPARTMENT", "ERROR", "ORDER"]).groupby("DEPARTMENT").head(1)
+    s["CHOSEN"] = s.set_index(["DEPARTMENT", "MODE"]).index.isin(best.set_index(["DEPARTMENT", "MODE"]).index)
+    return dict(zip(best["DEPARTMENT"], best["MODE"])), s.drop(columns="ORDER")
 
 
 def paths(m: pd.DataFrame, years_used: list[int], origin: int, rates: pd.Series | None) -> dict[str, np.ndarray]:
@@ -237,7 +299,7 @@ def main() -> None:
         return
     _, cur = current_year()
     lines, cred = S.config.get("lines", {}), S.config["credibility"]
-    years, full = int(lines.get("experience_years", 5)), float(cred["full_standard_claims"])
+    years = int(lines.get("experience_years", 5))
     bench = dict(lines.get("benchmark_loss_ratio", {}))
     pricing = importlib.import_module("21_lines_pricing")
     kp, kc = pricing.kept()
@@ -263,6 +325,12 @@ def main() -> None:
     y = year_table(m, used)
     has_claims = set(map(tuple, q.loc[q["YEAR_STATUS"] != "no claims data", CLASS].drop_duplicates().to_numpy()))
 
+    # Credibility per department, chosen by how well it predicted past years
+    mode, choice = choose_credibility(y, used, years, bench)
+    choice.to_csv(S.facts_dir / "fact_line_credibility_choice.csv", index=False, encoding="utf-8")
+    for _, r in choice.iterrows():
+        _log(f"credibility {r.DEPARTMENT}: {r.MODE} - past-year claims error {r.ERROR:.2%}" + ("  <- chosen" if r.CHOSEN else ""))
+
     # Backtest at every origin with a usable next year
     bt, bt_ex = [], []
     for key, yrs in used.groupby(CLASS)["YEAR"]:
@@ -271,7 +339,7 @@ def main() -> None:
         for origin in yrs[:-1]:
             if origin + 1 not in yrs or len([v for v in yrs if v <= origin]) < 2:
                 continue
-            rates = loss_ratios(y[y["YEAR"] <= origin], origin, years, full, bench)
+            rates = loss_ratios(y[y["YEAR"] <= origin], origin, years, bench, mode)
             r = rates.loc[key] if key in rates.index else None
             c = paths(mc, yrs, origin, r)
             act = mc[mc["YEAR"] == origin + 1].set_index(mc.loc[mc["YEAR"] == origin + 1, "MONTH"].dt.month
@@ -303,7 +371,8 @@ def main() -> None:
     bt.to_csv(S.facts_dir / "fact_line_forecast_backtest.csv", index=False, encoding="utf-8")
 
     # Choice per class (12-month mean error), then the live forecast from the last usable year
-    rates_now = loss_ratios(y, cur, years, full, bench)
+    rates_now = loss_ratios(y, cur, years, bench, mode)
+    _log(credmod.describe_by("class credibility", credibility_k(y, cur)[0], "SAR of premium"))
     first_month = pd.Period(f"{cur + 1}-01", "M")
     months = pd.period_range(first_month, periods=max(HORIZONS), freq="M")
     rows, meth_rows, chosen_bt, chosen_ex = [], [], [], []
@@ -351,6 +420,11 @@ def main() -> None:
         info.update({"BASE_YEAR": base, "LOSS_RATIO": c.get("LR", np.nan), "CREDIBILITY_Z": float(r["Z"]) if r is not None else np.nan,
                      "PREMIUM_12M": prem.sum(), "CLAIMS_12M": np.nansum(claims) if not np.isnan(claims).all() else np.nan,
                      "STATUS": "forecast" if base == cur else f"forecast resting on {base}: {cur} not usable (step 20)"})
+        # 2026-12-15: when every claims method missed past years by more than the whole amount (12-month error above
+        # 100%), the claims forecast is no better than a guess: said on the class, not hidden
+        errs = [info.get("CLAIMS_METHOD_ERROR_12M"), info.get("CLAIMS_BENCHMARK_ERROR_12M")]
+        if pick["CLAIMS"][0] and all(v is not None and np.isfinite(v) and v > 1 for v in errs):
+            info["STATUS"] += "; claims not forecastable from its own history (every method missed past years by more than their whole amount)"
         meth_rows.append(info)
         for series in ("PREMIUM", "CLAIMS"):
             if pick[series][0]:

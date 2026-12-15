@@ -130,14 +130,13 @@ risk_margin_rate   = 0.05     # prudence loading on expected claims (break-even)
 target_combined_ratio = 0.95  # [decision 1] the one target: levers, optimizer, and the report's default
 
 [credibility]
-# [ASSUMPTIONS] docs/CREDIBILITY.md
-full_claims = 30              # segment flag: Full at this many claims
-partial_claims = 10           # segment flag: Partial
-full_policies = 300           # pricing report: Full at this many policies
-partial_policies = 50         # pricing report: Partial
-full_standard_claims = 1082   # classical full-credibility standard, default of the report's slider
-reliability_high = 0.70       # report wording: "You can rely on this result" at or above
-reliability_low = 0.30        # below this a segment is a small book: at most a Warning
+# 2026-12-15: every credibility weight is measured from the data (pipeline/credibility.py, Buhlmann-Straub; the other
+# lines' forecast picks its weight by backtest), and confidence has two levels, High / Low at 0.5 (a unit's own
+# experience counts at least as much as its group's). Removed: full_standard_claims (1,082), reliability_high / low
+# (0.70 / 0.30), partial_claims (10). Still typed, to be replaced:
+full_claims = 30              # alerts: fewer claims than this in 12 months -> "Monitor only" (step 15)
+full_policies = 300           # GLM diagnostics only (steps 03, 04): Full at this many policies
+partial_policies = 50         # GLM diagnostics only: Partial
 
 # [safe_zone] removed 2026-12-13: SAFE_ZONE_STATUS follows the target (Green up to target_combined_ratio, Yellow up
 # to 100% break-even, Red above): pipeline/settings.py safe_zone_status.

@@ -15,8 +15,9 @@ Claims to ultimate for the lines other than motor, the same method as motor's re
     are developed with them. A share above 1 (incurred falling as case reserves are released) counts as 1. So "still to
     come" covers late reporting and cover not yet run
   - expected loss ratio: Cape Cod per class over its latest CAPE_COD_YEARS usable policy years, blended toward the
-    class's own Cape Cod over all its usable years, which is blended toward its department's; classical
-    credibility on the claim count ([credibility] full_standard_claims) at each step
+    class's own Cape Cod over all its usable years, which is blended toward its department's; Buhlmann-Straub
+    credibility measured from the data at each step (pipeline/credibility.py, 2026-12-15; was classical on the claim
+    count, [credibility] full_standard_claims), separately for the loss ratio and the claims per riyal
   - claim counts the same way, with the reported-count triangle
 
 Without the triangles the recorded figures are the ultimate and the basis says "not developed".
@@ -28,6 +29,7 @@ import pandas as pd
 
 from development import reported_share, valuation_quarter
 from settings import S, current_year
+import credibility as cred
 
 CAPE_COD_YEARS = 3              # method constants, as step 14
 MIN_TRIANGLE_CLAIMS = 200       # a department with fewer reported claims takes the pooled other-lines pattern
@@ -141,27 +143,35 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
     # Expected loss ratio (and claims per riyal) by Cape Cod, in two credibility steps so a class is not judged by
     # its department's other classes when its own history says otherwise: the class's latest CAPE_COD_YEARS years,
     # blended toward all its usable years, blended toward its department (credibility on the claim count)
-    full = float(S.config["credibility"]["full_standard_claims"])
     out["USED_C"], out["USED_N"] = out["PREMIUM"] * out["SHARE_COST"], out["PREMIUM"] * out["SHARE_COUNT"]
+    cls_key = ["DEPARTMENT", "CLASS_DESC"]
+    # K from the data: each class's rate relative to its department's, policy year by policy year
+    hist = out[out["POLICY_YEAR"] <= cur].groupby(cls_key + ["POLICY_YEAR"]).agg(
+        R=("RECORDED_TO_VAL", "sum"), N=("COUNT_TO_VAL", "sum"), UC=("USED_C", "sum"), UN=("USED_N", "sum")).reset_index()
+    hist["LR"], hist["CR"] = hist["R"] / hist["UC"].replace(0, np.nan), hist["N"] / hist["UN"].replace(0, np.nan)
+    k = {"LR": cred.k_by_group(hist, cls_key, "POLICY_YEAR", "LR", "UC", "DEPARTMENT"),
+         "CR": cred.k_by_group(hist, cls_key, "POLICY_YEAR", "CR", "UN", "DEPARTMENT")}
+    _log(cred.describe_by("credibility of the expected loss ratio", k["LR"], "of premium used") + "; "
+         + cred.describe_by("claims per riyal", k["CR"], "of premium used"))
 
     def rates(df: pd.DataFrame, by: list) -> pd.DataFrame:
         g = df.groupby(by).agg(R=("RECORDED_TO_VAL", "sum"), N=("COUNT_TO_VAL", "sum"), UC=("USED_C", "sum"),
                                UN=("USED_N", "sum"))
+        dep = g.index.get_level_values("DEPARTMENT")
         return g.assign(LR=g["R"] / g["UC"].replace(0, np.nan), CR=g["N"] / g["UN"].replace(0, np.nan),
-                        Z=np.minimum(1.0, np.sqrt(g["N"] / full)))
+                        Z_LR=cred.weight_by(g["UC"], dep, k["LR"]), Z_CR=cred.weight_by(g["UN"], dep, k["CR"]))
 
     def blend(own: pd.DataFrame, complement: pd.DataFrame) -> pd.DataFrame:
         b = pd.DataFrame(index=own.index)
         for r in ("LR", "CR"):
-            b[r] = own["Z"] * own[r].fillna(complement[r]) + (1 - own["Z"]) * complement[r]
+            b[r] = own[f"Z_{r}"] * own[r].fillna(complement[r]) + (1 - own[f"Z_{r}"]) * complement[r]
         return b
 
-    cls_key = ["DEPARTMENT", "CLASS_DESC"]
     dept = rates(out, ["DEPARTMENT"])
     long = rates(out, cls_key)
     long_c = blend(long, dept.reindex(long.index.get_level_values("DEPARTMENT")).set_index(long.index))
     recent = rates(out[out["POLICY_YEAR"].between(cur - CAPE_COD_YEARS + 1, cur)], cls_key).reindex(long.index)
-    recent["Z"] = recent["Z"].fillna(0.0)
+    recent[["Z_LR", "Z_CR"]] = recent[["Z_LR", "Z_CR"]].fillna(0.0)
     final = blend(recent, long_c)
     out = out.join(final.rename(columns={"LR": "ELR", "CR": "ECR"}), on=cls_key)
     out["ELR"], out["ECR"] = out["ELR"].fillna(0.0), out["ECR"].fillna(0.0)

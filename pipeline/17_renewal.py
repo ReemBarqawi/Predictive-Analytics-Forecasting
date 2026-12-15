@@ -19,8 +19,10 @@ almost every renewed car).
                 one standard error of the best wins (pooling more years is steadier unless it is clearly
                 worse). Too little history to test: one period
   Per segment   ZONE x CLASS x POLICY_TYPE (the optimizer's segments), counted in vehicles
-  Credibility   classical: Z = min(1, sqrt(renewals / [credibility] full_standard_claims)); a
-                segment is blended toward its class x policy type, and that toward the portfolio
+  Credibility   Buhlmann-Straub, measured from the data (pipeline/credibility.py, 2026-12-15; was classical,
+                sqrt(renewals / [credibility] full_standard_claims)): Z = expiring / (expiring + K), K = the chance
+                noise of a renewal rate, p (1 - p), over how much the rates really differ; a segment is blended
+                toward its class x policy type, and that toward the portfolio
   Fallback      no vehicle extract (sql/vehicles.sql) -> no file is written and the optimizer
                 falls back to the company's measured rate (settings.company_renewal_rate)
 
@@ -42,7 +44,7 @@ RENEW_BEFORE_DAYS = 30
 RENEW_AFTER_DAYS = 60
 WINDOW_CHOICES = (1, 2, 3, 5)      # 12-month periods of expiries pooled (plan H9)
 MIN_TESTS = 2                      # periods a window must be tested on to compete
-FULL_STANDARD = S.config["credibility"]["full_standard_claims"]
+import credibility as cred
 
 
 def _log(m: str) -> None:
@@ -57,8 +59,8 @@ def renewals(v: pd.DataFrame) -> pd.DataFrame:
     return v.assign(RENEWED=gap.between(-RENEW_BEFORE_DAYS, RENEW_AFTER_DAYS).astype(int))
 
 
-def credible(df: pd.DataFrame, parent_rate: pd.Series) -> pd.DataFrame:
-    z = np.minimum(1.0, np.sqrt(df["RENEWED"] / FULL_STANDARD))
+def credible(df: pd.DataFrame, parent_rate: pd.Series, k: float) -> pd.DataFrame:
+    z = cred.weight(df["EXPIRING"], k)
     own = df["RENEWED"] / df["EXPIRING"].replace(0, np.nan)
     return df.assign(OWN_RATE=own, CREDIBILITY_Z=z,
                      RENEWAL_RATE=(z * own.fillna(parent_rate) + (1 - z) * parent_rate))
@@ -71,11 +73,11 @@ def segment_rates(w: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, float]:
                                           EXPIRING_PREMIUM=("GROSS_PREMIUM", "sum"),
                                           RENEWED_PREMIUM=("GROSS_PREMIUM", lambda s: s[w.loc[s.index, "RENEWED"] == 1].sum()))
     grp = agg(w, GROUP).reset_index()
-    grp = credible(grp, pd.Series(portfolio, index=grp.index))
+    grp = credible(grp, pd.Series(portfolio, index=grp.index), cred.k_binomial(grp, "EXPIRING", "RENEWED")[0])
     out = agg(w, SEG).reset_index().merge(grp[GROUP + ["RENEWAL_RATE"]].rename(columns={"RENEWAL_RATE": "PARENT_RATE"}),
                                           on=GROUP, how="left")
     out["PARENT_RATE"] = out["PARENT_RATE"].fillna(portfolio)
-    out = credible(out, out["PARENT_RATE"])
+    out = credible(out, out["PARENT_RATE"], cred.k_binomial(out, "EXPIRING", "RENEWED", group=GROUP)[0])
     out["RENEWAL_RATE"] = out["RENEWAL_RATE"].clip(0.01, 0.99)
     return out, grp, portfolio
 

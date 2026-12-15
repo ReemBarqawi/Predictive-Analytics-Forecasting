@@ -15,7 +15,9 @@ claims for GLMs, so each class's loss ratio is blended with its department's by 
                over all its usable years, comes back as a load on its loss ratio
   Basis        gross of reinsurance (premium and claims, plan F2); the reinsurance cost is not an expense here,
                so the change is a gross technical indication until the manager decides gross or net
-  Credibility  Z = min(1, sqrt(claims / [credibility] full_standard_claims)); the class's loss ratio over the
+  Credibility  Buhlmann-Straub measured from the data (pipeline/credibility.py, 2026-12-15; was classical,
+               sqrt(claims / [credibility] full_standard_claims)): Z = premium / (premium + K), K from each class's
+               capped loss ratio relative to its department's, year by year; the class's loss ratio over the
                experience years is blended with a complement. With a [lines] benchmark_loss_ratio set for the
                department, the complement is the department blended with that benchmark. Without one, it is the
                class's own long-run loss ratio (all its usable years, same capping and large-claim load): a
@@ -39,6 +41,7 @@ import pandas as pd
 from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
 from lines_development import develop
 import recoveries
+import credibility as credmod
 from settings import S, current_year, commission_expense, admin_rate, safe_zone_status
 
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
@@ -57,7 +60,7 @@ def settings() -> dict:
     target = (float(pd.read_csv(window)["TARGET_COMBINED_RATIO"].iloc[0]) if window.exists()
               else float(biz["target_combined_ratio"]))
     return {"years": int(lines.get("experience_years", 5)), "benchmark": dict(lines.get("benchmark_loss_ratio", {})),
-            "admin": admin_rate(), "full": float(cred["full_standard_claims"]), "target": target}
+            "admin": admin_rate(), "target": target}
 
 
 SEGMENT_COLUMNS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR",
@@ -136,8 +139,7 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     df["MAX_SAFE_DISCOUNT"] = 1 - div(df["BREAK_EVEN_TOTAL"], P)
     cr = df["COMBINED_RATIO"]
     df["SAFE_ZONE_STATUS"] = safe_zone_status(cr)
-    df["CREDIBILITY_FLAG"] = np.select([df["CLAIM_COUNT"] >= cred["full_claims"], df["CLAIM_COUNT"] >= cred["partial_claims"]],
-                                       ["Full", "Partial"], default="Low")
+    df["CREDIBILITY_FLAG"] = "Low"     # 2026-12-15: set from the class's measured credibility in main (High / Low)
     developed = dev["BASIS"].str.startswith("developed").any()
     df["CLAIMS_BASIS"] = (np.where(df["POLICY_YEAR"] < current_year()[1], "Actual developed", "Developed estimate")
                           if developed else "Incurred, not developed")
@@ -203,6 +205,15 @@ def main() -> None:
                                               L_LAST=("POLICY_YEAR", "max"))
     run["LONG_RUN_LR"] = (run["L_CAPPED"] / run["L_PREMIUM"].where(run["L_PREMIUM"] > 0)
                           + load.reindex(run.index).fillna(0.0))
+    # credibility from the data: every usable year up to cur, each class's capped loss ratio against its department's
+    hist = exp[exp["USED"] & (exp["POLICY_YEAR"] <= cur)].assign(
+        CLR=lambda d: d["CAPPED"] / d["PREMIUM_USED"].where(d["PREMIUM_USED"] > 0))
+    k_cls = credmod.k_by_group(hist, CLASS, "POLICY_YEAR", "CLR", "PREMIUM_USED", "DEPARTMENT")
+    dh = hist.groupby(["DEPARTMENT", "POLICY_YEAR"])[["CAPPED", "PREMIUM_USED"]].sum().reset_index()
+    dh["CLR"] = dh["CAPPED"] / dh["PREMIUM_USED"].where(dh["PREMIUM_USED"] > 0)
+    k_dep = credmod.k_from_periods(dh, ["DEPARTMENT"], "POLICY_YEAR", "CLR", "PREMIUM_USED")[0]
+    _log(credmod.describe_by("class credibility", k_cls, "SAR of premium") + "; "
+         + credmod.describe("department credibility", k_dep, "SAR of premium"))
     exp = exp[exp["POLICY_YEAR"].between(first, cur)].copy()
     codes = q.groupby(CLASS)["CLASS_NO"].first().reset_index()        # the warehouse's class code
     exp = exp.merge(codes, on=CLASS, how="left")
@@ -217,14 +228,14 @@ def main() -> None:
                                CAPPED=("CAPPED", "sum")).reset_index()
     cls = cls.join(cap, on=CLASS).join(load, on=CLASS).fillna({"EXCESS_LOAD": 0.0})
     cls["LOSS_RATIO"] = np.where(cls["PREMIUM"] > 0, cls["CAPPED"] / cls["PREMIUM"] + cls["EXCESS_LOAD"], np.nan)
-    cls["CREDIBILITY_Z"] = np.minimum(1.0, np.sqrt(cls["CLAIMS"] / cfg["full"]))
+    cls["CREDIBILITY_Z"] = credmod.weight_by(cls["PREMIUM"], cls["DEPARTMENT"], k_cls)
 
     # Department complement: its own experience, leaning on its benchmark when one is set
     cls["LOADED"] = cls["CAPPED"] + cls["EXCESS_LOAD"] * cls["PREMIUM"]
     dep = cls.groupby("DEPARTMENT").agg(D_PREMIUM=("PREMIUM", "sum"), D_LOADED=("LOADED", "sum"),
                                         D_CLAIMS=("CLAIMS", "sum"))
     dep["D_LR"] = dep["D_LOADED"] / dep["D_PREMIUM"].replace(0, np.nan)
-    dep["D_Z"] = np.minimum(1.0, np.sqrt(dep["D_CLAIMS"] / cfg["full"]))
+    dep["D_Z"] = credmod.weight(dep["D_PREMIUM"], k_dep)
     bench = pd.Series(cfg["benchmark"], dtype=float)
     dep["BENCHMARK"] = bench.reindex(dep.index)
     dep["COMPLEMENT_LR"] = np.where(dep["BENCHMARK"].notna(),
@@ -250,7 +261,8 @@ def main() -> None:
     cls["LARGE_SHARE"] = (big.reindex(pd.MultiIndex.from_frame(cls[CLASS])).fillna(0.0).to_numpy()
                           / cls["INCURRED"].where(cls["INCURRED"] > 0))
     cls["LARGE_DEPENDENT"] = cls["LARGE_SHARE"] > large_cfg()["warn_share"]
-    cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= 1, "full credibility",
+    # 2026-12-15: credible = its own experience counts more than the complement (no "full" credibility any more)
+    cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= 0.5, "credible",
                              np.where(cls["DEPARTMENT"].map(dep["BENCHMARK"]).isna(),
                                       "low confidence: no benchmark", "partly credible"))
     cls.loc[cls["LARGE_DEPENDENT"] & ~cls["STATUS"].str.startswith("low"), "STATUS"] = "low confidence: a few large claims"
@@ -275,6 +287,10 @@ def main() -> None:
     out = out[cols + ["CLASS_NO"]].rename(columns={"CAPPED": "INCURRED_CAPPED", "CAP": "LARGE_LOSS_CAP"}).sort_values(CLASS)
     out.to_csv(S.facts_dir / "fact_line_pricing.csv", index=False, encoding="utf-8")
     seg = segment_results(kp, kc, dev)
+    # 2026-12-15: High / Low from the class's measured credibility (High when its own experience counts at least as
+    # much as its complement)
+    z_cls = cls.set_index("CLASS_DESC")["CREDIBILITY_Z"]
+    seg["CREDIBILITY_FLAG"] = credmod.level(seg["CLASS_DESC"].map(z_cls))
     # The large-claims part of each segment, for the pages that leave it out (prices above use the same caps)
     k4 = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "POLICY_YEAR"]
     caps = line_caps(kc)
@@ -317,7 +333,7 @@ def main() -> None:
     S.reports_dir.mkdir(parents=True, exist_ok=True)
     with open(S.reports_dir / "lines_pricing_report.md", "w", encoding="utf-8") as f:
         f.write(f"# Other lines: indicated price change\n\nExperience {first}-{cur} (written year), target combined ratio "
-                f"{cfg['target']:.0%}, admin {cfg['admin']:.0%}, full credibility at {cfg['full']:,.0f} claims. Claims: "
+                f"{cfg['target']:.0%}, admin {cfg['admin']:.0%}, credibility measured from the data (Buhlmann-Straub). Claims: "
                 f"{'; '.join(f'{d} {b}' for d, b in dev.groupby('DEPARTMENT')['BASIS'].first().items())}. **Basis: {BASIS}**: the change is an indication, not a "
                 "recommendation, until gross or net pricing is decided.\n\n| Department | Class | Status | Years | Premium | Claims | Loss ratio | "
                 "Z | Credible LR | Combined | Change |\n|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|\n")
