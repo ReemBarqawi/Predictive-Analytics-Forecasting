@@ -102,7 +102,10 @@ ASSUMPTIONS = {
     "premium_change_max": None,
     "min_profit_improvement": _o["min_profit_improvement"],
     "contraction_flag_threshold": _o["contraction_flag_threshold"],
-    "min_segment_policies": _o["min_segment_policies"],
+    # 2026-12-14 trial: [pricing] segment_credibility = "data" blends every segment's experience by credibility
+    # measured from the data (credibility_blend), so no segment is too small to price itself
+    "segment_credibility": _p.get("segment_credibility", "policies"),
+    "min_segment_policies": 1 if _p.get("segment_credibility") == "data" else _o["min_segment_policies"],
     "target_combined_ratio": S.config["business"]["target_combined_ratio"],
     # H. [pricing] selection_rule in config.toml; decided for the demo, needs manager review
     "selection_rule": _p.get("selection_rule", "max_profit"),
@@ -141,6 +144,8 @@ def apply_expected_claims(df):
             ult["ULTIMATE_CLAIMS"] = ult["ULTIMATE_CLAIMS"] - ult["RECOVERY_RECEIVED"].fillna(0.0)
     ult = ult.groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
     lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).rename("ULTIMATE_LR").reset_index()
+    if ASSUMPTIONS["segment_credibility"] == "data":
+        lr = credibility_blend(lr, ult, ultimate, int(df["POLICY_YEAR"].max()))
     totals = totals.merge(lr, on=SEG, how="left")
     totals["SCALE"] = (totals["PREMIUM"] * totals["ULTIMATE_LR"] * factor_trend / totals["MODEL"].replace(0, np.nan)).fillna(1.0)
     scale = df[SEG].merge(totals[SEG + ["SCALE"]], on=SEG, how="left")["SCALE"].to_numpy()
@@ -148,6 +153,127 @@ def apply_expected_claims(df):
           f"(trend factor {factor_trend:.3f})")
     return df.assign(expected_severity=df["expected_severity"] * scale,
                      pure_premium_per_year=df["pure_premium_per_year"] * scale)
+
+
+CRED_COLLECTIVE = ["CLASS_DESC", "POLICY_TYPE_DESC"]   # what a zone segment is compared with: its class x policy type
+CRED_BOOTSTRAP = 200          # method constant: resamples of the years for each estimate's standard error
+
+
+def _hier_credibility(h):
+    """Hierarchical Buhlmann-Straub (segments inside zones) on h: one row per segment x policy year with Y (the segment's
+    loss ratio / its class x type's that year) and w (weight). Returns (segments, zones, details) or None."""
+    h = h[h["w"] > 0]
+    if h.empty:
+        return None
+    seg = h.groupby(SEG).apply(lambda g: pd.Series({"w": g["w"].sum(), "Y": (g["w"] * g["Y"]).sum() / g["w"].sum(),
+                                                     "n": len(g)}), include_groups=False).reset_index()
+    if len(seg) < 2 or (seg["n"] - 1).sum() <= 0:
+        return None
+    h = h.merge(seg[SEG + ["Y"]].rename(columns={"Y": "Yi"}), on=SEG)
+    sigma2 = float((h["w"] * (h["Y"] - h["Yi"]) ** 2).sum() / (seg["n"] - 1).sum())
+    zn = seg.groupby("ZONE").apply(lambda g: pd.Series({"wz": g["w"].sum(), "Yz": (g["w"] * g["Y"]).sum() / g["w"].sum(),
+                                                         "w2": (g["w"] ** 2).sum()}), include_groups=False)
+    seg = seg.join(zn, on="ZONE")
+    n_seg, n_zone = len(seg), len(zn)
+    den_a = float((zn["wz"] - zn["w2"] / zn["wz"]).sum())
+    a = (float((seg["w"] * (seg["Y"] - seg["Yz"]) ** 2).sum()) - (n_seg - n_zone) * sigma2) / den_a if den_a > 0 else 0.0
+    if a > 0:      # segments inside a zone really differ: each gets a weight on its own figures
+        seg["Z"] = seg["w"] / (seg["w"] + sigma2 / a)
+        zz = seg.groupby("ZONE").apply(lambda g: pd.Series({"zeta": g["Z"].sum(),
+                                                             "Yz": (g["Z"] * g["Y"]).sum() / g["Z"].sum()}),
+                                       include_groups=False)
+        zeta = float(zz["zeta"].sum())
+        mu = float((zz["zeta"] * zz["Yz"]).sum() / zeta)
+        den_b = zeta - float((zz["zeta"] ** 2).sum()) / zeta
+        b = (float((zz["zeta"] * (zz["Yz"] - mu) ** 2).sum()) - (n_zone - 1) * a) / den_b if den_b > 0 else 0.0
+        zz["ZONE_Z"] = zz["zeta"] / (zz["zeta"] + a / b) if b > 0 else 0.0
+    else:          # they do not: segments take their zone's figure; is there a zone difference at all?
+        a = 0.0
+        seg["Z"] = 0.0
+        zz = zn.rename(columns={"wz": "zeta"})[["zeta", "Yz"]].copy()
+        wt = float(zz["zeta"].sum())
+        mu = float((zz["zeta"] * zz["Yz"]).sum() / wt)
+        den_b = wt - float((zz["zeta"] ** 2).sum()) / wt
+        b = (float((zz["zeta"] * (zz["Yz"] - mu) ** 2).sum()) - (n_zone - 1) * sigma2) / den_b if den_b > 0 else 0.0
+        zz["ZONE_Z"] = zz["zeta"] / (zz["zeta"] + sigma2 / b) if b > 0 else 0.0
+    zz["ZONE_FACTOR"] = zz["ZONE_Z"] * zz["Yz"] + (1 - zz["ZONE_Z"]) * mu
+    seg = seg.drop(columns=["Yz"]).join(zz[["ZONE_Z", "ZONE_FACTOR"]], on="ZONE")
+    seg["EST"] = seg["Z"] * seg["Y"] + (1 - seg["Z"]) * seg["ZONE_FACTOR"]
+    return seg.set_index(SEG), zz, {"sigma2": sigma2, "a": a, "b": b, "mu": mu}
+
+
+def credibility_blend(lr, ult, ultimate_path, yr):
+    """2026-12-15 trial ([pricing] segment_credibility = "data"): hierarchical Buhlmann-Straub credibility, every
+    weight from the data, replacing the 30-policy cut-off (every segment prices itself) and the 1,082-claim standard.
+    - Year by year a segment is compared with its class x policy type in the same year (Y = segment loss ratio / class x
+      type loss ratio), so market-wide good and bad years (2021, 2023) are not counted as segment noise.
+    - A year counts by premium x the share of its claims already developed (SHARE_CLAIMS_COST, step 14): a young year
+      whose ultimate is mostly an estimate weighs less.
+    - Two levels: a zone factor (a zone cheaper or dearer across its classes earns weight from all of them), then the
+      segment inside its zone. Each weight = the data's year-to-year noise against the real differences.
+    - Too little history to measure (no segment with two years): every segment takes its class x type, said in the log.
+    A segment's priced-year loss ratio = its class x type's x its estimate, scaled so each class x type keeps its own
+    total. A bootstrap over the years gives each estimate a standard error; a change from the last run of more than
+    twice it is flagged. Writes fact_segment_credibility.csv."""
+    hist = pd.read_csv(ultimate_path)
+    hist = hist[(hist["POLICY_YEAR"] <= yr) & (hist["WRITTEN_PREMIUM"] > 0)].copy()
+    cy = hist.groupby(CRED_COLLECTIVE + ["POLICY_YEAR"]).agg(CC=("ULTIMATE_CLAIMS", "sum"), CP=("WRITTEN_PREMIUM", "sum"),
+                                                              NS=("ZONE", "size")).reset_index()
+    hist = hist.merge(cy, on=CRED_COLLECTIVE + ["POLICY_YEAR"])
+    hist = hist[(hist["NS"] > 1) & (hist["CC"] > 0)].copy()   # one zone alone in its class x type that year says nothing
+    hist["Y"] = (hist["ULTIMATE_CLAIMS"] / hist["WRITTEN_PREMIUM"]) / (hist["CC"] / hist["CP"])
+    hist["w"] = hist["WRITTEN_PREMIUM"] * hist["SHARE_CLAIMS_COST"].clip(0, 1)
+
+    cls = ult.reset_index().groupby(CRED_COLLECTIVE)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
+    cls = (cls["ULTIMATE_CLAIMS"] / cls["WRITTEN_PREMIUM"].replace(0, np.nan)).rename("COMPLEMENT_LR").reset_index()
+    out = (lr.rename(columns={"ULTIMATE_LR": "OWN_LR"}).merge(ult["WRITTEN_PREMIUM"].reset_index(), on=SEG, how="left")
+             .merge(cls, on=CRED_COLLECTIVE, how="left"))
+    res = _hier_credibility(hist)
+    if res is None:
+        print("Credibility (data): too little history to measure - every segment takes its class x policy type")
+        out = out.assign(EST=1.0, Z=0.0, OWN_RELATIVITY=np.nan, ZONE_Z=0.0, ZONE_FACTOR=1.0, SE=np.nan)
+        info = {"sigma2": np.nan, "a": np.nan, "b": np.nan, "mu": 1.0}
+    else:
+        seg, zz, info = res
+        out = out.merge(seg[["Z", "Y", "EST"]].rename(columns={"Y": "OWN_RELATIVITY"}).reset_index(), on=SEG, how="left")
+        out = out.merge(zz[["ZONE_Z", "ZONE_FACTOR"]].reset_index(), on="ZONE", how="left")
+        out["EST"] = out["EST"].fillna(out["ZONE_FACTOR"]).fillna(1.0)      # a segment with no history: its zone's
+        out["Z"] = out["Z"].fillna(0.0)
+        keys = list(out[SEG].itertuples(index=False, name=None))
+        rng, years, boot = np.random.default_rng(0), hist["POLICY_YEAR"].unique(), []
+        for _ in range(CRED_BOOTSTRAP):                                      # the years resampled
+            hb = pd.concat([hist[hist["POLICY_YEAR"] == y] for y in rng.choice(years, len(years), replace=True)],
+                           ignore_index=True)
+            r = _hier_credibility(hb)
+            if r is not None:
+                e = r[0]["EST"]
+                boot.append([float(e.get(k, np.nan)) for k in keys])
+        out["SE"] = np.nanstd(np.array(boot, dtype=float), axis=0) if boot else np.nan
+    # each class x type keeps its own priced-year total
+    out["RAW"] = out["COMPLEMENT_LR"] * out["EST"]
+    tot = (out.assign(A=out["WRITTEN_PREMIUM"] * out["COMPLEMENT_LR"], B=out["WRITTEN_PREMIUM"] * out["RAW"])
+              .groupby(CRED_COLLECTIVE)[["A", "B"]].sum())
+    out = out.merge((tot["A"] / tot["B"].replace(0, np.nan)).rename("SCALE").reset_index(), on=CRED_COLLECTIVE, how="left")
+    out["ULTIMATE_LR"] = (out["RAW"] * out["SCALE"].fillna(1.0)).fillna(out["OWN_LR"])
+    # stability: against the last run's estimates
+    path = os.path.join(BASE, "fact_segment_credibility.csv")
+    prev = pd.read_csv(path) if os.path.exists(path) else pd.DataFrame()
+    if "EST" in prev and "SE" in prev:
+        out = out.merge(prev[SEG + ["EST"]].rename(columns={"EST": "PREV_EST"}), on=SEG, how="left")
+    else:
+        out["PREV_EST"] = np.nan
+    out["MOVED"] = (out["EST"] - out["PREV_EST"]).abs() > 2 * out["SE"]
+    out.assign(POLICY_YEAR=yr, EPV=info["sigma2"], VHM_SEGMENT=info["a"], VHM_ZONE=info["b"]).to_csv(
+        path, index=False, encoding="utf-8")
+    zf = out.dropna(subset=["ZONE_FACTOR"]).drop_duplicates("ZONE").set_index("ZONE").sort_index()
+    print(f"Credibility (data, {int(hist['POLICY_YEAR'].min())}-{yr}): segments inside a zone "
+          + ("differ" if info["a"] and info["a"] > 0 else "do not differ beyond noise") + "; zone factors "
+          + ", ".join(f"{z} {r.ZONE_FACTOR:.2f} (weight {r.ZONE_Z:.0%})" for z, r in zf.iterrows())
+          + f"; segment weight median {out['Z'].median():.2%}")
+    if out["MOVED"].any():
+        print(f"WARNING credibility: {int(out['MOVED'].sum())} segment(s) moved more than twice their standard error "
+              "since the last run: " + "; ".join(out.loc[out["MOVED"], "ZONE"] + " " + out.loc[out["MOVED"], "CLASS_DESC"]))
+    return out[SEG + ["ULTIMATE_LR"]]
 
 
 def complete_years(df):
@@ -216,8 +342,10 @@ def _prepare_book(df, a, book, experience):
             - a["target_margin"]).clip(lower=0.30)
     df["technical_premium"] = df["claims_if_retained"] / load
     # risk percentile inside segment (0 = lowest risk, 1 = highest) from pure premium
-    df["risk_pct"] = (df.groupby(SEG)["pure_premium_per_year"]
-                        .rank(pct=True, method="average"))
+    # mid-rank percentile, (rank - 0.5) / n: averages exactly 0.5 in every segment, so the risk_gamma tilt averages out;
+    # 2026-12-15 fix: rank(pct=True) gave a one-policy segment 1.0 ("highest risk"), halving its price reaction
+    grp = df.groupby(SEG)["pure_premium_per_year"]
+    df["risk_pct"] = (grp.rank(method="average") - 0.5) / grp.transform("size")
     df["p0"] = renewal_rates(df, a, a.get("renewal_path"), book)
     return df
 
@@ -862,8 +990,9 @@ def price_limits(df, a, step):
     k_lo, k_hi = min(a["sensitivity_cases"].values()), max(a["sensitivity_cases"].values())
     rel = a["floor_basis"] == "relative"
     top = winback = pays = 0.0
-    for _, g in df.groupby(SEG):
-        if len(g) < a["min_segment_policies"]:
+    data_cred = a.get("segment_credibility") == "data"     # by class x type: what the data can tell apart, no size cut
+    for _, g in df.groupby(CRED_COLLECTIVE if data_cred else SEG):
+        if not data_cred and len(g) < a["min_segment_policies"]:
             continue
         e, rp, p0 = g["EXPOSURE_YEARS"].values, g["risk_pct"].values, g["p0"].values
         kept0, book = (e * p0).sum(), e.sum()
@@ -998,7 +1127,7 @@ def main():
     left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
                 "renewal_premium_basis", "renewal_alignment", "motor_renewal_alignment",
                 "nochange_basis", "forecast_alignment", "forecast_alignment_all",
-                "allow_decreases", "decrease_headroom")
+                "allow_decreases", "decrease_headroom", "segment_credibility")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
                             if k not in left_out and k not in added},
                          "policy_year": yr, "run_ts": pd.Timestamp.now(),

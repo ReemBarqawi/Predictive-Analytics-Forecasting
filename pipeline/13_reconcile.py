@@ -132,6 +132,19 @@ def class_factor(index, book, col):
 
 
 renewal = renewal * class_factor(now.index, "Motor", "REN_FACTOR")
+# 2026-12-15: with [pricing] segment_credibility = "data", step 09 prices each segment on its credibility-blended loss
+# ratio (fact_segment_credibility.csv), each class x policy type keeping its total; the check expects the same
+cred_path = F / "fact_segment_credibility.csv"
+cred = (pd.read_csv(cred_path).set_index(SEG) if S.config.get("pricing", {}).get("segment_credibility") == "data"
+        and cred_path.exists() else None)
+
+
+def cred_factor(index):
+    """Blended / own loss ratio per segment (1 without credibility, or where the segment has no own ratio)."""
+    if cred is None:
+        return pd.Series(1.0, index=index)
+    f = (cred["ULTIMATE_LR"] / cred["OWN_LR"].replace(0, np.nan)).reindex(index)
+    return f.fillna(1.0)
 trend = float(pd.read_csv(F / "fact_trend_factor.csv")["TREND_FACTOR"].iloc[0]) if experience and (F / "fact_trend_factor.csv").exists() else 1.0
 optimal = pd.read_csv(F / "fact_optimal_scenarios.csv")
 books_opt = optimal[optimal["BOOK"] != "Motor"] if "BOOK" in optimal else optimal.iloc[0:0]
@@ -159,6 +172,8 @@ if months_known() < 12:
     ult["ULTIMATE_CLAIMS"] = ult["ULTIMATE_CLAIMS"] - ult["RECOVERY_RECEIVED"].fillna(0.0)
     ult = ult.groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
     lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).reindex(book_prem.index)
+    if cred is not None:
+        lr = cred["ULTIMATE_LR"].reindex(book_prem.index).fillna(lr)
     book_claims = (book_prem * lr * trend).where(lr.notna(), model.reindex(book_prem.index)) if experience else model
     admin = admin_rate()      # 0 unless [business] include_admin
     book_exp = commission_expense(pp.groupby(SEG)["COMMISSION"].sum().clip(lower=0)) + admin * book_prem
@@ -172,7 +187,9 @@ if months_known() < 12:
     check_segments("optimizer", "Today expenses (same book)", base[f"{ren}expenses"] / rate_b, book_exp)
 else:
     check_segments("optimizer", "Today premium", base[f"{ren}premium"] / renewal, now["EARNED_PREMIUM"])
-    check_segments("optimizer", "Today claims", base[f"{ren}claims"] / (renewal * trend * class_factor(now.index, "Motor", "CLAIMS_FACTOR")), now["ULTIMATE_CLAIMS"])
+    check_segments("optimizer", "Today claims" + (" (credibility-blended)" if cred is not None else ""),
+                   base[f"{ren}claims"] / (renewal * trend * class_factor(now.index, "Motor", "CLAIMS_FACTOR")),
+                   now["ULTIMATE_CLAIMS"] * cred_factor(now.index))
     check_segments("optimizer", "Today expenses", base[f"{ren}expenses"] / renewal, commission_expense(now["COMMISSION_SUM"]) + now["ADMIN_EXPENSE"])
 if "nochange_nb_premium" in base:
     check("optimizer", "No-change book = renewals + new business",
