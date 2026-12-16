@@ -290,7 +290,7 @@ def main() -> None:
                           / cls["INCURRED"].where(cls["INCURRED"] > 0))
     cls["LARGE_DEPENDENT"] = cls["LARGE_SHARE"] > large_cfg()["warn_share"]
     # 2026-12-15: credible = its own experience counts more than the complement (no "full" credibility any more)
-    cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= 0.5, "credible",
+    cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= credmod.HIGH, "credible",
                              np.where(cls["DEPARTMENT"].map(dep["BENCHMARK"]).isna(),
                                       "low confidence: no benchmark", "partly credible"))
     cls.loc[cls["LARGE_DEPENDENT"] & ~cls["STATUS"].str.startswith("low"), "STATUS"] = "low confidence: a few large claims"
