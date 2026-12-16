@@ -111,7 +111,9 @@ ASSUMPTIONS = {
     "selection_rule": _p.get("selection_rule", "max_profit"),
     # P1-9 Grow: a segment well under target may take a decrease that raises its profit (reach_target only)
     "allow_decreases": bool(_p.get("allow_decreases", False)),
-    "decrease_headroom": float(_p.get("decrease_headroom", 0.05)),
+    # "data" (2026-12-16): well under target = more than twice the segment's own standard error under it
+    "decrease_headroom": (_p.get("decrease_headroom", 0.05) if str(_p.get("decrease_headroom")) == "data"
+                          else float(_p.get("decrease_headroom", 0.05))),
     # F. portfolio floors to compare (the selected one is portfolio_retention_floor)
     "floor_sensitivity": _o["floor_sensitivity"],
 }
@@ -155,6 +157,7 @@ def apply_expected_claims(df):
                      pure_premium_per_year=df["pure_premium_per_year"] * scale)
 
 
+REL_SE: dict = {}            # segment_id -> relative standard error of its priced loss ratio (credibility_blend)
 CRED_COLLECTIVE = ["CLASS_DESC", "POLICY_TYPE_DESC"]   # what a zone segment is compared with: its class x policy type
 CRED_BOOTSTRAP = 200          # method constant: resamples of the years for each estimate's standard error
 
@@ -255,6 +258,8 @@ def credibility_blend(lr, ult, ultimate_path, yr):
               .groupby(CRED_COLLECTIVE)[["A", "B"]].sum())
     out = out.merge((tot["A"] / tot["B"].replace(0, np.nan)).rename("SCALE").reset_index(), on=CRED_COLLECTIVE, how="left")
     out["ULTIMATE_LR"] = (out["RAW"] * out["SCALE"].fillna(1.0)).fillna(out["OWN_LR"])
+    # relative standard error of each segment's priced loss ratio, for decrease_headroom = "data"
+    REL_SE.update(zip(out[SEG].astype(str).agg(" | ".join, axis=1), out["SE"] / out["EST"].replace(0, np.nan)))
     # stability: against the last run's estimates
     path = os.path.join(BASE, "fact_segment_credibility.csv")
     prev = pd.read_csv(path) if os.path.exists(path) else pd.DataFrame()
@@ -669,6 +674,30 @@ def pick_reach_target(res):
     return r
 
 
+def headroom(res, a, base=None):
+    """How far under target a segment must be at no change to take a decrease. A number: that many points for every
+    segment. "data": twice the segment's own standard error, in combined-ratio points (its loss ratio at no change x
+    the relative standard error of its priced loss ratio: motor's from credibility_blend, the other books' from their
+    class's in step 21's fact_line_pricing.csv); a segment whose error is not measured (a parent group, a class with
+    one usable year) cannot show it is under target beyond chance, so it takes no decrease."""
+    h = a["decrease_headroom"]
+    if h != "data":
+        return h
+    base = base if base is not None else res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0]
+    sid = str(res["segment_id"].iloc[0])
+    rel = REL_SE.get(sid, np.nan)
+    if not np.isfinite(rel):
+        if "_lines" not in REL_SE:
+            path = os.path.join(BASE, "fact_line_pricing.csv")
+            lp = pd.read_csv(path) if os.path.exists(path) else pd.DataFrame(columns=["CLASS_DESC"])
+            REL_SE["_lines"] = ((lp["CREDIBLE_LR_SE"] / lp["CREDIBLE_LR"].replace(0, np.nan)).groupby(lp["CLASS_DESC"]).first()
+                                if "CREDIBLE_LR_SE" in lp else pd.Series(dtype=float))
+        parts = sid.split(" | ")
+        rel = REL_SE["_lines"].get(parts[1], np.nan) if len(parts) == 3 else np.nan
+    v = 2 * rel * base["loss_ratio"]
+    return v if np.isfinite(v) else np.inf
+
+
 def grow_ok(res, pc, a=None):
     """P1-9: may this segment take decrease `pc`? It must be well under target at no change (decrease_headroom),
     stay under target at the new price, keep the retention floors, and earn more than at no change."""
@@ -676,7 +705,7 @@ def grow_ok(res, pc, a=None):
     if not a["allow_decreases"] or pc > -1e-9:
         return False
     base = res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0]
-    if not base["combined_ratio"] <= a["target_combined_ratio"] - a["decrease_headroom"] + 1e-12:
+    if not base["combined_ratio"] <= a["target_combined_ratio"] - headroom(res, a, base) + 1e-12:
         return False
     r = res.loc[np.isclose(res["premium_change"], pc)].iloc[0]
     return bool(r["is_feasible"] and r["combined_ratio"] <= a["target_combined_ratio"]
@@ -859,7 +888,7 @@ def _smallest_k(test, hi=DECREASE_K_SEARCH, tol=0.05):
     return hi
 
 
-def decrease_check_segment(g, a, nb0):
+def decrease_check_segment(g, a, nb0, sid=""):
     """P1-9: for one credible segment, how strongly would customers have to react to price for a decrease to pay?
     grow: the smallest k at which some allowed decrease earns more than no change and stays under target (only for
     a segment well under target). target: for a segment over target, the smallest k at which a decrease brings it to
@@ -872,7 +901,8 @@ def decrease_check_segment(g, a, nb0):
     c0, comm0, adm0 = base["expected_claims"], base["expected_commission"], base["expected_admin_expense"]
     deep = min(cuts) if cuts else np.nan
     out = {"nochange_combined_ratio": cr0, "nochange_profit": profit0, "deepest_decrease": deep,
-           "eligible_grow": bool(cuts) and cr0 <= t - a["decrease_headroom"] + 1e-12, "over_target": cr0 > t}
+           "eligible_grow": bool(cuts) and cr0 <= t - headroom(pd.DataFrame({"segment_id": [sid]}), a, base) + 1e-12,
+           "over_target": cr0 > t}
 
     def grow_at(k):
         return any(r["combined_ratio"] <= t and r["underwriting_profit"] - profit0 > max(a["min_profit_improvement"], 0.0)
@@ -902,7 +932,7 @@ def decrease_check(df, a, book):
         if len(g) < a["min_segment_policies"]:
             continue                                  # small segments take their group's price
         rows.append({"BOOK": book, **dict(zip(SEG, key)), "segment_id": " | ".join(key), "policies": len(g),
-                     **decrease_check_segment(g, a, new_business_for(g, a))})
+                     **decrease_check_segment(g, a, new_business_for(g, a), " | ".join(key))})
     return rows
 
 
@@ -924,7 +954,9 @@ def decrease_verdict(chk, opt, a):
         if n_grow:
             verdict, why = "worth it now", f"{n_grow} segment(s) take a decrease in the {plan_case} case"
         elif el.empty:
-            verdict, why = "not worth it", f"no segment is {a['decrease_headroom'] * 100:.2f} points or more under target"
+            verdict, why = "not worth it", ("no segment is under target by more than twice its own standard error"
+                                            if a["decrease_headroom"] == "data" else
+                                            f"no segment is {a['decrease_headroom'] * 100:.2f} points or more under target")
         elif kg <= k_max:
             verdict, why = "worth testing", (f"decreases pay if a 10% increase loses {kg:.2f}% of renewers or more, "
                                              f"within the high case {k_max:.2f}% but above the {plan_case} case")

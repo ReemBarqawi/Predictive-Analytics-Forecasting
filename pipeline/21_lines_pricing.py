@@ -149,6 +149,33 @@ def segment_results(p: pd.DataFrame, c: pd.DataFrame, dev: pd.DataFrame) -> pd.D
     return df[SEGMENT_COLUMNS].sort_values(k).reset_index(drop=True)
 
 
+BOOTSTRAP = 200      # method constant: resamples of the years for a loss ratio's standard error (as step 09's motor)
+
+
+def lr_standard_error(e: pd.DataFrame, cls: pd.DataFrame) -> np.ndarray:
+    """2026-12-16: standard error of each class's credible loss ratio, from the data: its usable years resampled
+    (BOOTSTRAP times) for the class's own capped loss ratio and for its department's, combined by the credibility
+    weight: sqrt((Z SE_own)^2 + ((1 - Z) SE_department)^2). One year only: not measurable (NaN). Step 09 reads it for
+    "well under target" (decrease_headroom = "data"). The department's error stands for the complement's, whichever
+    complement the class uses."""
+    rng = np.random.default_rng(0)
+
+    def boot(g: pd.DataFrame) -> float:
+        y = g.groupby("POLICY_YEAR")[["CAPPED", "PREMIUM_USED"]].sum()
+        if len(y) < 2:
+            return np.nan
+        idx = rng.integers(0, len(y), size=(BOOTSTRAP, len(y)))
+        c, p = y["CAPPED"].to_numpy()[idx].sum(axis=1), y["PREMIUM_USED"].to_numpy()[idx].sum(axis=1)
+        return float(np.nanstd(np.where(p > 0, c / np.where(p > 0, p, 1), np.nan)))
+
+    se_own = e.groupby(CLASS).apply(boot, include_groups=False)
+    se_dep = e.groupby("DEPARTMENT").apply(boot, include_groups=False)
+    own = se_own.reindex(pd.MultiIndex.from_frame(cls[CLASS])).to_numpy()
+    dep = cls["DEPARTMENT"].map(se_dep).to_numpy()
+    z = cls["CREDIBILITY_Z"].to_numpy()
+    return np.sqrt((z * own) ** 2 + ((1 - z) * dep) ** 2)
+
+
 def main() -> None:
     qpath = S.facts_dir / "fact_line_quality.csv"
     if not qpath.exists():
@@ -251,6 +278,7 @@ def main() -> None:
                                          + cls.loc[own, "L_CLAIMS"].astype(int).astype(str) + " claims; no benchmark set)")
     cls.loc[cls["COMPLEMENT_SOURCE"].str.startswith("department experience"), "COMPLEMENT_SOURCE"] =         "department experience only (no benchmark set, no long-run premium)"
     cls["CREDIBLE_LR"] = cls["CREDIBILITY_Z"] * cls["LOSS_RATIO"] + (1 - cls["CREDIBILITY_Z"]) * cls["COMPLEMENT_LR"]
+    cls["CREDIBLE_LR_SE"] = lr_standard_error(e, cls)
     cls["COMMISSION_RATIO"] = cls["COMMISSION"] / cls["PREMIUM"].replace(0, np.nan)
     cls["ADMIN_RATIO"] = cfg["admin"]
     cls["COMBINED_RATIO"] = cls["CREDIBLE_LR"] + commission_expense(cls["COMMISSION_RATIO"]) + cls["ADMIN_RATIO"]
@@ -282,7 +310,7 @@ def main() -> None:
                     "CAP",
                     "EXCESS_LOAD", "LARGE_SHARE", "LARGE_DEPENDENT", "LOSS_RATIO", "CREDIBILITY_Z", "LONG_RUN_LR", "COMPLEMENT_LR", "COMPLEMENT_SOURCE", "CREDIBLE_LR",
                     "COMMISSION_RATIO", "ADMIN_RATIO", "COMBINED_RATIO", "TARGET_COMBINED_RATIO", "INDICATED_CHANGE",
-                    "DEVELOPMENT", "BASIS"]
+                    "DEVELOPMENT", "BASIS", "CREDIBLE_LR_SE"]
     out = out.merge(codes, on=CLASS, how="left")
     out = out[cols + ["CLASS_NO"]].rename(columns={"CAPPED": "INCURRED_CAPPED", "CAP": "LARGE_LOSS_CAP"}).sort_values(CLASS)
     out.to_csv(S.facts_dir / "fact_line_pricing.csv", index=False, encoding="utf-8")

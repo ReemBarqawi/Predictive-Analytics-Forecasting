@@ -100,7 +100,10 @@ selection_rule = "reach_target"
 # decrease with the most profit is chosen; none qualifies -> the price is held.
 # [DECIDED FOR THE DEMO, NEEDS MANAGER REVIEW: IMPROVEMENT_PLAN_V2 section 8 question 3]
 allow_decreases = true
-decrease_headroom = 0.05      # "well under target": combined ratio at no change at least this far under the target
+# "well under target" (2026-12-16): "data" = under the target by more than twice the segment's own standard error
+# (motor: step 09's credibility bootstrap; other lines: step 21's CREDIBLE_LR_SE); a number = that many points for every
+# segment (was 0.05)
+decrease_headroom = "data"
 # Decrease check (step 09 -> fact_decrease_verdict.csv): per book, "worth it now" / "worth testing" / "not worth it".
 # It finds the price reaction k a decrease would need: "worth it now" = the base case takes one, "worth testing" =
 # only up to the high case, else "not worth it". (2026-12-14: the strongest believable k is the high case,
