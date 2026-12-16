@@ -133,10 +133,9 @@ target_combined_ratio = 0.95  # [decision 1] the one target: levers, optimizer, 
 # 2026-12-15: every credibility weight is measured from the data (pipeline/credibility.py, Buhlmann-Straub; the other
 # lines' forecast picks its weight by backtest), and confidence has two levels, High / Low at 0.5 (a unit's own
 # experience counts at least as much as its group's). Removed: full_standard_claims (1,082), reliability_high / low
-# (0.70 / 0.30), partial_claims (10). Still typed, to be replaced:
-full_claims = 30              # alerts: fewer claims than this in 12 months -> "Monitor only" (step 15)
-full_policies = 300           # GLM diagnostics only (steps 03, 04): Full at this many policies
-partial_policies = 50         # GLM diagnostics only: Partial
+# (0.70 / 0.30), partial_claims (10); 2026-12-16 also full_claims (30: alerts' "Monitor only" is now a low-confidence
+# alert whose excess over target is within twice its own standard error) and full_policies / partial_policies
+# (300 / 50: the GLM reports' segments use the same measured High / Low). Nothing is typed in this section.
 
 # [safe_zone] removed 2026-12-13: SAFE_ZONE_STATUS follows the target (Green up to target_combined_ratio, Yellow up
 # to 100% break-even, Red above): pipeline/settings.py safe_zone_status.

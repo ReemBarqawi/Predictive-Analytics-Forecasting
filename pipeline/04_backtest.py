@@ -91,7 +91,7 @@ HORIZONS = [
 ]
 
 # Segments reported at segment level (only those meeting credibility threshold)
-FULL_CREDIBILITY_MIN_POLICIES = S.config["credibility"]["full_policies"]
+import credibility as cred
 
 
 # Report labels, in column order
@@ -623,16 +623,19 @@ def write_report(results: pd.DataFrame) -> None:
 
     port_summary = summarize(results, level="PORTFOLIO")
 
-    # Segment-level summary — only Full-credibility segments
-    # Determine which segments are Full credibility using the current portfolio
-    seg_policy_counts = (
-        pd.read_csv(FACT_DIR / "fact_policy.csv", usecols=["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"],
-                    dtype="category")      # read in chunks: as text this ran out of memory at the end of the step
-          .loc[lambda d: is_motor(d["CLASS_DESC"])]
-          .assign(seg_id=lambda d: d["ZONE"].astype(str) + "|" + d["CLASS_DESC"].astype(str) + "|" + d["POLICY_TYPE_DESC"].astype(str))
-          .groupby("seg_id").size()
-    )
-    full_cred = set(seg_policy_counts[seg_policy_counts >= FULL_CREDIBILITY_MIN_POLICIES].index)
+    # Segment-level summary: only segments whose own error the data can measure (2026-12-16; was >= 300 policies).
+    # Buhlmann-Straub on the GLM's claim count, longest horizon: each cut-off's actual / predicted per segment,
+    # weighted by the prediction; a segment is kept when its own record counts at least as much as the portfolio's
+    # (Z >= credibility.HIGH, the report's "High")
+    longest = HORIZONS[-1][0]
+    ae = results[(results["segment_level"] == "SEGMENT") & (results["target"] == "claim_count")
+                 & (results["model"] == "glm") & (results["horizon_label"] == longest) & (results["predicted"] > 0)]
+    ae = ae.assign(AE=ae["actual"] / ae["predicted"])
+    seg_k = cred.k_from_periods(ae, ["segment_id"], "cutoff_date", "AE", "predicted")[0]
+    seg_z = cred.weight(ae.groupby("segment_id")["predicted"].mean(), seg_k)
+    full_cred = set(seg_z[seg_z >= cred.HIGH].index)
+    _log(cred.describe("segment backtest credibility", seg_k, f"predicted claims over {longest}")
+         + f"; {len(full_cred)} of {len(seg_z)} segments high confidence")
 
     seg_results = results[
         (results["segment_level"] == "SEGMENT") &
@@ -676,15 +679,15 @@ def write_report(results: pd.DataFrame) -> None:
                 f.write(f"| {h} | " + " | ".join(cells) + f" | **{winner}** |\n")
             f.write("\n")
 
-        f.write("## Segment-level performance (Full credibility segments only)\n\n")
-        f.write(f"Segments passing credibility threshold (≥{FULL_CREDIBILITY_MIN_POLICIES} policies): "
-                f"{len(full_cred)}\n\n")
+        f.write("## Segment-level performance (high-confidence segments only)\n\n")
+        f.write(f"Segments whose own record counts at least as much as the portfolio's (credibility measured from "
+                f"the data, K = {seg_k:,.0f} predicted claims over {longest}): {len(full_cred)}\n\n")
 
         for target in ["claim_count", "claim_cost"]:
             f.write(f"### {target} — per-horizon WAPE comparison\n\n")
             sub = seg_summary[seg_summary["target"] == target].copy()
             if len(sub) == 0:
-                f.write("_No Full-credibility segments had sufficient data._\n\n")
+                f.write("_No high-confidence segments._\n\n")
                 continue
             sub = sub.pivot(index="horizon_label", columns="model", values="WAPE")
             horizon_order = [h[0] for h in HORIZONS if h[0] in sub.index]

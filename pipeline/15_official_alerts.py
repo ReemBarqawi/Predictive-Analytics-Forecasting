@@ -182,9 +182,12 @@ def priority(d: pd.DataFrame) -> pd.Series:
         1 Act now               reliable enough to act on (credibility at or above the low band)
         2 Pricing review        limited data, and the outlook stays above target: looks underpriced
         3 Claims investigation  limited data, outlook within target or improving: claims, not price
-        4 Monitor only          fewer claims than [credibility] full_claims: too few to conclude
+        4 Monitor only          too little data to conclude: low confidence, and its own combined ratio is above the
+                                target by no more than twice its own standard error (the trend arrow's test), so the
+                                excess could be chance (2026-12-16; was fewer than 30 claims in the window)
     """
-    few_claims = d.CLAIM_COUNT_L12 < int(S.config["credibility"]["full_claims"])
+    own_se = d.LR_SE_PTS / 100 if "LR_SE_PTS" in d else np.nan
+    few_claims = d.LOW_CREDIBILITY & ((d.IN_YEAR_CR - d.TARGET_CR) <= 2 * own_se)
     return pd.Series(np.select([few_claims, ~d.LOW_CREDIBILITY, d.FUTURE_FLAG], [4, 1, 2], 3), index=d.index)
 
 

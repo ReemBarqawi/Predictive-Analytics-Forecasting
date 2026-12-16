@@ -51,8 +51,8 @@ OUTPUTS_DIR = S.reports_dir
 SEGMENT_KEYS = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 
 # Credibility thresholds (based on policy count in the segment)
-FULL_CREDIBILITY_MIN_POLICIES = S.config["credibility"]["full_policies"]
-PARTIAL_CREDIBILITY_MIN_POLICIES = S.config["credibility"]["partial_policies"]
+import credibility as cred
+import recoveries
 
 
 def _log(msg: str) -> None:
@@ -241,12 +241,19 @@ def aggregate_by_segment(scored: pd.DataFrame) -> pd.DataFrame:
     agg["adequacy_ratio"] = agg["charged_premium_total"] / agg["pure_premium_period_total"]
     agg["adequacy_pct_over_pure"] = (agg["adequacy_ratio"] - 1) * 100
 
-    # Credibility flag based on policy count
-    def _cred(n):
-        if n >= FULL_CREDIBILITY_MIN_POLICIES:    return "Full"
-        if n >= PARTIAL_CREDIBILITY_MIN_POLICIES: return "Partial"
-        return "Low"
-    agg["credibility_flag"] = agg["policy_count"].apply(_cred)
+    # Credibility flag (2026-12-16; was Full / Partial at 300 / 50 policies): High when the segment's own claims
+    # record counts at least as much as its class x type's (credibility.HIGH). Buhlmann-Straub on actual claims over
+    # the GLM's pure premium, policy year by policy year, relative to the class x type that year
+    fc = pd.read_csv(FACT_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "ULTIMATE_CLAIM", "RECOVERY_AMT"])
+    fc["ULTIMATE_CLAIM"] = recoveries.net(fc, "ULTIMATE_CLAIM")
+    act = fc.groupby(["POLICY_NO", "POLICY_YEAR"])["ULTIMATE_CLAIM"].sum()
+    yr = valid.join(act, on=["POLICY_NO", "POLICY_YEAR"]).fillna({"ULTIMATE_CLAIM": 0.0})
+    yr = yr.groupby(SEGMENT_KEYS + ["POLICY_YEAR"], dropna=False)[["ULTIMATE_CLAIM", "pure_premium_period"]].sum().reset_index()
+    yr = yr[yr["pure_premium_period"] > 0].assign(AE=lambda d: d["ULTIMATE_CLAIM"] / d["pure_premium_period"])
+    k = cred.k_from_periods(yr, SEGMENT_KEYS, "POLICY_YEAR", "AE", "pure_premium_period",
+                            group=["CLASS_DESC", "POLICY_TYPE_DESC"])[0]
+    _log(cred.describe("segment credibility", k, "SAR of pure premium"))
+    agg["credibility_flag"] = cred.level(cred.weight(agg["pure_premium_period_total"], k))
 
     # Pricing-position label
     def _pos(r):
@@ -275,8 +282,8 @@ def write_report(scored: pd.DataFrame, segments: pd.DataFrame, n_missing_si: int
     port_pure = float(valid["pure_premium_period"].sum())
     port_adequacy = port_charged / port_pure
 
-    # Get most under/overpriced segments among those with at least partial credibility
-    credible = segments[segments["credibility_flag"].isin(["Full", "Partial"])].copy()
+    # Most under/overpriced segments among the high-confidence ones
+    credible = segments[segments["credibility_flag"].eq("High")].copy()
     most_under = credible.nsmallest(5, "adequacy_ratio")
     most_over  = credible.nlargest(5, "adequacy_ratio")
 
@@ -295,7 +302,7 @@ def write_report(scored: pd.DataFrame, segments: pd.DataFrame, n_missing_si: int
         f.write("Interpretation: an adequacy ratio of 1.00 means the portfolio charges exactly its expected ultimate claim cost. ")
         f.write("It does NOT include expenses or profit margin — that comparison lives in the break-even work.\n\n")
 
-        f.write("## Most underpriced segments (with at least Partial credibility)\n\n")
+        f.write("## Most underpriced segments (high confidence)\n\n")
         f.write("| Zone | Class | Type | Policies | Adequacy | vs Pure | Credibility |\n")
         f.write("|---|---|---|---|---|---|---|\n")
         for _, r in most_under.iterrows():
@@ -311,7 +318,7 @@ def write_report(scored: pd.DataFrame, segments: pd.DataFrame, n_missing_si: int
 
         f.write("\n## Segment credibility summary\n\n")
         cred_counts = segments["credibility_flag"].value_counts()
-        for level in ["Full", "Partial", "Low"]:
+        for level in ["High", "Low"]:
             f.write(f"- {level} credibility: {int(cred_counts.get(level, 0))} segments\n")
 
         f.write("\n## Definition-of-done check\n\n")

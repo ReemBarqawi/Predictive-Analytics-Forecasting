@@ -231,6 +231,8 @@ def alert_basis(ep: pd.DataFrame, pp: pd.DataFrame, fc: pd.DataFrame) -> pd.Data
     se_l = np.sqrt(df.SUMSQ_L12) / df.EP_L12
     se_p = np.sqrt(df.SUMSQ_P12) / df.EP_P12.replace(0, np.nan)
     df["TREND_SE_PTS"] = 100 * np.sqrt(se_l ** 2 + se_p ** 2)
+    # 2026-12-16: the latest window's own noise, for step 15's "Monitor only" (own result within chance of target)
+    df["LR_SE_PTS"] = 100 * se_l
 
     cutoff = claims["ACC_DATE"].max().date()
     df["WINDOW_START"] = l_first.to_timestamp().date().isoformat()
@@ -244,7 +246,7 @@ def alert_basis(ep: pd.DataFrame, pp: pd.DataFrame, fc: pd.DataFrame) -> pd.Data
             "EP_L12", "CLAIMS_L12", "CLAIM_COUNT_L12", "EP_P12", "CLAIMS_P12", "CLAIM_COUNT_P12",
             "COMMISSION_L12", "ADMIN_L12", "MODEL_CLAIMS_L12", "CLASS_MODEL_FACTOR",
             "CLASS_LR_L12", "CRED_Z", "CRED_K",
-            "TREND_SE_PTS", "AVG_SEVERITY_L12", "CLASS_AVG_SEVERITY_L12"]
+            "TREND_SE_PTS", "LR_SE_PTS", "AVG_SEVERITY_L12", "CLASS_AVG_SEVERITY_L12"]
     return df.reset_index()[SEG + cols].sort_values(SEG)
 
 

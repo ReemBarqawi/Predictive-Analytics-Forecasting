@@ -294,7 +294,7 @@ in `PRIORITY`; the rule is **provisional, for manager review**:
 
 | Priority | Rule (first match wins) | Group action |
 |---|---|---|
-| 4 Monitor only | claims in the window < `[credibility] full_claims` (30) | None: too few claims to conclude |
+| 4 Monitor only | low confidence, and the In-Year combined ratio is above target by no more than twice its own standard error (compound Poisson, `LR_SE_PTS`; 2026-12-16, was fewer than 30 claims) | None: the excess could be chance |
 | 1 Act now | credibility at or above the low band (`reliability_low`, 0.30) | Per segment: reprice (recommended %), and tighten underwriting when getting worse |
 | 2 Pricing review before renewal | low credibility, outlook above target (`Future Flag`) | Review price manually, confirm with Underwriting |
 | 3 Claims investigation | low credibility, outlook within target or improving | Review large claims; reprice only if the risk changed |
