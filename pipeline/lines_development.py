@@ -30,6 +30,7 @@ import pandas as pd
 from development import reported_share, valuation_quarter
 from settings import S, current_year
 import credibility as cred
+import windows
 
 CAPE_COD_YEARS = 3              # method constants, as step 14
 MIN_TRIANGLE_CLAIMS = 200       # a department with fewer reported claims takes the pooled other-lines pattern
@@ -183,7 +184,14 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
     dept = rates(out, ["DEPARTMENT"])
     long = rates(out, cls_key)
     long_c = blend(long, dept.reindex(long.index.get_level_values("DEPARTMENT")).set_index(long.index))
-    recent = rates(out[out["POLICY_YEAR"].between(cur - CAPE_COD_YEARS + 1, cur)], cls_key).reindex(long.index)
+    # window per department: how many latest years predict the next year's loss ratio best (pipeline/windows.py)
+    n_dep = {}
+    for dep, g in hist.groupby("DEPARTMENT"):
+        y = g.groupby("POLICY_YEAR")[["R", "UC"]].sum().sort_index()
+        n_dep[dep], tab = windows.choose(y["R"] / y["UC"].replace(0, np.nan), y["UC"], fixed=CAPE_COD_YEARS)
+        _log(windows.describe(f"Cape Cod window, {dep}", n_dep[dep], tab))
+    first = out["DEPARTMENT"].map(n_dep).fillna(CAPE_COD_YEARS).rsub(cur + 1)
+    recent = rates(out[(out["POLICY_YEAR"] >= first) & (out["POLICY_YEAR"] <= cur)], cls_key).reindex(long.index)
     recent[["Z_LR", "Z_CR"]] = recent[["Z_LR", "Z_CR"]].fillna(0.0)
     final = blend(recent, long_c)
     out = out.join(final.rename(columns={"LR": "ELR", "CR": "ECR"}), on=cls_key)

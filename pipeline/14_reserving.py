@@ -56,6 +56,7 @@ GROUP = ["CLASS_DESC", "POLICY_TYPE_DESC"]
 # enough to reflect today's book, long enough to be stable.
 CAPE_COD_YEARS = 3
 import credibility as cred
+import windows
 
 
 def _log(m: str) -> None:
@@ -95,7 +96,11 @@ def expected_rates(df: pd.DataFrame, cur_year: int) -> pd.DataFrame:
     """Cape Cod rate (claims per unit of premium used up) per class x policy type, blended toward the portfolio by
     Buhlmann-Straub credibility: Z = premium used / (premium used + K), K from every policy year up to cur_year
     (each class x type's rate relative to the portfolio's that year)."""
-    w = df[(df["POLICY_YEAR"] <= cur_year) & (df["POLICY_YEAR"] > cur_year - CAPE_COD_YEARS)]
+    yr = df[df["POLICY_YEAR"] <= cur_year].assign(USED=lambda d: d["WRITTEN_PREMIUM"] * d["SHARE_CLAIMS_COST"])
+    yr = yr.groupby("POLICY_YEAR")[["RECORDED_TO_VAL", "USED"]].sum().sort_index()
+    n_years, tab = windows.choose(yr["RECORDED_TO_VAL"] / yr["USED"].replace(0, np.nan), yr["USED"], fixed=CAPE_COD_YEARS)
+    _log(windows.describe("Cape Cod window", n_years, tab))
+    w = df[(df["POLICY_YEAR"] <= cur_year) & (df["POLICY_YEAR"] > cur_year - n_years)]
     rows, portfolio = [], {}
     for name, rec, share in (("ELR", "RECORDED_TO_VAL", "SHARE_CLAIMS_COST"),
                              ("ECR", "COUNT_TO_VAL", "SHARE_CLAIM_COUNT")):
@@ -112,7 +117,7 @@ def expected_rates(df: pd.DataFrame, cur_year: int) -> pd.DataFrame:
         rows.append((z * (g["REC"] / g["USED"].replace(0, np.nan)).fillna(port) + (1 - z) * port).rename(name))
         if name == "ELR":
             rows.append(z.rename("CREDIBILITY_Z"))
-            _log(f"expected loss ratio (Cape Cod, policy years {cur_year - CAPE_COD_YEARS + 1}-{cur_year}): "
+            _log(f"expected loss ratio (Cape Cod, policy years {cur_year - n_years + 1}-{cur_year}): "
                  f"portfolio {port:.1%}")
     out = pd.concat(rows, axis=1).reset_index()
     out.attrs["portfolio"] = portfolio

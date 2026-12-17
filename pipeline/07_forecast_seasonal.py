@@ -64,6 +64,7 @@ import premium_drivers
 import basis_premium
 import timesfm_model
 import training_window
+import windows
 
 warnings.filterwarnings("ignore")
 
@@ -176,6 +177,9 @@ def _cape_cod_elr(aqs: pd.PeriodIndex, known: np.ndarray, used: np.ndarray, star
     """Cape Cod expected loss ratio: recorded claims / premium already used up by development
     (premium / factor to ultimate), over the latest CAPE_COD_QUARTERS accident quarters of the
     modelling window."""
+    # Not chosen by pipeline/windows.py (trial 2026-12-17): its latest quarters are barely developed, so the
+    # next-quarter test favoured a short window that followed their noise (Cape Cod 88.9% -> 110.7%) and made the
+    # forecast's own 6- and 12-month claims error worse. The forecast backtest is the right test for it.
     sel = np.where(aqs >= start_q)[0][-CAPE_COD_QUARTERS:]
     den = used[sel].sum()
     return float(known[sel].sum() / den) if den > 0 else np.nan
@@ -647,14 +651,29 @@ def holdout_check(full_history: pd.DataFrame, cohorts: pd.DataFrame, models: lis
 def month_shares(series: pd.Series, origin: pd.Period) -> pd.Series | None:
     """Each calendar month's share of the year, averaged over the last SHAPE_YEARS full 12-month
     blocks up to `origin` (None with fewer than two blocks)."""
-    blocks = []
-    for k in range(SHAPE_YEARS):
+    if windows.mode() != "data":
+        blocks = []
+        for k in range(SHAPE_YEARS):
+            b = series.loc[origin - 12 * (k + 1) + 1:origin - 12 * k]
+            if len(b) == 12 and b.sum() > 0:
+                blocks.append((b / b.sum()).groupby(b.index.month).sum())
+        if len(blocks) < 2:
+            return None
+        s = pd.concat(blocks, axis=1).mean(axis=1)
+        return s / s.sum()
+    blocks, k = [], 0
+    while True:                                   # every full 12-month block back to the start of the series
         b = series.loc[origin - 12 * (k + 1) + 1:origin - 12 * k]
-        if len(b) == 12 and b.sum() > 0:
+        if len(b) < 12:
+            break
+        if b.sum() > 0:
             blocks.append((b / b.sum()).groupby(b.index.month).sum())
+        k += 1
     if len(blocks) < 2:
         return None
-    s = pd.concat(blocks, axis=1).mean(axis=1)
+    blocks = pd.concat(blocks[::-1], axis=1).T.reset_index(drop=True)       # oldest first
+    n, _ = windows.choose(blocks, fixed=SHAPE_YEARS, min_n=2)
+    s = blocks.tail(n).mean(axis=0)
     return s / s.sum()
 
 
@@ -1147,7 +1166,8 @@ def nb_relativity(split) -> tuple[float, pd.DataFrame]:
     if split is None or not getattr(split, "available", False):
         return 1.0, pd.DataFrame()
     cy = current_year()[1]
-    years = list(range(cy - NB_REL_YEARS, cy))
+    years = (list(range(cy - NB_REL_YEARS, cy)) if windows.mode() != "data"
+             else list(range(int(split.p["POLICY_EFFECTIVE_DATE"].dt.year.min()), cy)))
     p = split.p[split.p["POLICY_EFFECTIVE_DATE"].dt.year.isin(years) & (split.p["W"] >= split.first_classified)]
     c = pd.read_csv(FACTS_DIR / "fact_claim.csv", usecols=["POLICY_NO", "POLICY_YEAR", "ULTIMATE_CLAIM"],
                     low_memory=False)
@@ -1164,6 +1184,10 @@ def nb_relativity(split) -> tuple[float, pd.DataFrame]:
     if len(yearly) < 2:
         return 1.0, yearly.reset_index()
     yearly["RELATIVITY"] = yearly["N_CL"] / yearly["EXPECTED"]
+    if windows.mode() == "data":                  # how many latest years predict the next one best
+        n, tab = windows.choose(yearly["RELATIVITY"], yearly["EXPECTED"], fixed=NB_REL_YEARS, min_n=2)
+        _log(windows.describe("new-business relativity window", n, tab))
+        yearly = yearly.tail(n)
     pooled = yearly["N_CL"].sum() / yearly["EXPECTED"].sum()
     se = yearly["RELATIVITY"].std(ddof=1) / np.sqrt(len(yearly))
     d = pooled - 1

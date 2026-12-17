@@ -50,6 +50,7 @@ from large_claims import above, line_caps
 from lines_development import MIN_CAP_CLAIMS, develop
 import recoveries
 import credibility as credmod
+import windows
 import basis_premium
 from settings import S, current_year
 
@@ -202,7 +203,11 @@ def paths(m: pd.DataFrame, years_used: list[int], origin: int, rates: pd.Series 
     """12 months (January to December) after `origin` for one class, each candidate. `m` is the class's months."""
     used = [y for y in years_used if y <= origin]
     last = m[m["YEAR"] == used[-1]].set_index(m.loc[m["YEAR"] == used[-1], "MONTH"].dt.month).reindex(range(1, 13)).fillna(0.0)
-    pat_years = used[-PATTERN_YEARS:]
+    yp = m[m["YEAR"].isin(used)].groupby([m["YEAR"], m["MONTH"].dt.month])["PREMIUM"].sum().unstack().reindex(
+        index=used, columns=range(1, 13)).fillna(0.0)
+    yp = yp[yp.sum(axis=1) > 0]
+    n, _ = windows.choose(yp.div(yp.sum(axis=1), axis=0), fixed=PATTERN_YEARS)
+    pat_years = used[-n:] if windows.mode() == "data" and n else used[-PATTERN_YEARS:]
     pat = m[m["YEAR"].isin(pat_years)].groupby(m["MONTH"].dt.month)["PREMIUM"].sum().reindex(range(1, 13)).fillna(0.0)
     shares = pat / pat.sum() if pat.sum() > 0 else pd.Series(1 / 12, index=range(1, 13))
     out = {"same months last year": last["PREMIUM"].to_numpy(),

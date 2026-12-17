@@ -75,6 +75,15 @@ fetch_batch_rows = 50000
 ultimate_method = "incurred"
 as_of_date = ""               # valuation date "YYYY-MM-DD"; empty = latest accident date in the claims extract
 
+[history]
+# How many latest years an estimate averages over (pipeline/windows.py), 2026-12-17:
+#   "data"  = each step's documented default (3 years) is kept unless the company's own history shows another window
+#             predicting the next year better by more than 2 standard errors (Cape Cod loss ratio in steps 14 and
+#             lines_development per department, month shape and new-business relativity in step 07, other lines'
+#             month pattern in step 22). The forecast's 12-quarter development window stays fixed (see step 07).
+#   "fixed" = the defaults, untested
+windows = "data"
+
 [pricing]
 # [DECIDED FOR THE DEMO, NEEDS MANAGER REVIEW: docs/TASK_PLAN.md decision 9]
 # Expected claims for the current year and for pricing.
