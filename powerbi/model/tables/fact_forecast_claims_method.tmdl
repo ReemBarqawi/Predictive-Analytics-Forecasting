@@ -40,9 +40,13 @@ table fact_forecast_claims_method
 				    Types = {{"METHOD", type text}, {"ERROR", type number}, {"STD_ERROR", type number}, {"N_ORIGINS", type number}, {"CHOSEN", type logical}},
 				    Names = List.Transform(Types, each _{0}),
 				    File = "02_facts\fact_forecast_claims_method.csv",
-				    Exists = not (try Binary.Length(File.Contents(DataFolder & File)))[HasError],
-				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(File.Contents(DataFolder & File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
+				    Exists = not (try Binary.Length(DataFile(File)))[HasError],
+				    Read = if Exists then Table.SelectColumns(Table.PromoteHeaders(Csv.Document(DataFile(File), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]), [PromoteAllScalars=true]), Names, MissingField.Error) else #table(Names, {}),
 				    Typed = Table.TransformColumnTypes(Read, Types, "en-US")
 				in
 				    Typed
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
 

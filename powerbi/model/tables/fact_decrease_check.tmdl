@@ -1,0 +1,179 @@
+table fact_decrease_check
+	lineageTag: 4de946b0-f8f3-4a63-a270-76b4777bdfb8
+
+	column BOOK
+		dataType: string
+		lineageTag: aa758fd3-3802-4064-be33-b6500510c40e
+		summarizeBy: none
+		sourceColumn: BOOK
+
+		annotation SummarizationSetBy = Automatic
+
+	column ZONE
+		dataType: string
+		lineageTag: 4ce22e61-01aa-40a0-961f-d668c54566f2
+		summarizeBy: none
+		sourceColumn: ZONE
+
+		annotation SummarizationSetBy = Automatic
+
+	column CLASS_DESC
+		dataType: string
+		lineageTag: 6e455e6c-886b-40e2-bfc4-4368cec13b2b
+		summarizeBy: none
+		sourceColumn: CLASS_DESC
+
+		annotation SummarizationSetBy = Automatic
+
+	column POLICY_TYPE_DESC
+		dataType: string
+		lineageTag: dd705dcb-fe2a-4ba6-9172-0bfa19146275
+		summarizeBy: none
+		sourceColumn: POLICY_TYPE_DESC
+
+		annotation SummarizationSetBy = Automatic
+
+	column segment_id
+		dataType: string
+		lineageTag: 261833eb-c573-4c29-bf24-bd368472a4ae
+		summarizeBy: none
+		sourceColumn: segment_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column policies
+		dataType: double
+		lineageTag: 9d5ac52e-2d5d-4700-93fd-fa5b4a3f7357
+		summarizeBy: sum
+		sourceColumn: policies
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_combined_ratio
+		dataType: double
+		lineageTag: 757a7566-b6cb-4339-8749-06c038c524f0
+		summarizeBy: sum
+		sourceColumn: nochange_combined_ratio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column nochange_profit
+		dataType: double
+		lineageTag: d9c1cd36-86b4-451a-8dca-5dc97b8ed0a1
+		summarizeBy: sum
+		sourceColumn: nochange_profit
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column deepest_decrease
+		dataType: double
+		lineageTag: 1f60efca-04f3-4c38-a2ed-42e95356baba
+		summarizeBy: sum
+		sourceColumn: deepest_decrease
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column eligible_grow
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 3b01af04-2433-4ef7-b143-7059839d4e18
+		summarizeBy: none
+		sourceColumn: eligible_grow
+
+		annotation SummarizationSetBy = Automatic
+
+	column over_target
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 383b2eab-6453-4b83-9e61-f4705288e336
+		summarizeBy: none
+		sourceColumn: over_target
+
+		annotation SummarizationSetBy = Automatic
+
+	column k_needed_grow
+		dataType: double
+		lineageTag: e6497b2d-4caf-4b3b-82f0-ede234c1842c
+		summarizeBy: sum
+		sourceColumn: k_needed_grow
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column k_needed_target
+		dataType: double
+		lineageTag: 2044dab0-d250-4a76-8b74-2a6d49e08d13
+		summarizeBy: sum
+		sourceColumn: k_needed_target
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column customers_needed
+		dataType: double
+		lineageTag: b00efa6a-a955-4683-a097-043f29c54aaa
+		summarizeBy: sum
+		sourceColumn: customers_needed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column customers_given
+		dataType: double
+		lineageTag: 2cf0e867-aac6-4c35-865e-675c9e31f37b
+		summarizeBy: sum
+		sourceColumn: customers_given
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column claims_cut_needed
+		dataType: double
+		lineageTag: 94b9a4ee-5bef-413c-b439-5d1dc121ad26
+		summarizeBy: sum
+		sourceColumn: claims_cut_needed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column claims_cut_given
+		dataType: double
+		lineageTag: cccf69c6-a59a-40e3-9ef0-4df69f576235
+		summarizeBy: sum
+		sourceColumn: claims_cut_given
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fact_decrease_check = m
+		mode: import
+		source =
+				let
+				    // P1-9 decrease check, one row per credible segment (step 09). "inf" = no price reaction is enough: loaded as blank
+				    Types = {{"BOOK", type text}, {"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"segment_id", type text}, {"policies", type number}, {"nochange_combined_ratio", type number}, {"nochange_profit", type number}, {"deepest_decrease", type number}, {"eligible_grow", type logical}, {"over_target", type logical}, {"k_needed_grow", type number}, {"k_needed_target", type number}, {"customers_needed", type number}, {"customers_given", type number}, {"claims_cut_needed", type number}, {"claims_cut_given", type number}},
+				    Source = Csv.Document(DataFile("02_facts\fact_decrease_check.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"No inf" = Table.ReplaceValue(#"By Name", each _, null, (v, o, n) => if v = "inf" or v = "" then n else v, {"k_needed_grow", "k_needed_target", "customers_needed", "customers_given", "claims_cut_needed", "claims_cut_given"}),
+				    #"Changed Type" = Table.TransformColumnTypes(#"No inf", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

@@ -3,6 +3,7 @@ table 'SL Case'
 	lineageTag: 4eeab4d3-dc0e-41c3-a140-787dd3f92123
 
 	column 'Scenario price reaction'
+		lineageTag: 8ffb93b3-33ef-4e86-92be-a8f89aaaf7c0
 		isNameInferred
 		sourceColumn: [Scenario price reaction]
 

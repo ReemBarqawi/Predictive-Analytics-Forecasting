@@ -47,6 +47,7 @@ import pandas as pd
 from settings import S, current_year
 from development import TRIANGLES, reported_share, valuation_quarter
 from large_claims import above, claim_list, motor_caps, share_check, spread
+import basis_premium
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 KEYS = SEG + ["POLICY_YEAR"]
@@ -192,7 +193,24 @@ def large_part(full: pd.DataFrame, cur_year: int, cutoff) -> None:
         f"{k} {v.LARGE_CLAIMS:,.1f}M ({v.LARGE_SPREAD:,.1f}M)" for k, v in yr.loc[cur_year - 4:cur_year].iterrows()))
 
 
+def basis_written_premium() -> pd.Series:
+    """WRITTEN_PREMIUM as the basis shows it (after commission on the loss basis), per segment x policy year."""
+    ep = basis_premium.read_basis_csv(S.facts_dir / "fact_earned_premium.csv", usecols=KEYS + ["EARNED_PREMIUM"])
+    return ep.groupby(KEYS)["EARNED_PREMIUM"].sum()
+
+
+def to_basis(df: pd.DataFrame, wp: pd.Series) -> pd.DataFrame:
+    """The output's WRITTEN_PREMIUM back to the basis; the claims, worked out on full premium, stay."""
+    if basis_premium.is_full_view():
+        df["WRITTEN_PREMIUM"] = pd.MultiIndex.from_frame(df[KEYS]).map(wp).to_numpy()
+        df["WRITTEN_PREMIUM"] = df["WRITTEN_PREMIUM"].fillna(0.0)
+    return df
+
+
 def main() -> None:
+    # basis_premium.py: the Cape Cod rate is claims per riyal of FULL premium on both bases, so the claims still to
+    # come do not depend on how premium is shown; ELR / ECR are per riyal of full premium
+    basis_premium.full_view()
     cutoff, cur_year = current_year()
     paths = {c: S.raw_dir / f"{n}.parquet" for c, (n, _) in TRIANGLES.items()} if S.raw_dir else {}
     developed = bool(paths) and all(p.exists() for p in paths.values())
@@ -215,6 +233,11 @@ def main() -> None:
     assert (df["STILL_TO_COME"] >= -1e-6).all(), "ultimate below reported"
     assert abs(df["REPORTED_CLAIMS"].sum() - rec["REPORTED_CLAIMS"].sum()) < 1.0, "recorded claims lost in the join"
 
+    wp = basis_written_premium()
+    df = to_basis(df, wp)
+    large = S.facts_dir / "fact_claims_large.csv"
+    if basis_premium.is_full_view() and large.exists():
+        to_basis(basis_premium.read_basis_csv(large), wp).to_csv(large, index=False, encoding="utf-8")
     out = S.facts_dir / "fact_claims_ultimate.csv"
     df.to_csv(out, index=False, encoding="utf-8")
     _log(f"wrote {out.name} ({len(df)} rows)")

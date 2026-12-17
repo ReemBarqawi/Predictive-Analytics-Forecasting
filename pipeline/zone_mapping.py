@@ -225,3 +225,77 @@ def with_office_location(dim_zone):
     geo = pd.DataFrame([map_office_to_zone(o) for o in dim_zone["OFFICE_NAME"]],
                        columns=["OFFICE_NAME", "LATITUDE", "LONGITUDE", "LOCATION_BASIS"])
     return dim_zone.merge(geo.drop_duplicates("OFFICE_NAME"), on="OFFICE_NAME", how="left")
+
+
+# --------------------------------------------------------------------------
+# Rows whose office is not known (plan 6a)
+# --------------------------------------------------------------------------
+UNSPECIFIED = "Unspecified"      # office and zone of a row whose office is not known (e.g. a claim that matched no policy)
+
+# The files Power BI links to a zone: the ZONE (or, for claims, OFFICE_NAME) column of each. dim_zone lists
+# "Unspecified" only when one of them uses it, so a slicer never offers an empty "Unspecified".
+REPORT_ZONE_FILES = [
+    "fact_segment_performance_by_year.csv", "fact_line_segment_performance_by_year.csv",
+    "fact_claims_large.csv", "fact_line_claims_large.csv", "fact_safe_zone.csv",
+    "fact_policy_pricing_report.csv", "fact_line_policy_report.csv", "fact_earned_premium.csv",
+    "fact_lever_allocation.csv", "fact_alerts.csv", "fact_optimal_scenarios.csv", "fact_scenario_results.csv",
+    "fact_alert_basis.csv", "fact_line_alert_basis.csv",
+    "fact_claim_report.csv", "fact_line_claim_report.csv"]
+
+
+def office_from_policy_number(claims, policies):
+    """Fill the office of a claim that has none from its policy number. A claim whose policy-year matched no policy
+    can still carry a policy number the company wrote in another year; when every year of that number has the same
+    office, the claim takes it. Returns the claims and how many were filled."""
+    import pandas as pd
+    if "OFFICE_NAME" not in claims or "OFFICE_NAME" not in policies:
+        return claims, 0
+    offices = policies.dropna(subset=["OFFICE_NAME"]).groupby("POLICY_NO")["OFFICE_NAME"].agg(["first", "nunique"])
+    one = offices.loc[offices["nunique"] == 1, "first"]
+    missing = claims["OFFICE_NAME"].isna()
+    filled = claims.loc[missing, "POLICY_NO"].map(one)
+    claims.loc[missing, "OFFICE_NAME"] = filled
+    return claims, int(filled.notna().sum())
+
+
+def report_uses_unspecified(facts_dir) -> bool:
+    """True when any file Power BI links to a zone has a row filed under "Unspecified"."""
+    import pandas as pd
+    for name in REPORT_ZONE_FILES:
+        path = facts_dir / name
+        if not path.exists():
+            continue
+        cols = pd.read_csv(path, nrows=0).columns
+        col = "ZONE" if "ZONE" in cols else "OFFICE_NAME" if "OFFICE_NAME" in cols else None
+        if col and any((chunk[col] == UNSPECIFIED).any() for chunk in
+                       pd.read_csv(path, usecols=[col], dtype=str, chunksize=1_000_000)):
+            return True
+    return False
+
+
+def with_unspecified(dim_zone, used: bool):
+    """dim_zone with one "Unspecified" office (zone and region "Unspecified", no location) when `used`, without it
+    otherwise."""
+    import pandas as pd
+    rest = dim_zone[dim_zone["OFFICE_NAME"] != UNSPECIFIED]
+    if not used:
+        return rest.reset_index(drop=True)
+    row = {"OFFICE_NAME": UNSPECIFIED, "CITY": "Unknown", "REGION": UNSPECIFIED, "ZONE": UNSPECIFIED,
+           "LOCATION_BASIS": "Office not known"}
+    return pd.concat([rest, pd.DataFrame([row])], ignore_index=True)
+
+
+def with_line_offices(dim_zone, raw_dir):
+    """dim_zone with the offices only the other lines use (sql/lines_policies.sql), mapped like motor's, so their
+    claims link to a zone instead of (Blank). Motor's own rows are kept as they are."""
+    import pandas as pd
+    path = raw_dir / "lines_policies.parquet" if raw_dir else None
+    import pyarrow.parquet as pq
+    if path is None or not path.exists() or "OFFICE_NAME" not in pq.read_schema(path).names:
+        return dim_zone
+    names = pd.read_parquet(path, columns=["OFFICE_NAME"])["OFFICE_NAME"].dropna().unique()
+    new = [o for o in names if o not in set(dim_zone["OFFICE_NAME"])]
+    if not new:
+        return dim_zone
+    rows = pd.DataFrame([map_office_to_zone(o) for o in new])
+    return pd.concat([dim_zone, rows[[c for c in dim_zone.columns if c in rows.columns]]], ignore_index=True)

@@ -117,6 +117,19 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
     policies=True also returns `p` with each policy's still-to-come claims and count (IBNR, IBNR_COUNT: premium x
     its class's expected rate x the share of its cover not yet recorded), for monthly views (step 22)."""
     cutoff, cur = current_year()
+    # basis_premium.py (2026-12-16): the expected rates are per riyal of FULL premium on both bases, so the claims
+    # still to come do not depend on how premium is shown. PREMIUM in the result stays the basis's.
+    import basis_premium
+    shown, shown_pol = p.groupby(KEY)["TOTAL_PREMIUM"].sum(), p["TOTAL_PREMIUM"]
+    changed = basis_premium.active() and not basis_premium.is_full_view() and "COMMISSION" in p
+    if changed:
+        p = p.assign(TOTAL_PREMIUM=p["TOTAL_PREMIUM"] + p["COMMISSION"].fillna(0.0))
+
+    def shown_premium(o: pd.DataFrame) -> pd.DataFrame:
+        if changed:
+            o["PREMIUM"] = pd.MultiIndex.from_frame(o[KEY]).map(shown).to_numpy()
+            o["PREMIUM"] = o["PREMIUM"].fillna(0.0)
+        return o
     rec = c.groupby(KEY).agg(RECORDED=("INCURRED", "sum"), COUNT=("CLM_NO", "size"))
     out = p.groupby(KEY).agg(PREMIUM=("TOTAL_PREMIUM", "sum")).join(rec, how="outer").fillna(0.0)
     last_q = valuation_quarter(cutoff)
@@ -126,8 +139,8 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
             _log("no class's triangle reconciles with its claims: not developed")
         out["RECORDED_TO_VAL"], out["ULTIMATE"], out["ULTIMATE_COUNT"] = out["RECORDED"], out["RECORDED"], out["COUNT"]
         out["SHARE_COST"], out["ELR"], out["BASIS"] = 1.0, np.nan, "incurred to date, not developed (no triangles)"
-        out = out.reset_index()
-        return (out, p.assign(IBNR=0.0, IBNR_COUNT=0.0)) if policies else out
+        out = shown_premium(out.reset_index())
+        return (out, p.assign(IBNR=0.0, IBNR_COUNT=0.0, TOTAL_PREMIUM=shown_pol)) if policies else out
     p = p.copy()
     for m in ("COST", "COUNT"):
         p[f"SHARE_{m}"] = _expected_share(p, shares[m], last_q) * p["TOTAL_PREMIUM"]
@@ -183,6 +196,7 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
     _log(f"valuation {last_q}: " + ", ".join(f"{yr} {r.RECORDED / 1e6:,.1f}M -> {r.ULTIMATE / 1e6:,.1f}M"
                                              for yr, r in y.loc[cur - 3:cur].iterrows()))
     out = out.drop(columns=["USED_C", "USED_N"])
+    out = shown_premium(out)
     if not policies:
         return out
     rate = out.groupby(cls_key)[["ELR", "ECR"]].first()
@@ -191,6 +205,7 @@ def develop(p: pd.DataFrame, c: pd.DataFrame, policies: bool = False):
     for m, r, col in (("COST", "ELR", "IBNR"), ("COUNT", "ECR", "IBNR_COUNT")):
         share = (p[f"SHARE_{m}"] / prem.where(prem > 0)).fillna(1.0).clip(0, 1)
         p[col] = np.where(prem > 0, prem * p[r] * (1 - share), 0.0)
+    p["TOTAL_PREMIUM"] = shown_pol
     return out, p.drop(columns=["SHARE_COST", "SHARE_COUNT", "ELR", "ECR"])
 
 

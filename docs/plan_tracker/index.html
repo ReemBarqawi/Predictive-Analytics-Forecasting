@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm work tool, a checklist that answers "what is still open" at a glance
+   IDEA: an atlas plate of the plan: one strip per group on a shared progress axis
+   PICTURE: the progress strip at the top (done vs open per group), then the checklist itself
+   COLOUR and TYPE: deep sea ground, sky for progress, white text, signal pink for in-progress; Hanken Grotesk
+   LAYOUT: one column up to 980px, sticky filter row, groups stacked, add form at the end */
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f2f50;--line:#1d4268;--ink:#ffffff;--dim:#a9c1d9;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7be0b0}
+:root[data-theme=light]{color-scheme:light;--bg:#0a2540}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+h1{font-weight:300;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--dim);margin:0 0 22px}
+.plate{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;margin-bottom:22px}
+.big{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;margin-bottom:14px}
+.big b{font-size:clamp(30px,5vw,44px);font-weight:300;display:block;line-height:1}
+.big span{color:var(--dim);font-size:14px}
+.strip{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:0 0 10px;font-size:14px}
+.bar{height:12px;border-radius:6px;background:#1b3d62;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--sky);transition:width .4s}
+.strip .n{text-align:right;color:var(--dim);white-space:nowrap}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;align-items:center}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:0 16px;height:40px;font:inherit;font-size:15px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600}
+input[type=search],input[type=text],select{height:44px;border-radius:10px;border:1px solid var(--line);background:#0c2a49;color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+input[type=search]{flex:1 1 200px}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.grp{margin-top:26px}
+.grp h2{font-size:20px;font-weight:600;margin:0 0 8px;display:flex;justify-content:space-between;gap:12px}
+.grp h2 small{color:var(--dim);font-weight:400;font-size:14px;white-space:nowrap}
+.grp p.gnote{color:var(--dim);font-size:14px;margin:-4px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:start;padding:10px 4px;border-top:1px solid var(--line)}
+li .box{width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+li input[type=checkbox]{width:22px;height:22px;accent-color:var(--sky);cursor:pointer;margin:0}
+.t{font-weight:600}
+.code{display:inline-block;font-size:13px;padding:1px 8px;border-radius:6px;background:#1b3d62;color:var(--sky);margin-right:6px;font-weight:600;white-space:nowrap}
+.d{color:var(--dim);font-size:14px;margin-top:2px}
+.when{color:var(--ok);font-size:13px;margin-top:2px}
+li.done .t{text-decoration:line-through;text-decoration-color:var(--dim);color:var(--dim)}
+li.prog .code{background:var(--pink);color:#fff}
+.del{border:0;background:transparent;color:var(--dim);font:inherit;font-size:13px;height:44px;padding:0 8px;cursor:pointer;border-radius:8px}
+.del:hover{color:var(--pink)}
+.add{margin-top:34px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,12em) auto}
+.add h3{grid-column:1/-1;margin:0;font-size:17px;font-weight:600}
+.add button{height:44px;border-radius:10px;border:0;background:var(--sky);color:#0a2540;font:inherit;font-weight:700;padding:0 18px;cursor:pointer}
+.acts{display:flex;gap:2px}
+li.editing{grid-template-columns:minmax(0,1fr)}
+.ed{display:grid;gap:8px;grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(0,12em)}
+.ed textarea{grid-column:1/-1;min-height:64px;border-radius:10px;border:1px solid var(--line);background:#0c2a49;color:var(--ink);font:inherit;font-size:16px;padding:8px 12px;resize:vertical}
+.ed .row{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ed .save{height:44px;border-radius:10px;border:0;background:var(--sky);color:#0a2540;font:inherit;font-weight:700;padding:0 18px;cursor:pointer}
+.ed .cancel{height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:0 16px;cursor:pointer}
+.ed label{display:flex;gap:8px;align-items:center;color:var(--dim);font-size:14px}
+.ed input[type=checkbox]{width:20px;height:20px;accent-color:var(--sky)}
+@media(max-width:600px){.ed{grid-template-columns:minmax(0,1fr)}}
+.msg{color:var(--pink);font-size:14px;min-height:1.4em;margin:8px 0 0}
+.empty{color:var(--dim);padding:16px 4px;border-top:1px solid var(--line)}li.empty{display:block}
+@media(max-width:600px){.strip{grid-template-columns:minmax(0,7em) minmax(0,1fr) 4em}.add{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Plan tracker</h1>
+  <p class="sub">Improvement plan v2. Tick an item when it is finished, or Edit it to change its text, group or notes; everything is saved and Claude reads it.</p>
+  <section class="plate" aria-label="Progress">
+    <div class="big"><div><b id="nOpen">–</b><span>open</span></div><div><b id="nDone">–</b><span>done</span></div><div><b id="nPct">–</b><span>of the plan finished</span></div></div>
+    <div id="strips"></div>
+  </section>
+  <div class="tools" role="toolbar" aria-label="Filter">
+    <button class="chip" data-f="open" aria-pressed="true">Open</button>
+    <button class="chip" data-f="done" aria-pressed="false">Done</button>
+    <button class="chip" data-f="all" aria-pressed="false">All</button>
+    <input type="search" id="q" placeholder="Search items" aria-label="Search items">
+  </div>
+  <p class="msg" id="msg" role="status">Loading the plan…</p>
+  <div id="list"></div>
+  <form class="add" id="addForm">
+    <h3>Add an item</h3>
+    <input type="text" id="aCode" placeholder="Code" aria-label="Code (optional)" maxlength="12">
+    <input type="text" id="aTitle" placeholder="What needs doing" aria-label="Item" required maxlength="200">
+    <select id="aGroup" aria-label="Group"></select>
+    <button type="submit">Add</button>
+  </form>
+</div>
+<script>
+{
+const GROUPS = [
+  ["progress", "In progress", "Started, not committed or not switched on"],
+  ["p1", "Priority 1", ""],
+  ["fix", "Smaller fixes", ""],
+  ["wait", "Waiting on others", "Manager, DBA, finance, actuary"],
+  ["later", "Later", "Priority 2 and 3"]
+];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const $ = id => document.getElementById(id);
+let items = [], filter = "open", query = "", col = null, busy = new Set(), confirmDel = null, editing = null;
+
+$("aGroup").innerHTML = GROUPS.map(g => `<option value="${g[0]}">${g[1]}</option>`).join("");
+
+function render() {
+  const done = items.filter(i => i.done).length, all = items.length;
+  $("nOpen").textContent = all - done; $("nDone").textContent = done;
+  $("nPct").textContent = all ? Math.round(done / all * 100) + "%" : "–";
+  $("strips").innerHTML = GROUPS.map(([k, name]) => {
+    const g = items.filter(i => i.group === k), d = g.filter(i => i.done).length;
+    const w = g.length ? d / g.length * 100 : 0;
+    return `<div class="strip"><span>${name}</span><div class="bar" role="img" aria-label="${d} of ${g.length} done"><i style="width:${w}%"></i></div><span class="n">${d} / ${g.length}</span></div>`;
+  }).join("");
+  const q = query.trim().toLowerCase();
+  const show = i => (filter === "all" || (filter === "done") === !!i.done) &&
+    (!q || (i.code + " " + i.title + " " + (i.detail || "")).toLowerCase().includes(q));
+  $("list").innerHTML = GROUPS.map(([k, name, note]) => {
+    const g = items.filter(i => i.group === k && show(i))
+      .sort((a, b) => (a.done - b.done) || (a.order ?? 999) - (b.order ?? 999) || String(a.title).localeCompare(b.title));
+    const total = items.filter(i => i.group === k), open = total.filter(i => !i.done).length;
+    if (!g.length && (q || filter !== "all")) return "";
+    return `<section class="grp"><h2>${name}<small>${open} open of ${total.length}</small></h2>${note ? `<p class="gnote">${note}</p>` : ""}<ul>${
+      g.length ? g.map(row).join("") : `<li class="empty">Nothing here.</li>`}</ul></section>`;
+  }).join("") || `<p class="empty">No items match.</p>`;
+}
+function editRow(i) {
+  const opts = GROUPS.map(g => `<option value="${g[0]}" ${g[0] === i.group ? "selected" : ""}>${g[1]}</option>`).join("");
+  return `<li class="editing"><form class="ed" data-edit="${esc(i.id)}">
+    <input type="text" name="code" value="${esc(i.code)}" placeholder="Code" aria-label="Code" maxlength="12">
+    <input type="text" name="title" value="${esc(i.title)}" placeholder="What needs doing" aria-label="Item" required maxlength="200">
+    <select name="group" aria-label="Group">${opts}</select>
+    <textarea name="detail" placeholder="Details, notes, next step" aria-label="Details" maxlength="2000">${esc(i.detail)}</textarea>
+    <div class="row"><label><input type="checkbox" name="done" ${i.done ? "checked" : ""}> Done</label>
+      ${i.done ? `<label>on <input type="text" name="doneOn" value="${esc(i.doneOn || today())}" aria-label="Done on" maxlength="10" style="width:8.5em"></label>` : ""}
+      <span style="flex:1"></span><button type="button" class="cancel" data-cancel="1">Cancel</button><button type="submit" class="save">Save</button></div>
+  </form></li>`;
+}
+function row(i) {
+  if (editing === i.id) return editRow(i);
+  const cls = [i.done ? "done" : "", i.group === "progress" && !i.done ? "prog" : ""].join(" ");
+  const ask = confirmDel === i.id;
+  return `<li class="${cls}"><label class="box"><input type="checkbox" data-tick="${esc(i.id)}" ${i.done ? "checked" : ""} ${busy.has(i.id) ? "disabled" : ""} aria-label="Done: ${esc(i.title)}"></label>
+    <div><div class="t">${i.code ? `<span class="code">${esc(i.code)}</span>` : ""}${esc(i.title)}</div>
+    ${i.detail ? `<div class="d">${esc(i.detail)}</div>` : ""}${i.done && i.doneOn ? `<div class="when">Done ${esc(i.doneOn)}</div>` : ""}</div>
+    <div class="acts"><button class="del" data-ed="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">Edit</button><button class="del" data-del="${esc(i.id)}" aria-label="Remove ${esc(i.title)}">${ask ? "Sure? Remove" : "Remove"}</button></div></li>`;
+}
+
+document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f; document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b)); render();
+}));
+$("q").addEventListener("input", e => { query = e.target.value; render(); });
+
+$("list").addEventListener("change", async e => {
+  const id = e.target.dataset.tick; if (!id || !col) return;
+  const done = e.target.checked; busy.add(id); render();
+  try { await col.doc(id).update(done ? { done: true, doneOn: today() } : { done: false, doneOn: null }); $("msg").textContent = ""; }
+  catch (err) { $("msg").textContent = "Could not save that tick (" + (err && err.code || "error") + ")."; }
+  busy.delete(id); render();
+});
+$("list").addEventListener("submit", async e => {
+  const f = e.target, id = f.dataset.edit; if (!id) return;
+  e.preventDefault(); if (!col) return;
+  const v = n => (f.elements[n] ? f.elements[n].value.trim() : "");
+  const done = f.elements.done.checked;
+  const doneOn = done ? (/^\d{4}-\d{2}-\d{2}$/.test(v("doneOn")) ? v("doneOn") : today()) : null;
+  if (!v("title")) { f.elements.title.focus(); return; }
+  const data = { code: v("code"), title: v("title"), detail: v("detail"), group: v("group"), done, doneOn };
+  f.querySelector(".save").disabled = true;
+  try { await col.doc(id).update(data); editing = null; $("msg").textContent = ""; render(); }
+  catch (err) { f.querySelector(".save").disabled = false; $("msg").textContent = "Could not save the change (" + (err && err.code || "error") + ")."; }
+});
+$("list").addEventListener("click", async e => {
+  const ds = e.target.dataset || {};
+  if (ds.cancel) { editing = null; render(); return; }
+  if (ds.ed) { editing = ds.ed; confirmDel = null; render(); const f = document.querySelector(`form[data-edit="${CSS.escape(ds.ed)}"]`); if (f) f.elements.title.focus(); return; }
+  const id = ds.del; if (!id || !col) return;
+  if (confirmDel !== id) { confirmDel = id; render(); return; }
+  confirmDel = null;
+  try { await col.doc(id).delete(); } catch (err) { $("msg").textContent = "Could not remove it (" + (err && err.code || "error") + ")."; }
+});
+$("addForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!col) return;
+  const title = $("aTitle").value.trim(); if (!title) return;
+  const data = { code: $("aCode").value.trim(), title, detail: "", group: $("aGroup").value, done: false, doneOn: null, order: 900, source: "added", added: today() };
+  try { await col.add(data); $("aTitle").value = ""; $("aCode").value = ""; $("msg").textContent = ""; }
+  catch (err) { $("msg").textContent = err && err.code === "quota_exceeded" ? "The tracker is full; remove some done items." : "Could not add it (" + (err && err.code || "error") + ")."; }
+});
+
+render();
+(async () => {
+  const db = window.claude && typeof window.claude.use === "function" ? await window.claude.use("db") : null;
+  if (!db) { $("msg").textContent = "Open this page on claude.ai while signed in to see and tick the plan."; return; }
+  col = db.collection("items");
+  const timer = setTimeout(() => { $("msg").textContent = items.length ? "Showing saved items; they may be out of date." : "The plan can't be reached yet."; }, 10000);
+  col.onSnapshot(snap => {
+    items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!snap.metadata.fromCache) { clearTimeout(timer); $("msg").textContent = items.length ? "" : "No items yet."; }
+    if (editing && !items.some(i => i.id === editing)) editing = null;
+    if (!editing) render();   // keep what is being typed; the list catches up on Save or Cancel
+  }, err => { clearTimeout(timer); $("msg").textContent = "The plan stopped updating (" + err.code + "). Reload the page."; });
+})();
+}
+</script>
+</body>
+</html>

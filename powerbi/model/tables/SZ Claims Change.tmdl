@@ -1,4 +1,4 @@
-/// Rows of the Safe Zone map: claims cost change applied to the engine's expected claims, taken from the What-If claims inflation range every 5 pts. Disconnected; the Deneb map cross-filters it.
+/// Rows of the Safe Zone map: claims cost change applied to the engine's expected claims, taken from the What-If claims inflation range every 5 pts, plus one marker row the map places at its exact value: 11 = the What-If choice's claims cost change (frequency trend and inflation; per segment with a plan). Measures read it through [SZ Claims Value]. Disconnected; the Deneb map cross-filters it.
 table 'SZ Claims Change'
 	lineageTag: 30a7b046-5443-46c4-b59a-2aca25f7f5be
 
@@ -10,8 +10,12 @@ table 'SZ Claims Change'
 	partition 'SZ Claims Change' = calculated
 		mode: import
 		source =
-				FILTER (
-				    SELECTCOLUMNS ( 'WI Claims Inflation', "Claims change", 'WI Claims Inflation'[Claims inflation] ),
-				    MOD ( ROUND ( [Claims change] * 100, 0 ), 5 ) = 0
+				UNION (
+				    FILTER (
+				        SELECTCOLUMNS ( 'WI Claims Inflation', "Claims change", 'WI Claims Inflation'[Claims inflation] ),
+				        MOD ( ROUND ( [Claims change] * 100, 0 ), 5 ) = 0
+				    ),
+				    -- marker, not a value: 11 = What-If choice
+				    { 11 }
 				)
 

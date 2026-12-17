@@ -30,7 +30,7 @@ import pandas as pd
 import exposure
 from contract import CLAIMS, POLICIES
 from settings import ROOT, S, is_motor, valuation_date, commission_expense, premium_after_commission, admin_rate
-from zone_mapping import map_office_to_zone, with_office_location
+from zone_mapping import UNSPECIFIED, map_office_to_zone, office_from_policy_number, with_line_offices, with_office_location, with_unspecified
 
 TEMPLATE_DIR = ROOT / "SYNTHETIC_DSS_DATA"      # column layout Power BI expects
 report: list[str] = []
@@ -65,6 +65,7 @@ def check_contract(df: pd.DataFrame, contract: dict, name: str) -> pd.DataFrame:
 # Columns the real data adds beyond the synthetic template, kept after the template's columns
 EXTRA_COLUMNS = {"fact_policy": ["VEHICLE_AGE_BAND", "DRIVER_AGE_BAND", "CLASS_OF_USE", "PRIOR_CLAIMS",
                                  "CARS", "CAR_YEARS", "CARS_SOURCE"],   # plan H1 (pipeline/exposure.py)
+                 "fact_earned_premium": ["EARNED_FULL_PREMIUM"],   # basis_premium.py: premium before commission
                  "dim_business_class": ["DEPARTMENT"]}           # line of business, for motor and the other lines
 
 
@@ -122,10 +123,12 @@ def prepare_policies(raw: pd.DataFrame) -> pd.DataFrame:
             p = p.drop(columns=["CITY", "REGION"], errors="ignore").merge(lookup, on="OFFICE_NAME", how="left")
             if "ZONE_map" in p:
                 p["ZONE"] = p["ZONE"].fillna(p.pop("ZONE_map"))
-    for c, default in (("ZONE", "Unspecified"), ("CITY", "Unknown"), ("REGION", "Unknown")):
+    for c, default in (("ZONE", UNSPECIFIED), ("CITY", "Unknown"), ("REGION", "Unknown")):
         if c not in p:
             p[c] = np.nan
         p[c] = p[c].fillna(default)
+    if "OFFICE_NAME" in p:      # plan 6a: a policy with no office is filed under the "Unspecified" office of dim_zone
+        p.loc[p["OFFICE_NAME"].isna() & (p["ZONE"] == UNSPECIFIED), "OFFICE_NAME"] = UNSPECIFIED
     if "SOURCE_DESC" not in p:
         p["SOURCE_DESC"] = "Unknown"
 
@@ -147,6 +150,7 @@ def prepare_policies(raw: pd.DataFrame) -> pd.DataFrame:
         log(f"policies: premium after commission: SAR {p['TOTAL_PREMIUM'].sum():,.0f} less "
             f"{p['COMMISSION'].sum():,.0f} commission; {int(gone):,} policies have a commission of at least their premium")
         p["TOTAL_PREMIUM"] = p["TOTAL_PREMIUM"] - p["COMMISSION"]
+    p["FULL_PREMIUM"] = p["TOTAL_PREMIUM"] + (p["COMMISSION"] if premium_after_commission() else 0.0)   # basis_premium.py
 
     dups = p.duplicated(["POLICY_NO", "POLICY_YEAR"]).sum()
     if dups:
@@ -307,6 +311,17 @@ def prepare_claims(raw: pd.DataFrame, policies: pd.DataFrame, as_of: pd.Timestam
         base = col[:-4]
         c[base] = c[base].fillna(c.pop(col)) if base in c else c.pop(col)
     c = c.drop(columns="_k")
+    # Plan 6a: a claim with no office (its policy-year matched no policy) takes the office of its policy number in
+    # another year when that number has one office; the rest are filed under the "Unspecified" office, so the report
+    # shows them by name instead of (Blank)
+    if "OFFICE_NAME" in c:
+        missing = int(c["OFFICE_NAME"].isna().sum())
+        c, filled = office_from_policy_number(c, policies)
+        c["OFFICE_NAME"] = c["OFFICE_NAME"].fillna(UNSPECIFIED)
+        if missing:
+            rest = c["OFFICE_NAME"] == UNSPECIFIED
+            log(f"claims: {missing:,} with no office; {filled:,} took their policy number's office, "
+                f"{int(rest.sum()):,} filed under \"{UNSPECIFIED}\" (SAR {c.loc[rest, 'ULTIMATE_CLAIM'].sum():,.0f})")
     c["COB"] = c.get("CLASS_NO")
     c["COB_DESC"] = c.get("CLASS_DESC")
     c["POLICY_TYPE"] = c.get("POLICY_TYPE_NO")
@@ -352,14 +367,18 @@ def product_types(p: pd.DataFrame) -> pd.DataFrame:
     return d.reset_index(drop=True)
 
 
-def build_dims(p: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, pd.DataFrame]:
+def build_dims(p: pd.DataFrame, claims: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, pd.DataFrame]:
     if "OFFICE_NAME" not in p:
         p = p.assign(OFFICE_NAME=p["ZONE"])
+    offices = p[["OFFICE_NAME", "CITY", "REGION", "ZONE"]].drop_duplicates()
+    # plan 6a: the "Unspecified" office only when a policy or claim uses it (step 12 settles it on the report's files)
+    used = (offices["OFFICE_NAME"] == UNSPECIFIED).any() or (claims.get("OFFICE_NAME") == UNSPECIFIED).any()
+    offices = offices[offices["OFFICE_NAME"] != UNSPECIFIED]
     start = p["POLICY_EFFECTIVE_DATE"].min().normalize().replace(month=1, day=1)
     end = max(p["POLICY_EXPIRY_DATE"].max(), as_of).normalize()
     dates = pd.date_range(start, end, freq="D")
     return {
-        "dim_zone": with_office_location(p[["OFFICE_NAME", "CITY", "REGION", "ZONE"]].drop_duplicates()),
+        "dim_zone": with_unspecified(with_line_offices(with_office_location(offices), S.raw_dir), bool(used)),
         "dim_business_class": business_classes(p),
         "dim_product": product_types(p),
         "dim_date": pd.DataFrame({
@@ -441,7 +460,7 @@ def main() -> None:
     }
     for name, df in facts.items():
         conform(df.copy(), name).to_csv(S.facts_dir / f"{name}.csv", index=False, encoding="utf-8")
-    for name, df in build_dims(policies, as_of).items():
+    for name, df in build_dims(policies, claims, as_of).items():
         conform(df.copy(), name, "03_dims").to_csv(S.dims_dir / f"{name}.csv", index=False, encoding="utf-8")
 
     tot_ep, tot_ult = ep["EARNED_PREMIUM"].sum(), claims.loc[claims["POLICY_MATCHED"], "ULTIMATE_CLAIM"].sum()

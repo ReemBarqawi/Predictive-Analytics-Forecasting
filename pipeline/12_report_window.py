@@ -29,6 +29,7 @@ import sys
 import pandas as pd
 
 import recoveries
+from zone_mapping import UNSPECIFIED, report_uses_unspecified, with_line_offices, with_unspecified
 from settings import S, current_year, year_basis, expected_claims_basis, report_as_of, months_known, premium_after_commission, include_admin
 import credibility as cred
 
@@ -146,8 +147,11 @@ def lines_detail() -> None:
     pol = kp.assign(IS_CANCELLED=kp["TOTAL_PREMIUM"] <= 0)[POLICY_REPORT_COLUMNS]
     c = kc.join(year, on="CLASS_DESC")
     c = c[c["POLICY_YEAR"] == c["TODAY_YEAR"]]
+    # a claim's office is that of the policy step 20 matched it to (either matching rule); one that matched none
+    # is filed under the "Unspecified" office (plan 6a), as kept() files it under the "Unspecified" zone
     office = kp.drop_duplicates(["POLICY_NO", "POLICY_YEAR"]).set_index(["POLICY_NO", "POLICY_YEAR"])["OFFICE_NAME"]
-    c = c.join(office, on=["POLICY_NO", "POLICY_YEAR"])
+    c = c.join(office, on=["MATCHED_POLICY_NO", "POLICY_YEAR"])
+    c["OFFICE_NAME"] = c["OFFICE_NAME"].fillna(UNSPECIFIED)
     key = pd.factorize(c["POLICY_NO"].astype(str) + "|" + c["POLICY_YEAR"].astype(str))[0]
     motor_share = float((pd.to_numeric(claims_report["ULTIMATE_CLAIM"], errors="coerce") > motor_limit).mean())
     hist = kc[kc["POLICY_YEAR"] >= current - 4]
@@ -174,3 +178,17 @@ def lines_detail() -> None:
 
 LINES_POLICY_KEY_BASE = 9_000_000_000_000_000
 lines_detail()
+
+
+def settle_unspecified_zone() -> None:
+    """Plan 6a: dim_zone holds the other lines' own offices too, and lists the "Unspecified" office and zone only when a file the report links to a zone uses it,
+    so the zone slicers never offer an empty "Unspecified" nor show (Blank). Run here, after every step that writes
+    those files (step 15 only adds alerts on the zones already in them)."""
+    path = S.dims_dir / "dim_zone.csv"
+    dim = pd.read_csv(path, dtype=str, keep_default_na=False)
+    used = report_uses_unspecified(S.facts_dir)
+    with_unspecified(with_line_offices(dim, S.raw_dir), used).to_csv(path, index=False, encoding="utf-8")
+    print(f"dim_zone: \"{UNSPECIFIED}\" " + ("listed (a report row uses it)" if used else "not listed (no report row uses it)"))
+
+
+settle_unspecified_zone()

@@ -24,7 +24,7 @@ queryGroup 'Query Errors - 10/28/2026 9:29:22 AM'
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_profitability_surface","fact_policy_pricing","fact_earned_premium","fact_claim","fact_model_performance","dim_zone_summary","fact_alerts","dim_metric","Premium Change","Claim Cost Change","fact_lever_allocation","fact_forecast_seasonal","Errors in fact_alerts","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_line_quality","fact_line_experience","fact_trend_factor","fact_forecast_premium_method","fact_forecast_claims_method","fact_line_forecast_method","fact_claim_patterns","fact_line_error","fact_forecast_holidays","dim_scenario"]
+annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_policy_pricing","fact_earned_premium","fact_claim","dim_zone_summary","dim_metric","fact_lever_allocation","fact_forecast_seasonal","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_trend_factor","fact_forecast_premium_method","fact_forecast_claims_method","fact_line_forecast_method","fact_claim_patterns","fact_line_error","fact_forecast_holidays","dim_scenario","DataFile","dim_scenario_segment","fact_decrease_check","fact_decrease_verdict"]
 
 annotation PBI_ProTooling = ["TMDLView_Desktop","DaxQueryView_Desktop","MCP-PBIModeling"]
 
@@ -33,24 +33,14 @@ ref table dim_business_class
 ref table dim_product
 ref table fact_segment_performance
 ref table fact_safe_zone
-ref table fact_profitability_surface
 ref table fact_policy_pricing
 ref table fact_earned_premium
 ref table fact_claim
-ref table fact_model_performance
 ref table dim_zone_summary
 ref table 'measures table'
-ref table 'Premium Change %'
-ref table 'Claim frequency change'
-ref table 'Claim severity change'
-ref table 'Exposure growth'
-ref table 'Expense change'
 ref table dim_metric
 ref table 'Full Cred Standard'
-ref table 'Premium Change'
-ref table 'Claim Cost Change'
 ref table 'Best Scenario Toggle'
-ref table ActionLevers
 ref table 'Toggle Repricing'
 ref table 'Toggle Bonus Malus'
 ref table 'Toggle UW Controls'
@@ -59,18 +49,15 @@ ref table 'Toggle Mix Shift'
 ref table 'Selected Lever'
 ref table fact_lever_allocation
 ref table PTP_Timeline
-ref table chart
 ref table BM_ClaimTiers
 ref table UW_CostBuildUp
 ref table fact_forecast_seasonal
-ref table fact_alerts
 ref table 'Chart View'
 ref table dim_case
 ref table fact_optimal_scenarios
 ref table fact_scenario_results
 ref table fact_optimizer_run
 ref table dim_policy_year
-ref table RecBridge
 ref table fact_alert_basis
 ref table fact_forecast_validation
 ref table 'WI Price Change'
@@ -88,8 +75,6 @@ ref table fact_forecast_total_miss
 ref table 'Plan New Business Growth'
 ref table 'Plan Price Change'
 ref table fact_line_pricing
-ref table fact_line_quality
-ref table fact_line_experience
 ref table 'WI Lever'
 ref table 'WI Mode'
 ref table fact_trend_factor
@@ -97,12 +82,10 @@ ref table fact_forecast_premium_method
 ref table fact_forecast_claims_method
 ref table fact_line_forecast_method
 ref table fact_claim_patterns
-ref table 'MR Error Rows'
 ref table fact_line_error
 ref table 'MR Line'
 ref table 'Large Claims'
 ref table fact_forecast_holidays
-ref table Language
 ref table 'CD Large Claims'
 ref table 'WI New Business Growth'
 ref table 'WI Stress Claims'
@@ -114,6 +97,9 @@ ref table 'SL NB Growth'
 ref table 'SL Frequency'
 ref table 'SL Inflation'
 ref table 'SL Case'
+ref table dim_scenario_segment
+ref table fact_decrease_check
+ref table fact_decrease_verdict
 
 ref cultureInfo en-US
 

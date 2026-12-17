@@ -1,30 +1,6 @@
 table fact_line_pricing
 	lineageTag: a1072bad-8892-4e96-80e6-d4ce32ff9459
 
-	/// Premium of every policy-year extracted for the other lines (step 20).
-	measure 'Line Premium Extracted' = SUM ( fact_line_quality[PREMIUM] )
-		formatString: #,0
-		displayFolder: Other lines
-		lineageTag: 0e17ab82-285f-4437-a040-cfdf846d2300
-
-	/// Premium left out by the quality rules (after cut-off, impossible dates, inconsistent amounts, incomplete years).
-	measure 'Line Premium Left Out' = SUM ( fact_line_quality[PREMIUM] ) - SUM ( fact_line_quality[PREMIUM_USED] )
-		formatString: #,0
-		displayFolder: Other lines
-		lineageTag: a376c003-2f40-4f48-b529-f5d24e297dbc
-
-	/// Premium of the experience years used in pricing (step 21). Blank for a line without claims data.
-	measure 'Line Premium Priced' = SUM ( fact_line_pricing[PREMIUM] )
-		formatString: #,0
-		displayFolder: Other lines
-		lineageTag: 75fb5c50-11ff-4e4d-ae6e-25812c5938d0
-
-	/// Experience loss ratio (large claims capped, each class's excess loaded back), premium-weighted.
-	measure 'Line Loss Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[LOSS_RATIO] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[LOSS_RATIO] ) ), fact_line_pricing[PREMIUM] ) )
-		formatString: 0.00%
-		displayFolder: Other lines
-		lineageTag: 129b7f2c-ead8-42c2-a4c3-4dae0f057307
-
 	/// Credibility Z = min(1, sqrt(claims / full standard)), premium-weighted.
 	measure 'Line Credibility' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[CREDIBILITY_Z] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[CREDIBILITY_Z] ) ), fact_line_pricing[PREMIUM] ) )
 		formatString: 0.00
@@ -37,7 +13,7 @@ table fact_line_pricing
 		displayFolder: Other lines
 		lineageTag: 53dfc397-a7b7-4341-bbfc-f39c7ae60683
 
-	/// Credible loss ratio + commission + admin expense.
+	/// NOT THE REPORT COMBINED RATIO - credible combined ratio a non-motor line is priced from (several years, claims to date). For the actual result use [Combined Ratio]. | Credible loss ratio + commission + admin expense.
 	measure 'Line Combined Ratio' = DIVIDE ( SUMX ( fact_line_pricing, fact_line_pricing[COMBINED_RATIO] * fact_line_pricing[PREMIUM] ), SUMX ( FILTER ( fact_line_pricing, NOT ISBLANK ( fact_line_pricing[COMBINED_RATIO] ) ), fact_line_pricing[PREMIUM] ) )
 		formatString: 0.00%
 		displayFolder: Other lines
@@ -49,18 +25,6 @@ table fact_line_pricing
 		displayFolder: Other lines
 		lineageTag: 5584370f-3255-4de0-8ddc-6492f862405b
 
-	/// Share of claims that found their policy (by key, or by number + year + class).
-	measure 'Line Claims Match Rate' = DIVIDE ( SUM ( fact_line_quality[MATCHED_KEY] ) + SUM ( fact_line_quality[MATCHED_NUMBER_YEAR_CLASS] ), SUM ( fact_line_quality[CLAIMS] ) )
-		formatString: 0.00%
-		displayFolder: Other lines
-		lineageTag: 940549ad-4fb1-44bd-ba9f-23eec853e528
-
-	/// Incurred / premium of the experience years used (not capped, not developed).
-	measure 'Line Year Loss Ratio' = DIVIDE ( CALCULATE ( SUM ( fact_line_experience[INCURRED] ), fact_line_experience[USED] = TRUE () ), CALCULATE ( SUM ( fact_line_experience[PREMIUM_USED] ), fact_line_experience[USED] = TRUE () ) )
-		formatString: 0.00%
-		displayFolder: Other lines
-		lineageTag: f538382f-b886-4381-8884-f260e059cde5
-
 	/// The Optimal page's card for a line without a motor pricing model: its credibility price indication (step 21), labelled as such. Blank when the selection has no other-lines class.
 	measure 'Line Indication Card HTML' =
 			VAR n = COUNTROWS ( fact_line_pricing )
@@ -68,7 +32,8 @@ table fact_line_pricing
 			VAR dept = IF ( HASONEVALUE ( dim_business_class[DEPARTMENT] ), VALUES ( dim_business_class[DEPARTMENT] ), "" )
 			VAR chg = [Line Indicated Change]
 			VAR lr = [Line Credible Loss Ratio]
-			VAR cr = [Line Combined Ratio]
+			VAR cr = CALCULATE ( [Combined Ratio], REMOVEFILTERS ( dim_policy_year ) )
+			VAR crPriced = [Line Combined Ratio]   -- credible combined ratio the price is worked out from
 			VAR z = [Line Credibility]
 			VAR tgt = [Target Combined Ratio Value]
 			VAR lineStatus = IF ( n = 1, MAX ( fact_line_pricing[STATUS] ), "" )
@@ -76,7 +41,7 @@ table fact_line_pricing
 			VAR bas = MAX ( fact_line_pricing[BASIS] )
 			VAR body = IF ( ISBLANK ( chg ),
 			    "<div class='big'>No price</div><div class='st'>" & IF ( lineStatus <> "", lineStatus, "No usable experience" ) & ": premium is shown, but there are no claims to price from.</div>",
-			    "<div class='big'>" & FORMAT ( chg, "+0.00%;-0.00%;0.00%" ) & "</div><div class='st'>Combined ratio " & FORMAT ( cr, "0.00%" ) & " vs the " & FORMAT ( tgt, "0.00%" ) & " target &middot; credible loss ratio " & FORMAT ( lr, "0.00%" ) & " &middot; credibility " & FORMAT ( z, "0.00" ) & IF ( yrs <> "", " &middot; experience " & yrs ) & "</div><div class='st'>" & lineStatus & "</div>" )
+			    "<div class='big'>" & FORMAT ( chg, "+0.00%;-0.00%;0.00%" ) & "</div><div class='st'>Combined ratio " & FORMAT ( cr, "0.00%" ) & " vs the " & FORMAT ( tgt, "0.00%" ) & " target &middot; priced on a credible combined ratio of " & FORMAT ( crPriced, "0.00%" ) & " &middot; credible loss ratio " & FORMAT ( lr, "0.00%" ) & " &middot; credibility " & FORMAT ( z, "0.00" ) & IF ( yrs <> "", " &middot; experience " & yrs ) & "</div><div class='st'>" & lineStatus & "</div>" )
 			RETURN IF ( n > 0,
 			"<style>*{box-sizing:border-box;margin:0}.c{font-family:'Segoe UI',Arial,sans-serif;color:#101828;background:#fff;height:100%;padding:12px 14px;font-size:13px}.sl{font-size:10px;font-weight:700;color:#667085;letter-spacing:.4px}.sc{font-weight:600}.box{margin-top:8px;padding:8px 11px;border:1px solid #EAECF0;border-radius:8px}.lb{font-size:11px;font-weight:700;color:#667085;letter-spacing:.4px}.big{font-size:29px;font-weight:700;line-height:1.15}.st{margin-top:4px;color:#475467}.bn{margin-top:8px;padding:6px 9px;border-radius:6px;background:#FFFAEB;color:#B54708;font-size:11px;line-height:1.35}</style><div class='c'><div class='sl'>SEGMENT</div><div class='sc'>" & dept & IF ( dept <> "", " &middot; " ) & cls & "</div><div class='box'><div class='lb'>CREDIBILITY PRICE INDICATION</div>" & body & "</div><div class='bn'><b>Not an optimizer result.</b> This line has no motor pricing model (GLMs, renewal and customer reaction), so its price comes from its own loss ratio blended with its department's by credibility. Basis: " & bas & "; claims incurred to date, not developed.</div></div>" )
 		displayFolder: Other lines
@@ -213,10 +178,14 @@ table fact_line_pricing
 				let
 				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
 				    Types = {{"DEPARTMENT", type text}, {"CLASS_DESC", type text}, {"STATUS", type text}, {"YEARS_USED", type text}, {"N_YEARS", Int64.Type}, {"PREMIUM_ALL", type number}, {"PREMIUM", type number}, {"CLAIMS", type number}, {"INCURRED", type number}, {"INCURRED_CAPPED", type number}, {"LARGE_LOSS_CAP", type number}, {"EXCESS_LOAD", type number}, {"LOSS_RATIO", type number}, {"CREDIBILITY_Z", type number}, {"COMPLEMENT_LR", type number}, {"COMPLEMENT_SOURCE", type text}, {"CREDIBLE_LR", type number}, {"COMMISSION_RATIO", type number}, {"ADMIN_RATIO", type number}, {"COMBINED_RATIO", type number}, {"TARGET_COMBINED_RATIO", type number}, {"INDICATED_CHANGE", type number}, {"DEVELOPMENT", type text}, {"BASIS", type text}, {"CLASS_NO", Int64.Type}},
-				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_line_pricing.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    Source = Csv.Document(DataFile("02_facts\fact_line_pricing.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
 				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
 				in
 				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
 

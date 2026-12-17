@@ -23,6 +23,14 @@ plan p_plan) or a new plan with the typed name. Saved plans reach the published 
 report's "Update report" button opens GET /update, which starts the refresh (one at a time; clicks during a refresh
 are covered by one more) and shows when it is ready (press F5). Several saves need one update.
 
+Portfolio Plan (2026-12-17): the P1 page's "Save plan" button opens GET /plan?p_picks=<the page's picks>
+(&p_ratio=0.9123&p_ratio_name=Loss Ratio). p_picks is "segment~K|O|<What-If key>" joined by "," with each segment
+URL-encoded inside (the report's [PP Picks Code]). The page shows the company draft with these picks on top and offers
+Save draft (replaces the one company draft) or Submit as vN (also adds the next version; the latest submitted one is
+the plan Path to Profitability uses). Both go to dbo.PortfolioPlan / dbo.PortfolioPlanPick. "Update report"
+(GET /plan/update) reruns step 27 for each result basis, then refreshes the published report (or, on Desktop, asks
+for a Refresh).
+
 Who saved: the header named in [scenarios] user_header when a front server with Windows sign-in (IIS) sets it,
 else the Windows account running this service. By default it listens on this computer only (service_host).
 The link carries slider values and the selection only, never customer data.
@@ -40,6 +48,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pandas as pd  # noqa: E402
 from settings import S  # noqa: E402
 
 scenarios = importlib.import_module("27_scenarios")
@@ -119,7 +128,7 @@ STATUS_SCRIPT = """<p id='rs'><b>Updating the report on Report Server&hellip;</b
 <script>
 (function poll(){fetch('/refresh-status?after=%s').then(function(r){return r.json()}).then(function(s){
 var el=document.getElementById('rs');
-if(s.state==='ready'){el.innerHTML="<b style='color:#067647'>Ready.</b> Press F5 on the report: the saved plans are in the Scenario list. You can close this tab.";}
+if(s.state==='ready'){el.innerHTML="<b style='color:#067647'>Ready.</b> Press F5 on the report to see your saves. You can close this tab.";}
 else if(s.state==='failed'){el.innerHTML="<b style='color:#B42318'>The report could not be refreshed.</b> Your saves are kept; they show after the next scheduled refresh. ("+s.message.replace(/</g,'&lt;')+")";}
 else{setTimeout(poll,4000);}}).catch(function(){setTimeout(poll,8000);});})();
 </script>"""
@@ -199,14 +208,16 @@ input[type=text],textarea{width:100%;box-sizing:border-box;border:1px solid #BDB
 font:15px 'Segoe UI',Arial,sans-serif}textarea{height:64px;resize:vertical}
 .btns{margin-top:18px;display:flex;gap:10px}
 button{height:38px;padding:0 22px;border-radius:19px;border:0;font:600 14px 'Segoe UI',Arial,sans-serif;cursor:pointer}
-.save{background:#DB0032;color:#fff}.cancel{background:#E6E6E6;color:#333}"""
+.save{background:#DB0032;color:#fff}.cancel{background:#E6E6E6;color:#333}.draft{background:#fff;color:#DB0032;
+border:1.5px solid #DB0032}.new{color:#DB0032;font-weight:600}th{text-align:left;padding:4px 18px 4px 0;color:#666;
+font-weight:600;border-bottom:1px solid #E6E6E6}.big{font-size:17px;color:#1A1A1A}"""
 
 
-def page(title: str, body: str, ok: bool | None, close: bool = False) -> bytes:
+def page(title: str, body: str, ok: bool | None, close: bool = False, head: str = "What-If scenario") -> bytes:
     kind = "" if ok is None else ("ok" if ok else "no")
     shut = "<script>setTimeout(function(){window.close()},2500)</script>" if close else ""
     return (f"<!doctype html><html><head><meta charset='utf-8'><title>{html.escape(title)}</title><style>{STYLE}"
-            f"</style></head><body><div class='top'><i></i><b>What-If scenario</b></div><div class='card'>"
+            f"</style></head><body><div class='top'><i></i><b>{html.escape(head)}</b></div><div class='card'>"
             f"<h1 class='{kind}'>{html.escape(title)}</h1>{body}</div>{shut}</body></html>").encode("utf-8")
 
 
@@ -264,6 +275,108 @@ def form(query: dict, values: dict) -> str:
             "<p>Saved as a draft. Close this tab to cancel.</p>")
 
 
+# ---------------------------------------------------------------------
+# Portfolio Plan (page P1): one company draft, submitted versions
+# ---------------------------------------------------------------------
+PLAN_HEAD = "Portfolio plan"
+CHOICE_NAMES = {"keep": "Keep price", "optimal": "Optimal price", "whatif": "What-If"}
+
+
+def read_picks(raw: str) -> tuple[dict[str, tuple[str, str]], list[str]]:
+    """The link's p_picks, as sent (not yet decoded: a segment may hold an encoded comma): segment -> (decision, key).
+    Checked against this run's segments and, for a What-If, the plans made for that segment."""
+    from urllib.parse import unquote
+    segs = set(scenarios.segments()["segment_id"])
+    offered = set(map(tuple, pd.read_csv(S.dims_dir / "dim_scenario_segment.csv", dtype=str,
+                                         usecols=["SCENARIO_KEY", "segment_id"]).values))
+    picks, bad = {}, []
+    for part in filter(None, raw.split(",")):
+        sid, _, code = part.partition("~")
+        sid, code = unquote(sid).strip(), unquote(code).strip()
+        if sid not in segs:
+            bad.append(f"'{sid}' is not a segment of this run")
+        elif code == "K":
+            picks[sid] = ("keep", "")
+        elif code == "O":
+            picks[sid] = ("optimal", "")
+        elif code and (f"PW_{code}", sid) in offered:
+            picks[sid] = ("whatif", code)
+        else:
+            bad.append(f"'{code}' is not a choice for {sid} (K, O or one of its What-If plans)")
+    return picks, bad
+
+
+def _plan_labels() -> dict[str, str]:
+    d = pd.read_csv(S.dims_dir / "dim_scenario.csv", dtype=str).fillna("")
+    return {r.SCENARIO_KEY: (f"#{int(float(r.PLAN_ID))} {r.SCENARIO_NAME}".strip() if r.PLAN_ID else r.SCENARIO_NAME)
+            for r in d.itertuples()}
+
+
+def plan_table(merged: dict[str, tuple[str, str]], changed: set[str]) -> str:
+    if not merged:
+        return "<p>No segment picked: every segment keeps its price.</p>"
+    labels = _plan_labels()
+    rows = "".join(
+        f"<tr><td>{html.escape(sid)}</td><td{' class=new' if sid in changed else ''}>"
+        f"{html.escape(CHOICE_NAMES[d] + (' ' + labels.get(k, k) if d == 'whatif' else ''))}"
+        f"{' (changed now)' if sid in changed else ''}</td></tr>" for sid, (d, k) in sorted(merged.items()))
+    return f"<table><tr><th>Segment</th><th>Choice</th></tr>{rows}</table>"
+
+
+def plan_state(conn) -> tuple[dict | None, int | None, dict | None]:
+    draft = scenarios.settings_db.plan_header(conn, 0)
+    last = scenarios.settings_db.latest_submitted(conn)
+    return draft, last, scenarios.settings_db.plan_header(conn, last) if last is not None else None
+
+
+def plan_form(raw: str, merged: dict, changed: set[str], ratio: str, ratio_name: str, conn) -> str:
+    draft, last, sub = plan_state(conn)
+    nxt = (last or 0) + 1
+    state = ("<p>Company draft: " + (f"saved {draft['SAVED_AT']} by {html.escape(draft['SAVED_BY'])}" if draft else
+                                     "none yet") + ". Latest submitted: " +
+             (f"<b>v{last}</b> ({sub['SAVED_AT']}, {html.escape(sub['SAVED_BY'])})" if sub else "none yet") + ".</p>")
+    try:
+        shown = f"<p class='big'>{html.escape(ratio_name or 'Ratio')} with this plan: <b>{float(ratio):.2%}</b></p>"
+    except ValueError:
+        shown = ""
+    others = len(scenarios.segments()) - len(merged)
+    return (shown + state +
+            f"<label>The plan ({len(merged)} segment(s) chosen; the other {others} keep their price)</label>"
+            + plan_table(merged, changed) +
+            "<form method='post' action='/plan'>"
+            f"<input type='hidden' name='p_picks' value='{html.escape(raw, quote=True)}'>"
+            "<label for='t'>Note (optional)</label><textarea id='t' name='p_note' maxlength='400'></textarea>"
+            "<div class='btns'><button class='draft' type='submit' name='p_action' value='draft'>Save draft</button>"
+            f"<button class='save' type='submit' name='p_action' value='submit'>Submit as v{nxt}</button>"
+            "<button class='cancel' type='button' onclick='window.close()'>Cancel</button></div></form>"
+            "<p>Save draft replaces the company's one draft: the page starts from it after the next update. "
+            f"Submit also stores it as version v{nxt}; the latest submitted version is the plan Path to Profitability "
+            "uses.</p>")
+
+
+def merge(conn, picks: dict) -> tuple[dict, set[str]]:
+    draft = scenarios.settings_db.plan_picks(conn, 0)
+    changed = {sid for sid, v in picks.items() if draft.get(sid) != v}
+    return {**draft, **picks}, changed
+
+
+def plan_update() -> list[str]:
+    """Reruns step 27 for each result basis (bases.py), so both carry the saved plan; returns problems."""
+    import os
+    import subprocess
+    import bases
+    step = Path(__file__).resolve().parent / "27_scenarios.py"
+    found = [b for b in bases.BASES if bases.has_results(b)] or [None]
+    bad = []
+    for b in found:
+        env = {**os.environ, **({"AMAN_BASIS": b} if b else {})}
+        out = subprocess.run([sys.executable, str(step)], env=env, capture_output=True, text=True, timeout=600)
+        print(f"  step 27 ({b or 'live'}): {'ok' if out.returncode == 0 else 'FAILED'}", flush=True)
+        if out.returncode != 0:
+            bad.append(f"step 27 ({b or 'live'}): " + (out.stderr.strip().splitlines() or ["failed"])[-1])
+    return bad
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "AmanScenarioSave/1"
 
@@ -305,6 +418,10 @@ class Handler(BaseHTTPRequestHandler):
             print(f"  update requested by {self.user()}", flush=True)
             return self.send(200, page("Updating the report", "<p>Every plan saved so far is brought into the "
                                        "report.</p>" + STATUS_SCRIPT % now, None))
+        if url.path == "/plan":
+            return self.plan_page(url.query)
+        if url.path == "/plan/update":
+            return self.plan_refresh()
         if url.path != "/save":
             return self.send(404, page("Not found", "<p>Use the Save button on the What-If page.</p>", False))
         query = parse_qs(url.query)
@@ -315,8 +432,76 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse(bad)
         self.send(200, page("Save as scenario", form(query, values), None))
 
+    def plan_page(self, query: str) -> None:
+        """The Save plan button's link: the draft with the page's picks on top; nothing is saved yet."""
+        if not scenarios.settings_db.configured():
+            return self.send(200, page("Not set up", "<p>Saving the plan needs [results_db] in config.local.toml."
+                                       "</p>", False, head=PLAN_HEAD))
+        raw = next((v for k, _, v in (x.partition("=") for x in query.split("&")) if k == "p_picks"), "")
+        q = parse_qs(query)
+        picks, bad = read_picks(raw)
+        if bad:
+            return self.send(400, page("Plan not saved", "<p>" + "<br>".join(map(html.escape, bad)) + "</p>", False,
+                                       head=PLAN_HEAD))
+        with scenarios.settings_db.connect() as conn:
+            merged, changed = merge(conn, picks)
+            body = plan_form(raw, merged, changed, (q.get("p_ratio") or [""])[0],
+                             (q.get("p_ratio_name") or [""])[0], conn)
+        self.send(200, page("Save the portfolio plan", body, None, head=PLAN_HEAD))
+
+    def plan_save(self, form_body: str) -> None:
+        raw = next((v for k, _, v in (x.partition("=") for x in form_body.split("&")) if k == "p_picks"), "")
+        from urllib.parse import unquote_plus
+        raw = unquote_plus(raw)          # the form encoded the hidden field once more
+        q = parse_qs(form_body)
+        action = (q.get("p_action") or ["draft"])[0]
+        note = (q.get("p_note") or [""])[0].strip()[:400]
+        picks, bad = read_picks(raw)
+        if bad:
+            return self.send(400, page("Plan not saved", "<p>" + "<br>".join(map(html.escape, bad)) + "</p>", False,
+                                       head=PLAN_HEAD))
+        who = self.user()
+        key = ("plan", who, action, raw)
+        with _lock:
+            now = time.time()
+            for k in [k for k, t in _recent.items() if now - t > DUPLICATE_SECONDS]:
+                del _recent[k]
+            if key in _recent:
+                return self.send(200, page("Already saved", "<p>This plan was saved a moment ago; not saved twice. "
+                                           "You can close this tab.</p>", True, head=PLAN_HEAD))
+            try:
+                with scenarios.settings_db.connect() as conn:
+                    merged, _ = merge(conn, picks)
+                    version = scenarios.settings_db.save_plan(conn, merged, who, note, submit=action == "submit")
+            except Exception as e:
+                return self.send(500, page("Plan not saved", f"<p>Could not save: {html.escape(str(e))}</p>", False,
+                                           head=PLAN_HEAD))
+            _recent[key] = now
+        title = f"Submitted as v{version}" if version else "Draft saved"
+        print(f"  portfolio plan: {title.lower()} ({len(merged)} segment(s)) by {who}", flush=True)
+        self.send(200, page(title, plan_table(merged, set()) +
+                            "<p>The report shows it after an update. <a href='/plan/update'><b>Update report now</b>"
+                            "</a> (or later, after more saves: one update covers them all).</p>", True,
+                            head=PLAN_HEAD))
+
+    def plan_refresh(self) -> None:
+        bad = plan_update()
+        if bad:
+            return self.send(500, page("Report not updated", "<p>" + "<br>".join(map(html.escape, bad)) + "</p>",
+                                       False, head=PLAN_HEAD))
+        if CFG.get("report_portal_url") and CFG.get("report_path"):
+            now = time.time()
+            server_refresh.request()
+            return self.send(200, page("Updating the report", "<p>The saved plan is written into the results. "
+                                       "</p>" + STATUS_SCRIPT % now, None, head=PLAN_HEAD))
+        self.send(200, page("Plan written", "<p>The saved plan is in the results. In Power BI Desktop click "
+                            "<b>Refresh</b> to see it.</p>", True, head=PLAN_HEAD))
+
     def do_POST(self) -> None:  # noqa: N802
         """The form's Save: check again and save."""
+        if urlparse(self.path).path == "/plan":
+            length = min(int(self.headers.get("Content-Length") or 0), 200000)
+            return self.plan_save(self.rfile.read(length).decode("utf-8", "replace"))
         if urlparse(self.path).path != "/save":
             return self.send(404, page("Not found", "<p>Use the Save button on the What-If page.</p>", False))
         length = min(int(self.headers.get("Content-Length") or 0), 20000)

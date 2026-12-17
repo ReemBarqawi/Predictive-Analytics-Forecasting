@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 import recoveries
+from zone_mapping import UNSPECIFIED, report_uses_unspecified
 from settings import S, company_renewal_rate, current_year, expected_claims_basis, year_basis, commission_expense, premium_after_commission, admin_rate, months_known, report_as_of
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
@@ -101,7 +102,25 @@ check_true("claims", f"Claims basis: {recoveries.basis()}", True,
 # ---- zones
 zones = pd.read_csv(S.dims_dir / "dim_zone.csv")
 check_true("zones", "Every segment's zone is in dim_zone", set(by_year["ZONE"]) <= set(zones["ZONE"]), str(sorted(set(by_year["ZONE"]) - set(zones["ZONE"]))))
-check_true("zones", "No office without a location", zones["LATITUDE"].notna().all() and zones["ZONE"].notna().all())
+known = zones[zones["OFFICE_NAME"] != UNSPECIFIED]
+check_true("zones", "No office without a location", known["LATITUDE"].notna().all() and zones["ZONE"].notna().all())
+# Plan 6a: rows with no office are filed under "Unspecified", listed in dim_zone only when the report uses it
+check_true("zones", f"dim_zone lists \"{UNSPECIFIED}\" only when a report row uses it",
+           (zones["OFFICE_NAME"] == UNSPECIFIED).any() == report_uses_unspecified(F))
+for name in ("fact_claim_report.csv", "fact_line_claim_report.csv"):
+    if (F / name).exists():
+        office = pd.read_csv(F / name, usecols=["OFFICE_NAME"])["OFFICE_NAME"]
+        check_true("zones", f"{name}: every claim's office is in dim_zone (no (Blank) zone)",
+                   office.isin(zones["OFFICE_NAME"]).all(), f"{int((~office.isin(zones['OFFICE_NAME'])).sum()):,} not")
+all_claims = pd.read_csv(F / "fact_claim.csv", usecols=["OFFICE_NAME", "ULTIMATE_CLAIM", "POLICY_YEAR"])
+none = all_claims[all_claims["OFFICE_NAME"].isna() | (all_claims["OFFICE_NAME"] == UNSPECIFIED)]
+in_report = none["POLICY_YEAR"].between(int(window["FIRST_YEAR"]), current)
+check_true("zones", f"Claims with no office (filed under \"{UNSPECIFIED}\"): count only", True,
+           f"{len(none):,} of {len(all_claims):,} motor claims, SAR {none['ULTIMATE_CLAIM'].sum():,.0f}; "
+           f"{int(in_report.sum()):,} in the report years" + (f"; years {', '.join(map(str, sorted(none['POLICY_YEAR'].unique())[:8]))}" if len(none) else ""))
+segment_rows = by_year[by_year["ZONE"] == UNSPECIFIED]
+check_true("zones", f"Segment rows with no zone (\"{UNSPECIFIED}\"): count only", True,
+           f"{len(segment_rows):,} motor segment rows, premium SAR {segment_rows['EARNED_PREMIUM'].sum():,.0f}")
 
 # ---- levers: same book as segment results
 levers_all = pd.read_csv(F / "fact_lever_allocation.csv")

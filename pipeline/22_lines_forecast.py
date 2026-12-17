@@ -50,6 +50,7 @@ from large_claims import above, line_caps
 from lines_development import MIN_CAP_CLAIMS, develop
 import recoveries
 import credibility as credmod
+import basis_premium
 from settings import S, current_year
 
 HORIZONS = [3, 6, 12]          # as motor's page
@@ -291,6 +292,9 @@ def make_bands(cb: pd.DataFrame, departments) -> dict:
 
 
 def main() -> None:
+    # basis_premium.py (2026-12-16): the loss-ratio forecast runs on FULL premium on both bases, so its claims do not
+    # depend on how premium is shown; fact_line_forecast's premium is converted to the basis when written
+    basis_premium.full_view()
     qpath = S.facts_dir / "fact_line_quality.csv"
     out_path = S.facts_dir / "fact_line_forecast.csv"
     if not qpath.exists():
@@ -482,6 +486,7 @@ def main() -> None:
     out = out.reindex(columns=COLUMNS).sort_values(["DEPARTMENT", "CLASS_DESC", "FORECAST_HORIZON", "MONTH_DATE"])
     out.to_csv(out_path, index=False, encoding="utf-8")
     meth.to_csv(S.facts_dir / "fact_line_forecast_method.csv", index=False, encoding="utf-8")
+    basis_premium.convert_step22(out_path)      # both files to the basis (loss basis only)
 
     S.reports_dir.mkdir(parents=True, exist_ok=True)
     pct = lambda v: "" if pd.isna(v) else f"{v:.1%}"

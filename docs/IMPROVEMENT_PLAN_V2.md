@@ -202,6 +202,27 @@ so that a row with no office shows by name instead of (Blank). Steps 01 and 21 u
 Until then the expected result matrix leaves out any zone, and any line, with no expected premium (`Exp Cell` and
 `segment_grid.vega.json`). Other slicers and visuals still list "Unspecified".
 
+**Built 2026-12-10**
+
+- The 384 claims all had a policy-year that matched no policy. 292 of them carry a policy number the company wrote in
+  another year. Step 01 now gives such a claim the office of its policy number when every year of that number has the
+  same office (`zone_mapping.office_from_policy_number`). The rest get the office "Unspecified".
+- A second cause turned up: Power BI's other-lines claim copy (step 12) looked up the office by the claim's own policy
+  number, so claims matched by step 20's second rule (`MATCHED_POLICY_NO`) had none. 9 Marine Cargo 2024 claims showed
+  as (Blank). Step 12 now uses the matched policy, and a claim that matched none gets "Unspecified".
+- A third cause, found by the new step 13 check: dim_zone held only motor's offices, so 28 Liabilities claims sold at
+  passport offices (Taif, Buraidah, Tabuk) had no zone. dim_zone now adds the offices only the other lines use, mapped
+  like motor's (`zone_mapping.with_line_offices`, in steps 01 and 12): 96 to 102 offices. One of them is named "Test"
+  (other lines' extract), mapped to the head office: a data question for the DBA.
+- dim_zone holds an "Unspecified" office (zone and region "Unspecified", no location) only when a file Power BI links
+  to a zone uses it (`zone_mapping.REPORT_ZONE_FILES`). Step 01 adds it when a policy or claim uses it, and step 12
+  settles it on the report's own files. `dim_zone_summary` no longer adds it by hand, and keeps one row per ZONE.
+- Step 13 checks that every claim in the report copies has an office that is in dim_zone, and that dim_zone lists
+  "Unspecified" exactly when the report uses it. It also reports the number of claims and segment rows with no zone
+  (group "zones" in `fact_reconciliation.csv`).
+- Power BI: paste the new `dim_zone_summary` query (`powerbi/one_data_source/queries/dim_zone_summary.m`) in Desktop's
+  Advanced Editor, then refresh.
+
 ## 6b. Status check (2026-11-25)
 
 Checked in the open `clean model.pbix` (measures), its page layout as saved 2026-11-24, the user's page 2 screenshot and
@@ -358,7 +379,7 @@ did not have. The manager's "Ref." codes use an older numbering and do not match
 |---|---|---|---|
 | P1-26 | **Retention, renewals and new business: fix and review.** (a) Find why "Policies kept" on What-If and Safe Zone drops to about 14% of policies at a 0% price change while "Customers kept" stays at 100% (counted table, grain, filters). (b) Rebuild the retention measures from one base measure, [Policies in force] (distinct policy count), with [Policies kept] and [Customers kept] built from it with the same date logic; at 0% both are within 1% of 100% and match a SQL count. (c) Review the logic of renewals, new business and retention end to end (pipeline and Power BI) and rate it ready for production or not, with what is left. (d) A short doc explaining the logic of each (renewal, new business, retention): definition, source, calculation, where it shows | UW-01, UW-03 | P1 |
 | P1-27 | **Outlook page, the first page of the report.** A new opening page with only the few most important figures, leading into the Forecast page | UW-12 | P1 |
-| P1-28 | **"Buffer to break-even": one sign everywhere.** Positive = room before a loss, negative = already past break-even; renamed "Room before break-even (pts)". Same sign and label on every card and chart on Safe Zone and What-If | UW-05 | P1 |
+| P1-28 | **"Buffer to break-even": one sign everywhere.** Positive = room before a loss, negative = already past break-even; renamed "Room before break-even (pts)". Same sign and label on every card and chart on Safe Zone and What-If. **Done in the model 2026-12-10** (Desktop, `DSS prediction.pbix`): Safe Zone card row "Room before break-even (pts)" shows signed values (+5.52 today, -4.64 at 104.64%), its break-even rule shows the same number; the row is added to What-If (next-year plan and replay last year), Change = Scenario minus the comparison column, green when room grows. The Deneb map has no room number, only the break-even edge | UW-05 | P1 |
 | P1-29 | **Service vs server check.** Refresh the service and Report Server reports on the same day and compare the regression page plus five headline figures per page; no difference | UW-17 | P1 |
 | P1-30 | **Release routine.** Each release: add the new measures to the regression page, run it, save a numbered `.pbix` (e.g. `PredictDSS_UW_v1.2.pbix`), publish to the server and update the register (R1.2 after the data and page items, R1.3 after forecast, IBNR, control and action items) | UW-29, UW-43 | P1 |
 | P1-31 | **UW Control & Action Log page.** Referrals, authority breaches, quote-to-bind, turnaround and rate achieved vs plan; open actions overdue first; realised vs expected impact; link to the APEX action form | UW-42 | P1 |

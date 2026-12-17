@@ -373,6 +373,8 @@ def _earned_by_month(batch: pd.DataFrame) -> pd.DataFrame:
     exp = pd.to_datetime(batch["POLICY_EXPIRY_DATE"]).to_numpy("datetime64[D]")
     total_days = (exp - eff).astype(np.int64)
     per_day = batch["TOTAL_PREMIUM"].astype(float).to_numpy() / total_days
+    full = "FULL_PREMIUM" in batch      # basis_premium.py: the premium before commission, earned the same way
+    per_day_full = batch["FULL_PREMIUM"].astype(float).to_numpy() / total_days if full else None
 
     m0 = eff.astype("datetime64[M]")
     n_months = (exp.astype("datetime64[M]") - m0).astype(np.int64) + 1
@@ -393,10 +395,12 @@ def _earned_by_month(batch: pd.DataFrame) -> pd.DataFrame:
     pm["MONTH_DATE"] = month_start
     pm["DAYS_IN_MONTH_EXPOSED"] = days
     pm["EARNED_PREMIUM"] = per_day[row] * days
+    pm["EARNED_FULL_PREMIUM"] = per_day_full[row] * days if full else pm["EARNED_PREMIUM"]
     return (pm.groupby(EP_SEGMENT + ["MONTH_DATE"], dropna=False, observed=True)
               .agg(DAYS_IN_MONTH_EXPOSED=("DAYS_IN_MONTH_EXPOSED", "sum"),
                    EARNED_PREMIUM=("EARNED_PREMIUM", "sum"),
-                   POLICIES_IN_FORCE=("EARNED_PREMIUM", "size"))
+                   POLICIES_IN_FORCE=("EARNED_PREMIUM", "size"),
+                   EARNED_FULL_PREMIUM=("EARNED_FULL_PREMIUM", "sum"))
               .reset_index())
 
 
@@ -417,18 +421,20 @@ def build_earned_premium(policies_enriched: pd.DataFrame) -> pd.DataFrame:
     eff = pd.to_datetime(motor["POLICY_EFFECTIVE_DATE"])
     exp = pd.to_datetime(motor["POLICY_EXPIRY_DATE"])
     motor = motor.loc[eff.notna() & exp.notna() & (exp > eff),
-                      EP_SEGMENT + ["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE", "TOTAL_PREMIUM"]]
+                      EP_SEGMENT + ["POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE", "TOTAL_PREMIUM"]
+                      + (["FULL_PREMIUM"] if "FULL_PREMIUM" in motor else [])]
 
     parts = [_earned_by_month(motor.iloc[i:i + EP_BATCH_POLICIES])
              for i in range(0, len(motor), EP_BATCH_POLICIES)]
     ep = (pd.concat(parts, ignore_index=True)
             .groupby(EP_SEGMENT + ["MONTH_DATE"], dropna=False, observed=True)
-            [["DAYS_IN_MONTH_EXPOSED", "EARNED_PREMIUM", "POLICIES_IN_FORCE"]].sum()
+            [["DAYS_IN_MONTH_EXPOSED", "EARNED_PREMIUM", "POLICIES_IN_FORCE", "EARNED_FULL_PREMIUM"]].sum()
             .reset_index())
     ep["MONTH"] = ep["MONTH_DATE"].dt.strftime("%Y-%m")
     ep["EARNED_PREMIUM"] = ep["EARNED_PREMIUM"].round(2)
+    ep["EARNED_FULL_PREMIUM"] = ep["EARNED_FULL_PREMIUM"].round(2)
     ep = ep[["POLICY_YEAR", "MONTH", "MONTH_DATE", "ZONE", "CITY", "CLASS_DESC",
-             "POLICY_TYPE_DESC", "DAYS_IN_MONTH_EXPOSED", "EARNED_PREMIUM", "POLICIES_IN_FORCE"]]
+             "POLICY_TYPE_DESC", "DAYS_IN_MONTH_EXPOSED", "EARNED_PREMIUM", "POLICIES_IN_FORCE", "EARNED_FULL_PREMIUM"]]
     _log(f"  policies: {len(motor):,}  ->  earned-premium rows: {len(ep):,}")
     _log(f"  total earned premium: SAR {ep['EARNED_PREMIUM'].sum():,.0f}")
     return ep

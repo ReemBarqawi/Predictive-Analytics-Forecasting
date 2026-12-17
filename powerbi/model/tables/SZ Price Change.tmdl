@@ -1,4 +1,4 @@
-/// Columns of the Safe Zone map: the repricing engine's own price grid (fact_scenario_results premium_change) every 5 pts. Disconnected; the Deneb map cross-filters it.
+/// Columns of the Safe Zone map: the repricing engine's own price grid (fact_scenario_results premium_change) every 5 pts, plus two marker rows the map places at their exact value: 10 = the optimal price (each segment at its own optimum), 11 = the What-If choice (picked plan per segment, else the sliders). Measures read them through [SZ Price Value]. Disconnected; the Deneb map cross-filters it.
 table 'SZ Price Change'
 	lineageTag: 02ce609d-fc6e-44d0-b1fa-3b9842155574
 
@@ -10,8 +10,12 @@ table 'SZ Price Change'
 	partition 'SZ Price Change' = calculated
 		mode: import
 		source =
-				FILTER (
-				    DISTINCT ( SELECTCOLUMNS ( fact_scenario_results, "Price change", ROUND ( fact_scenario_results[premium_change], 2 ) + 0 ) ),
-				    MOD ( ROUND ( [Price change] * 100, 0 ), 5 ) = 0
+				UNION (
+				    FILTER (
+				        DISTINCT ( SELECTCOLUMNS ( fact_scenario_results, "Price change", ROUND ( fact_scenario_results[premium_change], 2 ) + 0 ) ),
+				        MOD ( ROUND ( [Price change] * 100, 0 ), 5 ) = 0
+				    ),
+				    -- markers, not prices: 10 = optimal price, 11 = What-If choice
+				    { 10, 11 }
 				)
 

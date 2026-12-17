@@ -47,6 +47,7 @@ from datetime import datetime
 
 import pandas as pd
 
+import portfolio_plan
 import settings_db
 from settings import S
 
@@ -69,7 +70,7 @@ COLUMNS = ["SCENARIO_KEY", "SCENARIO_LABEL", "SCENARIO_NAME", "KIND", "STATUS", 
            "NOTE", "SAVED_BY", "SAVED_AT", "SORT", "SAVE_URL", "PLAN_ID", "SAVES", "SEGMENTS"]
 SEGMENT_COLUMNS = ["SCENARIO_KEY", "segment_id", *SEGMENT_VALUES]
 SETTABLE = [*SLIDERS, "PRICE_CASE"]       # what a save can set (SET_FIELDS names some of them)
-LOCAL_FILE = S.output_root / "scenarios_saved.csv"
+LOCAL_FILE = S.input_root / "scenarios_saved.csv"
 CFG = S.config.get("scenarios", {})
 
 # Opening a scenario = a link to the Power BI report (?filter=..., works on Report Server, tested 2026-12-03) that
@@ -305,6 +306,10 @@ def build() -> None:
             settings_db.sync_scenario_links(conn, [
                 (r["SCENARIO_KEY"], r.get("SCOPE") or "All",
                  report_link(r, base) if r.get("SAVES", 1) == 1 else "") for r in rows])
+    # the Portfolio Plan (report page P1): one decision per segment, written as one more plan (portfolio_plan.py)
+    pp_rows, pp_seg = portfolio_plan.build(segs, rows, seg_rows, covers, save_url)
+    rows += pp_rows
+    seg_rows += pp_seg
     out = pd.DataFrame(rows).reindex(columns=COLUMNS)
     path = S.dims_dir / "dim_scenario.csv"
     out.to_csv(path, index=False, encoding="utf-8")
@@ -419,8 +424,27 @@ def main() -> None:
     sub.add_parser("list", help="list the scenarios the report will show")
     r = sub.add_parser("retire", help="hide a saved scenario")
     r.add_argument("--id", type=int, required=True)
+    p = sub.add_parser("portfolio", help="the Portfolio Plan: choose a decision, approve or reopen (portfolio_plan.py)")
+    p.add_argument("action", choices=["choose", "approve", "reopen"])
+    p.add_argument("--scope", default="All zones | All classes | All types",
+                   help="segments, as 'zone | class | type' ('All ...' = any)")
+    p.add_argument("--decision", default=None, help="keep, optimal or whatif")
+    p.add_argument("--key", default="", help="for whatif: the saved plan's key, e.g. S24")
+    p.add_argument("--note", default="")
     args = ap.parse_args()
-    {"add": add, "list": lambda _: show(), "retire": retire}.get(args.cmd, lambda _: build())(args)
+
+    def portfolio(a) -> None:
+        if a.action == "choose":
+            portfolio_plan.choose(a.scope, a.decision or "", a.key, a.note)
+        elif a.action == "approve":
+            build()                      # check against the latest decisions first
+            portfolio_plan.approve()
+        else:
+            portfolio_plan.reopen()
+        build()
+
+    {"add": add, "list": lambda _: show(), "retire": retire, "portfolio": portfolio}.get(
+        args.cmd, lambda _: build())(args)
 
 
 if __name__ == "__main__":

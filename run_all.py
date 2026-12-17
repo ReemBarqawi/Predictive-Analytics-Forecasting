@@ -20,6 +20,11 @@ email), but only when the reconcile gate (13) passed.
 
 Results go to the output folder of the chosen source (config.toml [profiles]); point Power BI's
 DataFolder parameter at it. Every run is recorded in data/run_log.csv.
+
+Oracle runs build two result bases (pipeline/bases.py): loss (premium after commission, no general expenses) and
+combined (full premium, commission + general expenses as costs), each in <output_root>/bases/<basis>/. The live
+folder links to the one the DSS_CONFIG flags choose. After a flag change run switch_basis.py and refresh; no
+pipeline run. Steps 0, 23, 4 and 2 run once (their results are the same on both bases); the rest run twice.
 """
 import argparse
 import csv
@@ -54,6 +59,7 @@ MODEL_STEPS = [
     (9, "09_profit_optimizer.py"),   # every book: motor and each other-lines department, each on its own
     (10, "10_underwriting_pnl.py"),
     (27, "27_scenarios.py"),         # What-If scenarios (presets + saved) for the Scenario slicer; checks them on step 9's grid
+    (28, "28_path_to_profit.py"),    # Path to Profitability (P2): the company's actions, checked, with their phase
     (12, "12_report_window.py"),
     (15, "15_official_alerts.py"),   # the alerts at the approved target: needs steps 5, 9, 11 and 12
     (26, "26_claim_patterns.py"),    # report only: calendar patterns in motor claims
@@ -123,19 +129,70 @@ def write_run_log(source: str, steps: list, status: str, seconds: float) -> None
     print(f"Run recorded in {RUN_LOG}")
 
 
-def run_steps(steps: list, out=None, extra: dict | None = None) -> str:
+def run_steps(steps: list, out=None, extra: dict | None = None, basis: str | None = None,
+              windows: list | None = None) -> str:
     """Runs the steps in order; stops at the first failure. Returns "ok" or "failed at step N".
-    extra: {step number: [arguments]} passed to that step."""
+    extra: {step number: [arguments]} passed to that step. basis: run them on that result basis (AMAN_BASIS,
+    pipeline/bases.py); None = the live folder. windows: gets (start, end) of each shared step that ran."""
+    import bases
+    env = {k: v for k, v in os.environ.items() if k != "AMAN_BASIS"}
+    if basis:
+        env["AMAN_BASIS"] = basis
+    tag = f" [{basis}]" if basis else ""
     for num, script in steps:
-        print(f"\n{'=' * 70}\n[{num:>2}] {script}\n{'=' * 70}", flush=True)
+        print(f"\n{'=' * 70}\n[{num:>2}] {script}{tag}\n{'=' * 70}", flush=True)
         t0 = time.time()
         result = subprocess.run([sys.executable, str(PIPELINE / script)] + (extra or {}).get(num, []), cwd=ROOT,
-                                stdout=out, stderr=subprocess.STDOUT if out else None)
+                                stdout=out, stderr=subprocess.STDOUT if out else None, env=env)
         if result.returncode != 0:
-            print(f"\nFAILED at step {num}: {script} (exit code {result.returncode})", flush=True)
-            return f"failed at step {num}"
-        print(f"--- step {num} done in {time.time() - t0:.0f}s", flush=True)
+            print(f"\nFAILED at step {num}{tag}: {script} (exit code {result.returncode})", flush=True)
+            return f"failed at step {num}{tag}"
+        if windows is not None and num in bases.SHARED_STEPS:
+            windows.append((t0, time.time()))
+        print(f"--- step {num}{tag} done in {time.time() - t0:.0f}s", flush=True)
     return "ok"
+
+
+def run_two_bases(steps: list, all_steps: list) -> str:
+    """Oracle runs (user 2026-12-16): builds the loss and the combined basis, each in its own folder, then links
+    the basis the DSS_CONFIG flags choose into the live folder Power BI reads. Flipping the flags later needs
+    only switch_basis.py and a refresh. Shared steps (bases.SHARED_STEPS) run once, on the chosen basis."""
+    import bases
+    first = [s for s in steps if s[0] in (0, 23)]          # the extract and its check: before the flags are read
+    status = run_steps(first)
+    if status != "ok":
+        return status
+    chosen = bases.chosen_basis()                           # after step 0: the flags just extracted
+    other = next(b for b in bases.BASES if b != chosen)
+    chain = [s for s in steps if s not in first]
+    print(f"\nBases: {chosen} (the flags' choice, built first and shown in the report), then {other}", flush=True)
+
+    if bases.bootstrap(chosen):
+        print(f"  {chosen}: new folder, started from the live results", flush=True)
+    bases.clear_ready(chosen)
+    windows = []
+    status = run_steps(chain, basis=chosen, windows=windows)
+    if status != "ok":
+        return status
+    bases.mark_ready(chosen)
+    print(f"\nLive folder -> {chosen}: {bases.publish(chosen)} files linked", flush=True)
+
+    if not bases.has_results(other):
+        # first run: the other basis starts as a copy and runs every step that differs between the bases
+        bases.copy_all(chosen, other)
+        rest = [s for s in all_steps if s[0] not in bases.SHARED_STEPS and s not in AFTER_GATE]
+        print(f"\n{other}: new folder, copied from {chosen}; runs every step that differs", flush=True)
+    else:
+        n = bases.mirror(chosen, other, windows)
+        rest = [s for s in chain if s[0] not in bases.SHARED_STEPS]
+        print(f"\n{other}: {n} files from the shared steps copied over", flush=True)
+    if GATE not in rest:
+        rest.append(GATE)
+    bases.clear_ready(other)
+    status = run_steps(rest, basis=other)
+    if status == "ok":
+        bases.mark_ready(other)
+    return status
 
 
 def last_due(s: dict, now: datetime) -> datetime | None:
@@ -256,7 +313,13 @@ def main():
     print(f"Source: {source}   steps: {' '.join(str(n) for n, _ in steps)}")
 
     total_start = time.time()
-    status = run_steps(steps)
+    if source == "oracle":
+        after = [s for s in steps if s in AFTER_GATE]
+        status = run_two_bases([s for s in steps if s not in AFTER_GATE], STEPS[source] + [GATE])
+        if status == "ok" and after:
+            status = run_steps(after)                       # on the live folder (the chosen basis)
+    else:
+        status = run_steps(steps)
     if status != "ok" and EMAIL in steps:
         # No alerts email after a failed run; tell [email] admin_to instead (if configured).
         subprocess.run([sys.executable, str(PIPELINE / EMAIL[1]), "--failure", status], cwd=ROOT)

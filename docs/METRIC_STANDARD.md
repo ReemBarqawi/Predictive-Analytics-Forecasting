@@ -73,10 +73,10 @@ Base measures read one table, `fact_segment_year`, one row per segment and under
 | `Ultimate Claims` | Final expected cost | 317.2M (provisional) |
 | `Commission`, `Admin Expense`, `Expenses` | Whole-year expenses | 53.4M total |
 | `UW Result` | Premium − ultimate claims − expenses | −11.6M (provisional) |
-| `Loss Ratio`, `Expense Ratio`, `Combined Ratio`, `UW Margin` | Ratios of the above | 88.4%, 14.9%, 103.2% (provisional) |
+| `Loss Ratio`, `Expense Ratio`, `Combined Ratio`, `UW Margin` | Ratios of the above. `Combined Ratio` is the one combined ratio of the report (2026-12-10): every page and measure reads it; `Today Combined Ratio` was merged into it. Cards that show the current year (Rec KPI, Exp Detail, Line Indication) read it with the year filter removed. Not replaced, because they are other quantities: scenario ratios (Rec, Curve, WI Scn, WI Rp, SZ, SZ Opt, SZ Plan, WI Stress), the alerts' 12-month ratios (In-Year, Reliable, Expected) and `Line Combined Ratio` (the credible ratio a line is priced from, shown on the line card as "priced on") | 88.4%, 14.9%, 103.2% (provisional) |
 | `Reported Claim Count`, `Ultimate Claim Count` | Counts | 29,109 and 55,552 (provisional) |
 | `Policy Count`, `Earned Premium To Date` | Not built yet | |
-| `Today Premium`, `Today Claims`, `Today Expenses`, `Today Result`, `Today Combined Ratio` | The same measures pinned to the current year, whatever year is selected. For alerts and pricing | 358.9M, 317.2M, 53.4M, −11.6M, 103.2% |
+| `Today Premium`, `Today Claims`, `Today Expenses`, `Today Result` | The same measures pinned to the current year, whatever year is selected. For alerts and pricing | 358.9M, 317.2M, 53.4M, −11.6M |
 | `In-Year Premium`, `In-Year Claims`, `In-Year Expenses`, `In-Year Combined Ratio`, `Reliable Combined Ratio` | Results so far inside the year: the alerts' supporting line | 172.5M, 152.4M, 25.7M, 103.3%, 103.4% |
 | `Exposure`, `Frequency`, `Severity`, `Pure Premium` | Ultimate basis | |
 | `Expected Claims To Date`, `A/E` | Monitoring on claims so far | 122.4M, 1.25 (inside 2024, needs rebuild) |
@@ -193,7 +193,7 @@ The dictionary is in the folder **01 Base Measures**. Old names still work: each
 | Profitability | Deneb | Underwriting Performance by Segment | `Profit Margin` | `UW Margin` |
 | Profitability | Card | (no title) | `Total Earned Premium` | `Written Premium` |
 | Profitability | Card | (no title) | `Total Ultimate Claims` | `Ultimate Claims` |
-| Path to Profitability | Card | Combined ratio today | `PTP Current CR` | `Today Combined Ratio` |
+| Path to Profitability | Card | Combined ratio today | `PTP Current CR` | `Combined Ratio` |
 
 **Deneb visuals:** the spec reads fields by name, so after swapping a field use **Rename for this visual** to give it the old name, or update the spec. Don't swap them without that, or the visual loses its data.
 

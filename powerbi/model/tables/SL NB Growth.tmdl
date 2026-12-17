@@ -4,6 +4,7 @@ table 'SL NB Growth'
 
 	column 'Scenario NB growth'
 		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: ec0e0f47-d61b-4022-a79f-23d4baabd6bf
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Scenario NB growth]

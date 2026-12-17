@@ -13,30 +13,41 @@ INK, MID, TER, LINE, BG2 = "#1A1A1A", "#5C5C5C", "#8C8C8C", "#E6E6E6", "#F5F5F5"
 GOOD, NEUTRAL, BAD = "#28A745", "#F2A900", "#DB0032"
 
 CSS = (
-    "<style>*{box-sizing:border-box;margin:0}"
-    f".ol{{font:16px 'Segoe UI',Arial,sans-serif;color:{INK};background:#fff;height:100%;padding:18px 22px;"
-    "display:flex;flex-direction:column;gap:14px;overflow:hidden}"
-    ".hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}"
-    ".hd h2{font:600 22px 'Segoe UI Semibold','Segoe UI',Arial,sans-serif}"
-    f".hd span,.lb,.nt{{color:{MID};font-size:14px}}"
-    ".big{display:flex;align-items:center;gap:10px}.big b{font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}"
-    ".pl{font-size:13px;font-weight:700;color:#fff;border-radius:11px;padding:2px 10px}"
-    ".rw{display:flex;flex-direction:column;gap:5px}"
-    ".rv{display:flex;justify-content:space-between;align-items:baseline;gap:8px}"
-    ".rv b{font-size:26px;font-variant-numeric:tabular-nums}"
-    f".rv span{{color:{MID};font-size:14px;white-space:nowrap}}.rv span b{{font-size:15px}}"
+    # html/body take the visual's full height, so the card can spread its blocks over it;
+    # sizes scale with the visual's width (vw) between a floor and the design size
+    "<style>*{box-sizing:border-box;margin:0}html,body{height:100%;margin:0}"
+    f".ol{{font:16px 'Segoe UI',Arial,sans-serif;color:{INK};background:#fff;height:100vh;padding:24px 28px;"
+    "display:flex;flex-direction:column;gap:16px;overflow:hidden}"
+    ".sp{justify-content:space-between}.sc{overflow-y:auto}"
+    ".hd{display:flex;align-items:center;gap:14px}.hd>div{display:flex;flex-direction:column;gap:2px;min-width:0}"
+    f".nb{{flex:none;width:clamp(30px,7vw,40px);height:clamp(30px,7vw,40px);border-radius:50%;background:{INK};color:#fff;"
+    "font:700 clamp(16px,3.6vw,20px) 'Segoe UI',Arial,sans-serif;display:flex;align-items:center;justify-content:center}"
+    ".hd h2{font:600 clamp(20px,4.8vw,28px) 'Segoe UI Semibold','Segoe UI',Arial,sans-serif;line-height:1.15}"
+    f".hd>div>span,.lb,.nt{{color:{MID};font-size:14px;line-height:1.35}}.hd>div>span{{font-size:15px}}"
+    ".lb{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;white-space:nowrap}"
+    ".kp{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,4vw,24px)}.kp>div{display:flex;flex-direction:column;gap:4px;min-width:0}"
+    ".kv{font-size:clamp(24px,6.6vw,40px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}"
+    ".pl{font-size:12px;font-weight:700;color:#fff;border-radius:10px;padding:1px 9px;line-height:1.5}"
+    ".bars{display:flex;flex-direction:column;gap:14px}"
+    ".rw{display:flex;flex-direction:column;gap:6px}"
+    ".rv{display:flex;justify-content:space-between;align-items:baseline;gap:12px}"
+    ".rv b{font-size:clamp(18px,4.3vw,26px);font-variant-numeric:tabular-nums}"
+    f".rv span{{color:{MID};font-size:14px;white-space:nowrap}}.rv span b{{font-size:14px}}"
     f".tr{{height:10px;border-radius:5px;background:{LINE}}}.br{{height:10px;border-radius:5px}}"
     f".g{{color:{GOOD}}}.r{{color:{BAD}}}"
-    f".ft{{margin-top:auto}}.gg{{margin-top:4px;border-top:1px solid {LINE};padding-top:14px;display:flex;align-items:center;gap:16px}}"
-    ".gg svg{width:190px;height:106px;flex:none}"
-    ".gv{display:flex;flex-direction:column;gap:3px}.gv b{font-size:34px;font-variant-numeric:tabular-nums}"
+    f".gg{{border-top:1px solid {LINE};padding-top:18px;display:flex;align-items:center;gap:20px}}"
+    ".gg svg{width:clamp(130px,32vw,190px);height:auto;flex:none}"
+    ".gv{display:flex;flex-direction:column;gap:4px;min-width:0}.gv b{font-size:clamp(24px,5.6vw,34px);font-variant-numeric:tabular-nums}"
+    f".ft{{border-top:1px solid {LINE};padding-top:12px}}"
     f".ld{{font-size:16px;line-height:1.4}}"
-    ".ls{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}"
-    f".ls li{{border-bottom:1px solid {LINE};padding-bottom:8px}}.ls li:last-child{{border-bottom:0}}"
-    ".ln{display:flex;justify-content:space-between;gap:10px;font-size:16px}"
+    ".ls{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}"
+    f".ls li{{border-bottom:1px solid {LINE};padding-bottom:8px;display:flex;flex-direction:column;gap:2px}}.ls li:last-child{{border-bottom:0;padding-bottom:0}}"
+    ".ln{display:flex;justify-content:space-between;gap:12px;font-size:16px}"
     f".ln b:last-child{{color:{BAD};white-space:nowrap}}"
-    f".ls span{{color:{MID};font-size:14px}}"
-    f".bx{{margin-top:auto;background:{BG2};border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.4}}"
+    f".ls span{{color:{MID};font-size:14px;line-height:1.35}}"
+    f".lh{{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:{MID};border-bottom:1px solid {TER};padding-bottom:6px}}"
+    f".oo{{background:#FEF6E0;border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.4;color:{INK}}}"
+    f".bx{{margin-top:auto;background:{BG2};border-radius:10px;padding:14px 16px;font-size:15px;line-height:1.45}}"
     "</style>"
 )
 
@@ -60,7 +71,12 @@ def delta_pct(now: str, prev: str, up_is_good: bool, label: str) -> str:
     )
 
 
-def card(title: str, sub: str, p: str, c: str, e: str, pp: str, cp: str, ep: str, prev_label: str, foot: str) -> str:
+def header(step: int, section: str, subtitle: str) -> str:
+    """Section header: the number and the section's name big, the card's own title under it (DAX text)."""
+    return f"\"<div class='hd'><span class='nb'>{step}</span><div><h2>{section}</h2><span>\" & {subtitle} & \"</span></div></div>\""
+
+
+def card(step: int, section: str, title: str, sub: str, p: str, c: str, e: str, pp: str, cp: str, ep: str, prev_label: str) -> str:
     """Cards 1 and 2: the same visual. p/c/e = premium, claims, expenses; pp/cp/ep = the year compared with."""
     return f"""VAR py = [Current Year] - 1
 VAR p = {p}
@@ -84,31 +100,45 @@ VAR gauge =
     & "<path d='M 20 100 A 80 80 0 0 1 180 100' fill='none' stroke='{LINE}' stroke-width='18'/>"
     & "<path d='M 20 100 A 80 80 0 0 1 180 100' fill='none' stroke='" & crCol & "' stroke-width='18' stroke-dasharray='" & FORMAT ( f * arcLen, "0.0" ) & " 400'/>"
     & "<line x1='100' y1='6' x2='100' y2='34' stroke='{INK}' stroke-width='3'/>"
-    & "<text x='100' y='108' text-anchor='middle' font-size='12' fill='{MID}'>target " & FORMAT ( tgt, "0.00%" ) & "</text></svg>"
+    & "<text x='100' y='110' text-anchor='middle' font-size='14' fill='{MID}'>target " & FORMAT ( tgt, "0.00%" ) & "</text></svg>"
 VAR gap = ( cr - tgt ) * 100
 VAR gapTxt = FORMAT ( ABS ( gap ), "0.00" ) & " pts " & IF ( gap <= 0, "inside", "over" ) & " the " & FORMAT ( tgt, "0.00%" ) & " target"
 VAR crDelta = IF ( ISBLANK ( crp ), "", "<span class='" & IF ( cr <= crp, "g", "r" ) & "'>" & IF ( cr >= crp, "&#9650; ", "&#9660; " ) & FORMAT ( ABS ( cr - crp ) * 100, "0.00" ) & " pts</span> vs " & {prev_label} )
+-- loss ratio, the second headline: claims / premium. The loss ratio the target leaves room for is the
+-- target combined ratio less the expense ratio (docs/TARGET_CR.md); break-even is 100% less the expense ratio
+VAR lr = DIVIDE ( c, p )
+VAR lrp = DIVIDE ( cp, pp )
+VAR lrMax = tgt - DIVIDE ( e, p )
+VAR lrCol = IF ( lr <= lrMax, "{GOOD}", IF ( lr <= 1 - DIVIDE ( e, p ), "{NEUTRAL}", "{BAD}" ) )
+VAR lrDelta = IF ( ISBLANK ( lrp ), "", "<span class='" & IF ( lr <= lrp, "g", "r" ) & "'>" & IF ( lr >= lrp, "&#9650; ", "&#9660; " ) & FORMAT ( ABS ( lr - lrp ) * 100, "0.00" ) & " pts</span> vs " & {prev_label} )
+VAR uwp = pp - cp - ep
+VAR uwDelta = IF ( ISBLANK ( pp ), "", "<span class='" & IF ( uw >= uwp, "g", "r" ) & "'>" & IF ( uw >= uwp, "&#9650; ", "&#9660; " ) & {money("ABS ( uw - uwp )")} & "</span> vs " & {prev_label} )
 VAR bar = "<div class='tr'><div class='br' style='width:"
 RETURN IF ( NOT ISBLANK ( p ) && p > 0,
-"{CSS}<div class='ol'>"
-& "<div class='hd'><h2>" & {title} & "</h2><span>" & {sub} & "</span></div>"
-& "<div class='rw'><span class='lb'>Underwriting result</span><div class='big'><b style='color:" & IF ( uw >= 0, "{INK}", "{BAD}" ) & "'>" & {money("uw")} & "</b>"
-& "<span class='pl' style='background:" & IF ( uw >= 0, "{GOOD}", "{BAD}" ) & "'>" & IF ( uw >= 0, "Profit", "Loss" ) & "</span></div></div>"
-& "<div class='rw'><div class='rv'><b>" & {money("p")} & "</b><span>Premium &middot; " & {delta_pct("p", "pp", True, prev_label)} & "</span></div>"
+"{CSS}<div class='ol sp'>"
+& {header(step, section, f'{title} & " &middot; " & {sub}')}
+& "<div class='kp'><div><span class='lb'>Underwriting result <span class='pl' style='background:" & IF ( uw >= 0, "{GOOD}", "{BAD}" ) & "'>" & IF ( uw >= 0, "Profit", "Loss" ) & "</span></span>"
+& "<span class='kv' style='color:" & IF ( uw >= 0, "{INK}", "{BAD}" ) & "'>" & {money("uw")} & "</span>"
+& "<span class='nt'>" & uwDelta & "</span></div>"
+& "<div><span class='lb'>Loss ratio</span><span class='kv' style='color:" & lrCol & "'>" & FORMAT ( lr, "0.00%" ) & "</span>"
+& "<span class='nt'>" & lrDelta & "</span><span class='nt'>Room for the target: " & FORMAT ( lrMax, "0.00%" ) & "</span></div></div>"
+& "<div class='bars'><div class='rw'><div class='rv'><b>" & {money("p")} & "</b><span>Premium &middot; " & {delta_pct("p", "pp", True, prev_label)} & "</span></div>"
 & bar & FORMAT ( DIVIDE ( p, mx ) * 100, "0.0" ) & "%;background:{INK}'></div></div></div>"
 & "<div class='rw'><div class='rv'><b>" & {money("c")} & "</b><span>Claims &middot; " & {delta_pct("c", "cp", False, prev_label)} & "</span></div>"
 & bar & FORMAT ( DIVIDE ( c, mx ) * 100, "0.0" ) & "%;background:{TER}'></div></div></div>"
 & IF ( showE, "<div class='rw'><div class='rv'><b>" & {money("e")} & "</b><span>Expenses &middot; " & {delta_pct("e", "ep", False, prev_label)} & "</span></div>"
     & bar & FORMAT ( DIVIDE ( e, mx ) * 100, "0.0" ) & "%;background:{TER}'></div></div></div>" )
+& "</div>"
 & "<div class='gg'>" & gauge & "<div class='gv'><span class='lb'>Combined ratio</span><b style='color:" & crCol & "'>" & FORMAT ( cr, "0.00%" ) & "</b>"
 & "<span class='nt'>" & gapTxt & "</span><span class='nt'>" & crDelta & "</span></div></div>"
-& "<div class='nt ft'>" & {foot} & "</div>"
 & "</div>" )"""
 
 
 NOW = card(
+    step=1,
+    section="Where we are today",
     title='"Current year " & [Current Year]',
-    sub='"Policies written in " & [Current Year]',
+    sub='"policies written in " & [Current Year]',
     p="[Written Premium]",
     c="[Ultimate Claims]",
     e="[Expenses]",
@@ -116,12 +146,13 @@ NOW = card(
     cp="CALCULATE ( [Ultimate Claims], dim_policy_year[POLICY_YEAR] = py )",
     ep="CALCULATE ( [Expenses], dim_policy_year[POLICY_YEAR] = py )",
     prev_label="py",
-    foot='"Claims = paid + outstanding + IBNR &minus; recovery &middot; data to " & FORMAT ( MAX ( dim_report_window[DATA_CUTOFF] ), "d mmm yyyy" )',
 )
 
 FORECAST = card(
+    step=2,
+    section="What we expect",
     title='"Forecast " & [Forecast Year]',
-    sub='"No price change assumed"',
+    sub='"no price change assumed"',
     p="[FC Total Premium]",
     c="[FC Total Claims]",
     # next year's expenses at this year's expense ratio, so the two cards use one basis
@@ -130,7 +161,6 @@ FORECAST = card(
     cp="[Ultimate Claims]",
     ep="[Expenses]",
     prev_label="[Current Year]",
-    foot='"Loss ratio likely range " & [Loss Ratio Range] & " &middot; compared with the current-year card"',
 )
 
 BETTER = f"""VAR tgt = [Target Combined Ratio Value]
@@ -162,31 +192,35 @@ VAR itemTxt =
     CONCATENATEX (
         shown,
         "<li><div class='ln'><b>" & SUBSTITUTE ( dim_business_class[CLASS_DESC], "&", "&amp;" ) & " &middot; " & SUBSTITUTE ( dim_product[POLICY_TYPE_DESC], "&", "&amp;" ) & "</b><b>+" & {money("[@gain]")} & "</b></div>"
-            & "<span>" & FORMAT ( [@cr], "0.00%" ) & " on " & {money("[@wp]")} & " premium (" & FORMAT ( DIVIDE ( [@wp], wpAll ), "0.00%" ) & " of the company) &middot; "
-            & FORMAT ( [@ecr], "0.00%" ) & " expected next year</span></li>",
+            & "<span>Combined ratio: " & FORMAT ( [@cr], "0.00%" ) & " &rarr; " & FORMAT ( [@ecr], "0.00%" ) & " (projected) &middot; "
+            & {money("[@wp]")} & " premium</span></li>",
         "",
         [@gain], DESC
     )
 VAR oneOffTxt =
     IF ( NOT ISEMPTY ( oneOff ),
-        "<div class='nt'>Over target this year only, expected inside it next year, so check their large claims before repricing: "
-        & CONCATENATEX ( oneOff, SUBSTITUTE ( dim_business_class[CLASS_DESC], "&", "&amp;" ) & " &middot; " & SUBSTITUTE ( dim_product[POLICY_TYPE_DESC], "&", "&amp;" ) & " (+" & {money("[@gain]")} & ")", ", ", [@gain], DESC ) & ".</div>" )
+        "<div class='oo'><b>Potential one-off impact</b><br>"
+        & CONCATENATEX ( oneOff, SUBSTITUTE ( dim_business_class[CLASS_DESC], "&", "&amp;" ) & " &middot; " & SUBSTITUTE ( dim_product[POLICY_TYPE_DESC], "&", "&amp;" ), ", ", [@gain], DESC )
+        & IF ( COUNTROWS ( oneOff ) = 1, " is", " are" ) & " above target in " & [Current Year] & ", possibly due to unusually high claims, "
+        & "and " & IF ( COUNTROWS ( oneOff ) = 1, "is", "are" ) & " projected to return within target next year. "
+        & "Review large claims before making pricing adjustments.</div>" )
 VAR leadTxt =
-    "<p class='ld'>Bringing the " & nOver & IF ( nOver = 1, " segment", " segments" ) & " above the " & FORMAT ( tgt, "0.00%" ) & " target down to it would add <b>"
-    & {money("gainAll")} & "</b> to the result"
-    & IF ( uwAll > 0 && gainAll > uwAll, ", more than this year's whole result of " & {money("uwAll")}, "" ) & "."
-    & IF ( nTop > 0, " The ones still over target next year:", "" ) & "</p>"
+    "<p class='ld'><b>" & nOver & IF ( nOver = 1, " product is", " products are" ) & "</b> above the " & FORMAT ( tgt, "0.00%" ) & " combined ratio target in " & [Current Year] & ". "
+    & "Bringing " & IF ( nOver = 1, "it", "them" ) & " back to target could generate <b>" & {money("gainAll")} & "</b> in additional profit"
+    & IF ( uwAll > 0 && gainAll > uwAll, ", exceeding the total profit achieved in " & [Current Year] & " (" & {money("uwAll")} & ")", "" ) & ".</p>"
+    & IF ( nTop > 0, "<div class='lh'><span>Highest-priority opportunities</span><span>Potential profit increase</span></div>", "" )
 VAR sumBox =
     IF ( nTop > 0,
-        "<div class='bx'>The top " & nTop & " alone: result <b>" & {money("uwAll + gainTop")} & "</b>, combined ratio <b>"
-        & FORMAT ( DIVIDE ( costAll - gainTop, wpAll ), "0.00%" ) & "</b></div>" )
+        "<div class='bx'>" & IF ( nTop = 1, "If the top opportunity is addressed:", "If the top " & nTop & " opportunities are addressed:" )
+        & "<br>Projected profit: <b>" & {money("uwAll + gainTop")} & "</b> | Projected combined ratio: <b>"
+        & FORMAT ( DIVIDE ( costAll - gainTop, wpAll ), "0.00%" ) & "</b>"
+        & "<br>An estimated " & {money("gainTop")} & " increase in profit compared with " & [Current Year] & ".</div>" )
 RETURN
-"{CSS}<div class='ol'>"
-& "<div class='hd'><h2>How we can do better</h2><span>Current year " & [Current Year] & "</span></div>"
+"{CSS}<div class='ol sc'>"
+& {header(3, "Where can we improve profitability?", '"Opportunities based on " & [Current Year] & " results"')}
 & IF ( nOver = 0,
-    "<p class='ld'>Every segment is inside the " & FORMAT ( tgt, "0.00%" ) & " target.</p>",
+    "<p class='ld'>All products are within the " & FORMAT ( tgt, "0.00%" ) & " combined ratio target.</p>",
     leadTxt & IF ( nTop > 0, "<ol class='ls'>" & itemTxt & "</ol>" ) & oneOffTxt & sumBox )
-& "<div class='nt'>+ = extra result if that segment reached the target, at this year's premium</div>"
 & "</div>\""""
 
 
@@ -197,4 +231,5 @@ measures = {
 }
 OUT.write_text(json.dumps(measures, indent=1), encoding="utf-8")
 for k, v in measures.items():
+    OUT.with_name(f"{k}.dax").write_text(v, encoding="utf-8")   # one file per measure, to paste or compare
     print(k, len(v))

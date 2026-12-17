@@ -477,99 +477,147 @@ table fact_scenario_results
 		dataType: double
 		isHidden
 		lineageTag: 66d515dd-1b1f-493f-bd0c-351c0d6aefd0
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: retention_vs_nochange
+
+		annotation SummarizationSetBy = Automatic
 
 	/// Premium of the renewing customers at this price (E4).
 	column renewal_premium
 		dataType: double
 		isHidden
 		lineageTag: 8082e389-64b0-4d08-85c9-24d8173f9124
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: renewal_premium
+
+		annotation SummarizationSetBy = Automatic
 
 	column renewal_claims
 		dataType: double
 		isHidden
 		lineageTag: d94882e6-4786-4cfa-980d-feb23cb871c0
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: renewal_claims
+
+		annotation SummarizationSetBy = Automatic
 
 	column renewal_expenses
 		dataType: double
 		isHidden
 		lineageTag: a4db4cd0-3d25-4fa5-83c7-ffb5da5c4f64
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: renewal_expenses
+
+		annotation SummarizationSetBy = Automatic
 
 	/// Next year's new business premium at this price (forecast, same volume reaction as renewers; E4).
 	column nb_premium
 		dataType: double
 		isHidden
 		lineageTag: b7ac90ee-eb12-4688-b2e0-899203d33bfc
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nb_premium
+
+		annotation SummarizationSetBy = Automatic
 
 	column nb_claims
 		dataType: double
 		isHidden
 		lineageTag: e7907b4a-6dc7-4565-a181-57e521d88b42
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nb_claims
+
+		annotation SummarizationSetBy = Automatic
 
 	column nb_expenses
 		dataType: double
 		isHidden
 		lineageTag: 9f08f625-b8d6-4edb-969d-a362875f91cc
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nb_expenses
+
+		annotation SummarizationSetBy = Automatic
 
 	column nochange_renewal_premium
 		dataType: double
 		isHidden
 		lineageTag: ed41aa51-6ccd-446e-830e-84c7be8b0de0
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nochange_renewal_premium
+
+		annotation SummarizationSetBy = Automatic
 
 	column nochange_renewal_claims
 		dataType: double
 		isHidden
 		lineageTag: 1881d567-2eda-4ed8-9918-1a99b23b255e
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nochange_renewal_claims
+
+		annotation SummarizationSetBy = Automatic
 
 	column nochange_renewal_expenses
 		dataType: double
 		isHidden
 		lineageTag: 38c64f5e-cdeb-429e-bf9e-d6429d555fb4
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nochange_renewal_expenses
+
+		annotation SummarizationSetBy = Automatic
 
 	column nochange_nb_premium
 		dataType: double
 		isHidden
 		lineageTag: c1d9e794-a6e9-4d51-a3f2-acc15eb01a35
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nochange_nb_premium
+
+		annotation SummarizationSetBy = Automatic
 
 	column nochange_nb_claims
 		dataType: double
 		isHidden
 		lineageTag: a68b79b0-aa80-486c-b5f5-b4c4dac0e572
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nochange_nb_claims
+
+		annotation SummarizationSetBy = Automatic
 
 	column nochange_nb_expenses
 		dataType: double
 		isHidden
 		lineageTag: b74c4e39-6c04-47cc-bc21-7fa4d524fa3c
-		summarizeBy: none
+		summarizeBy: sum
 		sourceColumn: nochange_nb_expenses
+
+		annotation SummarizationSetBy = Automatic
 
 	column BOOK
 		dataType: string
 		lineageTag: 6c719d43-f74e-4231-9293-77d76cebab95
+		summarizeBy: none
 		sourceColumn: BOOK
+
+		annotation SummarizationSetBy = Automatic
+
+	column book_policy_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 138a70a6-0e86-4de2-860d-068b142940b4
+		summarizeBy: sum
+		sourceColumn: book_policy_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column nb_policy_count
+		dataType: double
+		lineageTag: c11647ae-0e54-41a1-8e4f-90fce73ad9a1
+		summarizeBy: sum
+		sourceColumn: nb_policy_count
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	partition fact_scenario_results = m
 		mode: import
@@ -577,8 +625,9 @@ table fact_scenario_results
 				let
 				    // Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
 				    // BOOK (2026-11-16): the book the optimizer priced the segment in (Motor, or the other line's department)
-				    Types = {{"premium_change", type number}, {"scenario_premium", type number}, {"retention", type number}, {"retained_policy_count", type number}, {"retained_exposure", type number}, {"original_exposure", type number}, {"risk_mix", type number}, {"frequency", type number}, {"severity", type number}, {"expected_claims", type number}, {"expected_commission", type number}, {"expected_admin_expense", type number}, {"expected_total_expenses", type number}, {"loss_ratio", type number}, {"expense_ratio", type number}, {"combined_ratio", type number}, {"underwriting_profit", type number}, {"profit_change", type number}, {"exposure_change_vs_base", type number}, {"pass_retention", type logical}, {"pass_range", type logical}, {"pass_technical", type logical}, {"pass_profit", type logical}, {"is_feasible", type logical}, {"contraction_flag", type logical}, {"technical_change", type number}, {"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"segment_id", type text}, {"sensitivity_case", type text}, {"retention_floor", type number}, {"nochange_premium", type number}, {"nochange_claims", type number}, {"nochange_expenses", type number}, {"nochange_profit", type number}, {"nochange_combined_ratio", type number}, {"nochange_retained_exposure", type number}, {"model_version", type text}, {"scenario_date", type date}, {"scenario_id", type text}, {"retention_vs_nochange", type number}, {"renewal_premium", type number}, {"renewal_claims", type number}, {"renewal_expenses", type number}, {"nb_premium", type number}, {"nb_claims", type number}, {"nb_expenses", type number}, {"nochange_renewal_premium", type number}, {"nochange_renewal_claims", type number}, {"nochange_renewal_expenses", type number}, {"nochange_nb_premium", type number}, {"nochange_nb_claims", type number}, {"nochange_nb_expenses", type number}, {"BOOK", type text}},
-				    Source = Csv.Document(File.Contents(DataFolder & "02_facts\fact_scenario_results.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    // book_policy_count, nb_policy_count (P1-26, 2026-12-09): distinct policies in the priced book; next year's new-business policies
+				    Types = {{"premium_change", type number}, {"scenario_premium", type number}, {"retention", type number}, {"retained_policy_count", type number}, {"retained_exposure", type number}, {"original_exposure", type number}, {"risk_mix", type number}, {"frequency", type number}, {"severity", type number}, {"expected_claims", type number}, {"expected_commission", type number}, {"expected_admin_expense", type number}, {"expected_total_expenses", type number}, {"loss_ratio", type number}, {"expense_ratio", type number}, {"combined_ratio", type number}, {"underwriting_profit", type number}, {"profit_change", type number}, {"exposure_change_vs_base", type number}, {"pass_retention", type logical}, {"pass_range", type logical}, {"pass_technical", type logical}, {"pass_profit", type logical}, {"is_feasible", type logical}, {"contraction_flag", type logical}, {"technical_change", type number}, {"ZONE", type text}, {"CLASS_DESC", type text}, {"POLICY_TYPE_DESC", type text}, {"segment_id", type text}, {"sensitivity_case", type text}, {"retention_floor", type number}, {"nochange_premium", type number}, {"nochange_claims", type number}, {"nochange_expenses", type number}, {"nochange_profit", type number}, {"nochange_combined_ratio", type number}, {"nochange_retained_exposure", type number}, {"model_version", type text}, {"scenario_date", type date}, {"scenario_id", type text}, {"retention_vs_nochange", type number}, {"renewal_premium", type number}, {"renewal_claims", type number}, {"renewal_expenses", type number}, {"nb_premium", type number}, {"nb_claims", type number}, {"nb_expenses", type number}, {"nochange_renewal_premium", type number}, {"nochange_renewal_claims", type number}, {"nochange_renewal_expenses", type number}, {"nochange_nb_premium", type number}, {"nochange_nb_claims", type number}, {"nochange_nb_expenses", type number}, {"BOOK", type text}, {"book_policy_count", Int64.Type}, {"nb_policy_count", type number}},
+				    Source = Csv.Document(DataFile("02_facts\fact_scenario_results.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
 				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
 				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")

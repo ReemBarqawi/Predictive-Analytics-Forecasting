@@ -13,8 +13,10 @@ foreach ($p in $m.PSObject.Properties) {
   try { $r = $cmd.ExecuteReader(); $null = $r.Read(); $h = "$($r.GetValue(0))"; $r.Close(); $sw.Stop()
         "{0,-26} OK {1,5} ms {2,6} chars" -f $p.Name, $sw.ElapsedMilliseconds, $h.Length }
   catch { "{0,-26} ERROR {1}" -f $p.Name, $_.Exception.Message; $h = "<pre>error</pre>" }
-  $cards += "<div class='v'>$h</div>"
+  $cards += [Net.WebUtility]::HtmlEncode($h)
 }
 $conn.Close()
-$page = "<!doctype html><html><head><meta charset='utf-8'><title>Outlook cards preview</title><style>body{margin:0;background:#E6E6E6;padding:20px;display:flex;gap:20px}.v{width:580px;height:760px;border-radius:15px;overflow:hidden;background:#fff}</style></head><body>" + ($cards -join '') + "</body></html>"
+# each card in its own frame, like a Power BI visual, at two sizes: the design size and a smaller one
+$row = { param($w, $h) "<div class='r'>" + (($cards | ForEach-Object { "<iframe style='width:${w}px;height:${h}px' srcdoc=""$_""></iframe>" }) -join '') + "</div>" }
+$page = "<!doctype html><html><head><meta charset='utf-8'><title>Outlook cards preview</title><style>body{margin:0;background:#E6E6E6;padding:20px}.r{display:flex;gap:20px;margin-bottom:20px;align-items:flex-start}iframe{border:0;border-radius:15px;background:#fff}</style></head><body>" + (& $row 580 760) + (& $row 400 560) + "</body></html>"
 [IO.File]::WriteAllText((Join-Path $dir 'preview.html'), $page, [Text.UTF8Encoding]::new($false))

@@ -4,6 +4,7 @@ table 'SL Admin'
 
 	column 'Scenario admin change'
 		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: 15746d80-e21c-464d-b3e6-f19a73c8c573
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Scenario admin change]

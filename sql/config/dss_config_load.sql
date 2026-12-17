@@ -22,7 +22,7 @@ USING (
   UNION ALL SELECT 5, 'INCLUDE_GENERAL_EXPENSES', 0,
          '1 = general expenses are included in every calculation and page, at GENERAL_EXPENSE_RATE. 0 = left out everywhere.' FROM dual
   UNION ALL SELECT 6, 'GENERAL_EXPENSE_RATE', CAST(NULL AS NUMBER),
-         'General expenses as a share of premium (0.10 = 10%). No default: the company enters it. Required when INCLUDE_GENERAL_EXPENSES = 1.' FROM dual
+         'General expenses as a share of premium (0.10 = 10%). The company enters it; empty = 0 (commission is then the only expense on the combined basis).' FROM dual
   UNION ALL SELECT 7, 'SENSITIVITY_LOW', 2.96,
          'Weak customer reaction (low case): % of renewing customers lost when the price rises 10% (2.96 = 2.96%). Management''s assumption: there is no quote data to measure it.' FROM dual
   UNION ALL SELECT 8, 'SENSITIVITY_BASE', 4.90,

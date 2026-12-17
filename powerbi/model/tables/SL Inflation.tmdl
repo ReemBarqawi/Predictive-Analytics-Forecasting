@@ -4,6 +4,7 @@ table 'SL Inflation'
 
 	column 'Scenario claims inflation'
 		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: 568fa27f-8257-46dc-b352-222a166fd318
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Scenario claims inflation]

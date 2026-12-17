@@ -53,6 +53,9 @@ class Settings:
     raw_dir: Path | None
     motor_classes: list[str]
     config: dict
+    # The company's own input files (saved What-Ifs, PTP actions, plan picks): the live output folder, shared by
+    # both result bases (pipeline/bases.py), so a basis run reads the same inputs.
+    input_root: Path | None = None
 
     def ensure_dirs(self) -> None:
         for d in (self.facts_dir, self.dims_dir, self.models_dir, self.reports_dir, self.raw_dir):
@@ -121,8 +124,8 @@ def read_dss_config(path: Path):
     if missing:
         stop(f"no company row (CF_LOB empty) for {', '.join(missing)}; sql/config/dss_config_load.sql adds them.")
     values = {n: (None if pd.isna(company[n]) else float(company[n])) for n in DSS_CONFIG}
-    if values["INCLUDE_GENERAL_EXPENSES"] == 1 and values["GENERAL_EXPENSE_RATE"] is None:
-        stop("INCLUDE_GENERAL_EXPENSES = 1 but GENERAL_EXPENSE_RATE has no company value.")
+    # GENERAL_EXPENSE_RATE empty = 0 (user 2026-12-16): the combined basis is built on every run, so it must not
+    # wait for a rate; with no rate it holds commission as the only expense.
     if not values["SENSITIVITY_LOW"] <= values["SENSITIVITY_BASE"] <= values["SENSITIVITY_HIGH"]:
         stop("the sensitivities must go LOW <= BASE <= HIGH.")
     lob_rows = df[df["CF_LOB"].notna() & df["CF_NAME"].isin(list(DSS_CONFIG))]
@@ -158,17 +161,32 @@ def get_settings() -> Settings:
     prof = cfg["profiles"][source]
     if source == "oracle" and "raw_dir" in prof and (_path(prof["raw_dir"]) / "dss_config.parquet").exists():
         cfg = _apply_dss_config(cfg, read_dss_config(_path(prof["raw_dir"]) / "dss_config.parquet")[0])
-    root = _path(prof["output_root"])
+    root = live = _path(prof["output_root"])
+    models_dir, reports_dir = _path(prof["models_dir"]), _path(prof["reports_dir"])
+    basis = os.environ.get("AMAN_BASIS")
+    if basis:
+        # pipeline/bases.py: run_all.py builds both bases; this run works on one, in its own folder
+        from bases import basis_settings
+        cfg = _merge(cfg, {"business": basis_settings(basis)})
+        base_root = root / "bases" / basis
+
+        def _inside(p: Path) -> Path:
+            try:
+                return base_root / p.relative_to(root)
+            except ValueError:
+                return base_root / p.name
+        models_dir, reports_dir, root = _inside(models_dir), _inside(reports_dir), base_root
     s = Settings(
         source=source,
         output_root=root,
         facts_dir=root / "02_facts",
         dims_dir=root / "03_dims",
-        models_dir=_path(prof["models_dir"]),
-        reports_dir=_path(prof["reports_dir"]),
+        models_dir=models_dir,
+        reports_dir=reports_dir,
         raw_dir=_path(prof["raw_dir"]) if "raw_dir" in prof else None,
         motor_classes=list(cfg.get("data", {}).get("motor_classes", [])),
         config=cfg,
+        input_root=live,
     )
     s.ensure_dirs()
     return s

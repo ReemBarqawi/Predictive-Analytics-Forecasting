@@ -161,6 +161,9 @@ glide_uw_share_month_9 = 0.60 # share of the UW lever reached by month 9 of the 
 # 2026-12-14: price_reaction_reference_renewal (0.90) is gone: the sensitivity cases below are the share of renewers
 # lost when the price rises 10%, at each segment's own measured renewal rate.
 risk_gamma = 0.5              # low-risk customers react more to price, high-risk less; 0 = off
+# P1-26 gap 3 [DEMO DEFAULT 2026-12-09, manager to set]: new business's reaction to price as a share of the renewers'
+# (1 = the same, as before; 0.5 = half as strong; 0 = new business volume does not move with price). No quote data.
+nb_price_reaction = 1.0
 target_margin = 0.05          # profit loading in the technical price
 tech_tolerance = 0.05         # may price up to this many points above the technical change
 # floor_basis: "relative" = a floor is the share of the customers who would renew at no change that a
@@ -289,6 +292,20 @@ cc        = []
 send_when = "if_any"          # "always" (also "No segment needs action now") | "if_any" | "if_critical"
 # Fields: {act_now} {open} {critical} {warning} {cutoff}
 subject   = "Management alerts: {act_now} to act on now · data to {cutoff}"
+
+[portfolio_plan]
+# Report pages P1 Portfolio Plan and P2 Path to Profitability (docs/PATH_TO_PROFITABILITY.md, pipeline/portfolio_plan.py).
+# One price decision per segment: keep, optimal or whatif (a saved What-If plan). The company's decisions are in
+# <data>/portfolio_plan.csv (APEX later); add one with
+#   python pipeline/27_scenarios.py portfolio choose --scope "Central | Motor Private | All types" --decision whatif --key S24
+# [USER 2026-12-15] a segment with no decision keeps its price (no change); "optimal" = the optimizer's price.
+default_decision = "keep"
+choices_file = "portfolio_plan.csv"
+approved_file = "portfolio_plan_approved.csv"
+# [DEMO DEFAULT 2026-12-13, manager to set] P2's during-the-year chart: an action is a quick win when it starts by
+# month quick_to of the plan year, medium term by month medium_to, long term after (decision D6).
+quick_to = 3
+medium_to = 6
 
 [scenarios]
 # What-If saved scenarios (v2 P1-17, step 27). A scenario is one value for each What-If slider; picking it in the

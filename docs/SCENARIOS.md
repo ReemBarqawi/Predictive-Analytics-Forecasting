@@ -169,6 +169,21 @@ Then refresh the report (the step writes `dim_scenario.csv` itself; no full pipe
   (Name, Price Change, Price Varies, Claims Change, Combined Ratio, Profit, Retention) to its Values well; sync the
   Scenario slicer to the Safe Zone page; save.
 
+### Optimal Price card shows the picked scenario (built 2026-12-09)
+
+- `Rec KPI Card HTML`: with a scenario picked, two columns are added, **Scenario** and **Scenario vs Recommended**,
+  plus a SCENARIO box under the recommended price (its price change, premium-weighted when it varies by segment;
+  the target verdict; underwriting profit against Recommended). With no scenario picked the card is as before.
+- The scenario's figures are the What-If page's own measures (`WI Scn Premium / Claims / Expenses / Renewal Premium /
+  Book Policies`); the renewal rate is retained / original exposure at each segment's scenario price. Both
+  Recommended and Scenario use the scenario's customer reaction (`Rec Case`), labelled "(from the scenario)".
+- Checked by DAX: no scenario, the card's text equals the old card's (apart from the added style rules) on the
+  total, one zone and one segment; No change scenario = the "If we do nothing" column to the riyal; Conservative,
+  Growth and TEST plan A equal the What-If page's premium, profit, combined ratio and policies. Fits 580 x 775 (text
+  scale 1.05 while the scenario columns show, 1.2 otherwise).
+- Backup and patch: `data/real/backups/scenario_card_2026-12-09` (`Rec KPI Card HTML.dax` = before).
+- Desktop: the Scenario slicer must be on the Optimal Price page (Sync slicers: Sync + Visible), single select.
+
 ## Save service (stand-in for APEX, built 2026-11-29)
 
 Power BI cannot write into its own tables (they are read-only copies; Power Apps / Power Automate write-back needs

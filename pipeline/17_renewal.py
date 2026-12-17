@@ -5,8 +5,9 @@ Renewal rate per segment, measured from the data (plan item E1), for the optimiz
 
 [PROVISIONAL, NEEDS MANAGER REVIEW: docs/TASK_PLAN.md decision on retention] Built 2026-11-11.
 
-A car renews when the same vehicle (VEHICLE_ID, a hash of the chassis number) is insured again
-from RENEW_BEFORE_DAYS before to RENEW_AFTER_DAYS after its cover ends. The policy number cannot
+A policy renews when one of its cars (VEHICLE_ID, a hash of the chassis number) is insured again by the
+same owner from RENEW_BEFORE_DAYS before to RENEW_AFTER_DAYS after its cover ends (renewal_link.py; P1-26:
+counted per policy, sold cars left out). The policy number cannot
 be used: it changes at renewal (the 2023 move from Direct to Brokers changed the policy key of
 almost every renewed car).
 
@@ -18,7 +19,7 @@ almost every renewed car).
                 before it, scored by the expiry-weighted mean absolute error; the longest window within
                 one standard error of the best wins (pooling more years is steadier unless it is clearly
                 worse). Too little history to test: one period
-  Per segment   ZONE x CLASS x POLICY_TYPE (the optimizer's segments), counted in vehicles
+  Per segment   ZONE x CLASS x POLICY_TYPE (the optimizer's segments), counted in policies
   Credibility   Buhlmann-Straub, measured from the data (pipeline/credibility.py, 2026-12-15; was classical,
                 sqrt(renewals / [credibility] full_standard_claims)): Z = expiring / (expiring + K), K = the chance
                 noise of a renewal rate, p (1 - p), over how much the rates really differ; a segment is blended
@@ -35,13 +36,11 @@ import numpy as np
 import pandas as pd
 
 from settings import S, current_year
+from renewal_link import RENEW_AFTER_DAYS, RENEW_BEFORE_DAYS, policy_renewals, vehicle_links  # noqa: F401 (step 24)
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 GROUP = ["CLASS_DESC", "POLICY_TYPE_DESC"]
-# Method constants: the renewal window around the end of cover. Earlier starts are early renewals
-# (3-9 points, 2026-11-10 gap check); later ones are customers who came back, not renewals.
-RENEW_BEFORE_DAYS = 30
-RENEW_AFTER_DAYS = 60
+# The renewal window and owner rule: renewal_link.py (one rule for every motor step)
 WINDOW_CHOICES = (1, 2, 3, 5)      # 12-month periods of expiries pooled (plan H9)
 MIN_TESTS = 2                      # periods a window must be tested on to compete
 import credibility as cred
@@ -52,11 +51,8 @@ def _log(m: str) -> None:
 
 
 def renewals(v: pd.DataFrame) -> pd.DataFrame:
-    """Each vehicle-policy with whether the same car was insured again inside the window."""
-    v = v.sort_values(["VEHICLE_ID", "COVER_START", "POLICY_YEAR"])
-    nxt = v.groupby("VEHICLE_ID")["COVER_START"].shift(-1)
-    gap = (nxt - v["COVER_END"]).dt.days
-    return v.assign(RENEWED=gap.between(-RENEW_BEFORE_DAYS, RENEW_AFTER_DAYS).astype(int))
+    """Each link row (other lines: client x class, step 24) with whether it was insured again inside the window."""
+    return vehicle_links(v).rename(columns={"NEXT_RENEWED": "RENEWED"})
 
 
 def credible(df: pd.DataFrame, parent_rate: pd.Series, k: float) -> pd.DataFrame:
@@ -128,9 +124,10 @@ def main() -> None:
         return
     cutoff, _ = current_year()
     v = pd.read_parquet(path, columns=["VEHICLE_ID", "POLICY_NO", "POLICY_YEAR", "COVER_START", "COVER_END",
-                                       "GROSS_PREMIUM"])
+                                       "GROSS_PREMIUM", "DRIVER_AGE"])
     seg = pd.read_csv(S.facts_dir / "fact_policy.csv", usecols=["POLICY_NO", "POLICY_YEAR"] + SEG).drop_duplicates(["POLICY_NO", "POLICY_YEAR"])
-    r = renewals(v).merge(seg, on=["POLICY_NO", "POLICY_YEAR"], how="inner")
+    # P1-26: counted per policy (a fleet is one policy), same car and same owner (renewal_link.py)
+    r = policy_renewals(v).merge(seg, on=["POLICY_NO", "POLICY_YEAR"], how="inner")
 
     observable_end = cutoff - pd.Timedelta(RENEW_AFTER_DAYS, unit="D")
     hist = r[r["COVER_END"] <= observable_end]
@@ -152,8 +149,8 @@ def main() -> None:
     window_start = observable_end - pd.DateOffset(years=years)
     w = hist[hist["COVER_END"] > window_start]
     _log(f"expiries {window_start.date()} to {observable_end.date()} (observable up to the data cut-off "
-         f"{cutoff.date()}): {len(w):,} vehicles, {w['RENEWED'].mean():.1%} renewed "
-         f"(window -{RENEW_BEFORE_DAYS}/+{RENEW_AFTER_DAYS} days)")
+         f"{cutoff.date()}): {len(w):,} policies, {w['RENEWED'].mean():.1%} renewed "
+         f"(same car and owner, window -{RENEW_BEFORE_DAYS}/+{RENEW_AFTER_DAYS} days)")
 
     out, grp, portfolio = segment_rates(w)
     out["PREMIUM_RENEWAL_RATE"] = out["RENEWED_PREMIUM"] / out["EXPIRING_PREMIUM"].replace(0, np.nan)

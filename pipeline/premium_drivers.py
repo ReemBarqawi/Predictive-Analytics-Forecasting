@@ -3,10 +3,10 @@ pipeline/premium_drivers.py
 ===========================
 Written premium split into renewals and new business, for the driver premium model (plan B1).
 
-A vehicle-policy is a renewal when the same car (VEHICLE_ID, hashed chassis) was insured with the
-company before and the new cover starts from RENEW_BEFORE_DAYS before to RENEW_AFTER_DAYS after the
-old one ended (the window of step 17). A policy's renewal share = the gross premium of its renewed
-vehicles / the gross premium of all its vehicles; its written premium is split by that share.
+A policy is a renewal when one of its cars continues the same owner's cover (renewal_link.py, the rule of
+step 17: same hashed chassis, same owner, new cover from RENEW_BEFORE_DAYS before to RENEW_AFTER_DAYS after the
+old one ended). P1-26: renewal = the same policy (manager), so a renewing policy's whole written premium is
+renewal premium, a fleet included; the rest is new business.
 
 Forecast at an origin o, month m after it:
     renewals(m)     = premium of the policies expiring in m (known at o) x the segment's renewal
@@ -21,11 +21,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from renewal_link import RENEW_AFTER_DAYS, RENEW_BEFORE_DAYS, policy_renewals  # noqa: F401
 from settings import S
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
-RENEW_BEFORE_DAYS = 30      # same window as 17_renewal.py
-RENEW_AFTER_DAYS = 60
 # Plan B2 (method constant): a sales channel (SOURCE_DESC) is forecast on its own when it brought at
 # least this share of new business in the 12 months before the origin; smaller ones are grouped.
 CHANNEL_MIN_SHARE = 0.05
@@ -39,14 +38,11 @@ class Drivers:
         if not self.available:
             return
         v = pd.read_parquet(path, columns=["VEHICLE_ID", "POLICY_NO", "POLICY_YEAR", "COVER_START", "COVER_END",
-                                           "GROSS_PREMIUM"]).sort_values(["VEHICLE_ID", "COVER_START", "POLICY_YEAR"])
-        gap = (v["COVER_START"] - v.groupby("VEHICLE_ID")["COVER_END"].shift(1)).dt.days
-        v["RENEWAL"] = gap.between(-RENEW_BEFORE_DAYS, RENEW_AFTER_DAYS)
+                                           "GROSS_PREMIUM", "DRIVER_AGE"])
         # vehicles first seen in the extract's first year cannot be told apart (no earlier policy in it)
         self.first_classified = (v["COVER_START"].min() + pd.DateOffset(years=1)).to_period("M")
-        g = v.assign(RG=v["GROSS_PREMIUM"].clip(lower=0) * v["RENEWAL"],
-                     G=v["GROSS_PREMIUM"].clip(lower=0)).groupby(["POLICY_NO", "POLICY_YEAR"])[["RG", "G"]].sum()
-        share = (g["RG"] / g["G"].replace(0, np.nan)).fillna(0.0).rename("RENEWAL_SHARE").reset_index()
+        pol = policy_renewals(v)
+        share = pol[["POLICY_NO", "POLICY_YEAR"]].assign(RENEWAL_SHARE=pol["IS_RENEWAL"].astype(float))
 
         p = pd.read_csv(S.facts_dir / "fact_policy.csv",
                         usecols=["POLICY_NO", "POLICY_YEAR", "POLICY_EFFECTIVE_DATE", "POLICY_EXPIRY_DATE",

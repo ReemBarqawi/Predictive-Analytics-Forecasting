@@ -4,6 +4,7 @@ table 'SL Commission'
 
 	column 'Scenario commission change'
 		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: c84677f0-5262-4321-9c41-d71cd29b3204
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Scenario commission change]

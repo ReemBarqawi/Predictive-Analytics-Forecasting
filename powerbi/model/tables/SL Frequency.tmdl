@@ -4,6 +4,7 @@ table 'SL Frequency'
 
 	column 'Scenario frequency trend'
 		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: 7db8de7b-c554-47d2-8914-98c9622345f9
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Scenario frequency trend]

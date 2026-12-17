@@ -1,29 +1,10 @@
-expression 'Errors in fact_alerts' =
-		let
-		Source = fact_alerts,
-		  #"Detected Type Mismatches" = let
-		    tableWithOnlyPrimitiveTypes = Table.SelectColumns(Source, Table.ColumnsOfType(Source, {type nullable number, type nullable text, type nullable logical, type nullable date, type nullable datetime, type nullable datetimezone, type nullable time, type nullable duration})),
-		    recordTypeFields = Type.RecordFields(Type.TableRow(Value.Type(tableWithOnlyPrimitiveTypes))),
-		    fieldNames = Record.FieldNames(recordTypeFields),
-		    fieldTypes = List.Transform(Record.ToList(recordTypeFields), each [Type]),
-		    pairs = List.Transform(List.Positions(fieldNames), (i) => {fieldNames{i}, (v) => if v = null or Value.Is(v, fieldTypes{i}) then v else error [Message = "The type of the value does not match the type of the column.", Detail = v], fieldTypes{i}})
-		in
-		    Table.TransformColumns(Source, pairs),
-		  #"Added Index" = Table.AddIndexColumn(#"Detected Type Mismatches", "Row Number" ,1)
-		in
-		    #"Added Index"
-	lineageTag: e692e8a0-c5f0-48e1-ae99-abd1ef3b1259
-	queryGroup: 'Query Errors - 9/30/2026 11:52:11 AM'
-
-	annotation PBI_NavigationStepName = Navigation
-
-	annotation PBI_ResultType = Table
-
 /// Folder holding 02_facts and 03_dims. Change this one value when the data moves (e.g. to the server).
 expression DataFolder = "<set per machine: the folder holding 02_facts and 03_dims>" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: b3746e8e-b442-46c3-9bb7-b75ea66608d5
 
 	annotation PBI_ResultType = Text
+
+	annotation PBI_NavigationStepName = Navigation
 
 expression 'Errors in fact_claim' =
 		let
@@ -70,4 +51,27 @@ expression 'Errors in fact_claim (2)' =
 	annotation PBI_NavigationStepName = Navigation
 
 	annotation PBI_ResultType = Table
+
+expression DataFile =
+		// DataFile: opens a file under the DataFolder parameter through ONE folder connection (Folder.Contents), so Report
+		// Server sees one data source (one saved sign-in) instead of one per CSV file. Same bytes as File.Contents.
+		// file = the path below DataFolder, e.g. "02_facts\fact_claim.csv". A missing file or folder raises an error, as
+		// File.Contents did, so the queries' "Exists = not (try ...)[HasError]" checks keep working.
+		(file as text) as binary =>
+		let
+		    Parts = List.Select(Text.Split(file, "\"), each _ <> ""),
+		    Step = (folder as table, name as text) as any =>
+		        let
+		            Hits = Table.SelectRows(folder, each [Name] = name or [Name] = name & "\")
+		        in
+		            if Table.RowCount(Hits) = 0 then error Error.Record("DataFile", "Not found under DataFolder", file)
+		            else Hits{0}[Content],
+		    Result = List.Accumulate(Parts, Folder.Contents(DataFolder), (state, name) => Step(state, name))
+		in
+		    Result
+	lineageTag: 390468ab-53e6-41c9-ba3f-e6ef6cf8e202
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
 

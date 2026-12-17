@@ -44,7 +44,7 @@ table dim_scenario
 	column PRICE_CHANGE
 		dataType: double
 		lineageTag: 32f61718-8cb8-4074-8c1f-9a89e4ad1407
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: PRICE_CHANGE
 
 		annotation SummarizationSetBy = Automatic
@@ -52,19 +52,19 @@ table dim_scenario
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column COMMISSION_CHANGE
-		dataType: int64
+		dataType: double
 		formatString: 0
 		lineageTag: 0bababcd-7e91-4165-bbaa-bf7bf581b17e
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: COMMISSION_CHANGE
 
 		annotation SummarizationSetBy = Automatic
 
 	column ADMIN_CHANGE
-		dataType: int64
+		dataType: double
 		formatString: 0
 		lineageTag: 3ae1097a-4b14-4520-8934-35815eab23a6
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: ADMIN_CHANGE
 
 		annotation SummarizationSetBy = Automatic
@@ -72,7 +72,7 @@ table dim_scenario
 	column NB_GROWTH
 		dataType: double
 		lineageTag: 1fc9e120-8092-4402-837d-0cebe845a502
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: NB_GROWTH
 
 		annotation SummarizationSetBy = Automatic
@@ -80,10 +80,10 @@ table dim_scenario
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column FREQUENCY_TREND
-		dataType: int64
+		dataType: double
 		formatString: 0
 		lineageTag: 526936fe-9fb0-4569-a8f5-f4cbcb6e0be0
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: FREQUENCY_TREND
 
 		annotation SummarizationSetBy = Automatic
@@ -91,7 +91,7 @@ table dim_scenario
 	column CLAIMS_INFLATION
 		dataType: double
 		lineageTag: ef521996-b707-4a03-ac9f-d43d6ff697cf
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: CLAIMS_INFLATION
 
 		annotation SummarizationSetBy = Automatic
@@ -131,8 +131,7 @@ table dim_scenario
 		annotation SummarizationSetBy = Automatic
 
 	column SAVED_AT
-		dataType: dateTime
-		formatString: General Date
+		dataType: string
 		lineageTag: 52f97c8e-a67e-4c60-8d6e-a3eb1c76c05e
 		summarizeBy: none
 		sourceColumn: SAVED_AT
@@ -143,7 +142,7 @@ table dim_scenario
 		dataType: int64
 		formatString: 0
 		lineageTag: 4cf64c39-3be9-49c5-aa00-674a65f1aaa9
-		summarizeBy: sum
+		summarizeBy: none
 		sourceColumn: SORT
 
 		annotation SummarizationSetBy = Automatic
@@ -156,13 +155,43 @@ table dim_scenario
 
 		annotation SummarizationSetBy = Automatic
 
+	column PLAN_ID
+		dataType: int64
+		formatString: 0
+		lineageTag: e2a8691e-c8cc-463f-958a-3cd4c30cd2af
+		summarizeBy: none
+		sourceColumn: PLAN_ID
+
+		annotation SummarizationSetBy = Automatic
+
+	column SAVES
+		dataType: int64
+		formatString: 0
+		lineageTag: d601562a-8038-4944-9a83-ac21a189d9b4
+		summarizeBy: none
+		sourceColumn: SAVES
+
+		annotation SummarizationSetBy = Automatic
+
+	column SEGMENTS
+		dataType: int64
+		formatString: 0
+		lineageTag: b9d4d935-206f-4f72-8fc2-19d96f7570cb
+		summarizeBy: none
+		sourceColumn: SEGMENTS
+
+		annotation SummarizationSetBy = Automatic
+
 	partition dim_scenario = m
 		mode: import
 		source =
 				let
-				    Source = Csv.Document(File.Contents("C:\Users\rbarqawi\Projects\Predictive-Analytics-Forecasting\data\real\03_dims\dim_scenario.csv"),[Delimiter=",", Columns=18, Encoding=1252, QuoteStyle=QuoteStyle.None]),
+				    // One row per plan (step 27). Columns by name: a moved or added column never shifts the others; a missing one stops the refresh by name
+				    Types = {{"SCENARIO_KEY", type text}, {"SCENARIO_LABEL", type text}, {"SCENARIO_NAME", type text}, {"KIND", type text}, {"STATUS", type text}, {"PRICE_CHANGE", type number}, {"COMMISSION_CHANGE", type number}, {"ADMIN_CHANGE", type number}, {"NB_GROWTH", type number}, {"FREQUENCY_TREND", type number}, {"CLAIMS_INFLATION", type number}, {"PRICE_CASE", type text}, {"SCOPE", type text}, {"NOTE", type text}, {"SAVED_BY", type text}, {"SAVED_AT", type text}, {"SORT", Int64.Type}, {"SAVE_URL", type text}, {"PLAN_ID", Int64.Type}, {"SAVES", Int64.Type}, {"SEGMENTS", Int64.Type}},
+				    Source = Csv.Document(DataFile("03_dims\dim_scenario.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"SCENARIO_KEY", type text}, {"SCENARIO_LABEL", type text}, {"SCENARIO_NAME", type text}, {"KIND", type text}, {"STATUS", type text}, {"PRICE_CHANGE", type number}, {"COMMISSION_CHANGE", Int64.Type}, {"ADMIN_CHANGE", Int64.Type}, {"NB_GROWTH", type number}, {"FREQUENCY_TREND", Int64.Type}, {"CLAIMS_INFLATION", type number}, {"PRICE_CASE", type text}, {"SCOPE", type text}, {"NOTE", type text}, {"SAVED_BY", type text}, {"SAVED_AT", type datetime}, {"SORT", Int64.Type}, {"SAVE_URL", type text}})
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"Changed Type" = Table.TransformColumnTypes(#"By Name", Types, "en-US")
 				in
 				    #"Changed Type"
 

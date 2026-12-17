@@ -315,6 +315,8 @@ They're connected by the **committed-scenario** data layer.
 
 ### Path to Profitability redesign (next step after the core flow works on real data)
 
+> Superseded by `docs/PATH_TO_PROFITABILITY.md` (2026-12-13). The notes below are kept as history.
+
 **Where it fits in the flow:** forecast → find risky segments (alerts / Profitability page) → optimizer → explain (what-if, informative only) → safe zone → **commit** the scenario → *if the gap is not closed* → Path to Profitability → monitor actual vs plan.
 
 **Problems found in the current page (review of 2026-10-22):**

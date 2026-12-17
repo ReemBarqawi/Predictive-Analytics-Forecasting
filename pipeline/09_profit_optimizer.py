@@ -50,6 +50,7 @@ import numpy as np
 import pandas as pd
 
 # ------------------------------------------------------------------ CONFIG
+from renewal_link import policy_renewals
 from settings import S, company_renewal_rate, is_motor, expected_claims_basis, commission_expense, admin_rate, current_year, months_known, report_as_of  # folders + motor classes for the active data source
 BASE = str(S.facts_dir)
 if len(sys.argv) > 1:               # allows: python pipeline/09_profit_optimizer.py <folder>
@@ -90,6 +91,9 @@ ASSUMPTIONS = {
     "nochange_basis": _o.get("nochange_basis", "book"),
     "sensitivity_cases": _o["sensitivity_cases"],
     "risk_gamma": _o["risk_gamma"],
+    # P1-26 gap 3 (P2-8): how strongly new business reacts to price, as a share of the renewers' reaction
+    # (1 = the same, as before; 0 = new business does not react). No quote data: a manager setting
+    "nb_price_reaction": float(_o.get("nb_price_reaction", 1.0)),
     "admin_rate_of_baseline_premium": admin_rate(),   # fixed PER POLICY; 0 unless [business] include_admin
     # external shocks (independent of pricing decision): expected claims already carry the trend
     "ext_freq_trend": 0.0,
@@ -371,6 +375,30 @@ def load_new_business(path=None, book=None):
     return {tuple(r[c] for c in SEG): float(r["NB_PREMIUM"]) for _, r in nb.iterrows()}
 
 
+def nb_average_premium(df, experience):
+    """P1-26 gap 4: each segment's average premium per new-business policy, from the priced book's own new policies
+    (renewal_link.py: no car of the policy continues the same owner's cover). Other lines and segments with no new
+    policy fall back to the segment's average premium per policy."""
+    seg_avg = df.groupby(SEG)["base_premium"].transform("mean")
+    df["nb_avg_premium"] = seg_avg
+    path = os.path.join(BASE, "fact_vehicle.parquet")
+    if not experience or not os.path.exists(path):
+        return df
+    v = pd.read_parquet(path, columns=["VEHICLE_ID", "POLICY_NO", "POLICY_YEAR", "COVER_START", "COVER_END",
+                                       "GROSS_PREMIUM", "DRIVER_AGE"])
+    v = v[v["POLICY_YEAR"].isin(df["POLICY_YEAR"].unique()) | v["POLICY_YEAR"].isin(df["POLICY_YEAR"].unique() - 1)]
+    flags = policy_renewals(v)[["POLICY_NO", "POLICY_YEAR", "IS_RENEWAL"]]
+    flags = flags.astype({"POLICY_NO": str, "POLICY_YEAR": "int64"})
+    m = df[["POLICY_NO", "POLICY_YEAR"]].astype({"POLICY_NO": str, "POLICY_YEAR": "int64"}).merge(flags, on=["POLICY_NO", "POLICY_YEAR"], how="left")
+    is_new = (m["IS_RENEWAL"].fillna(0) == 0).to_numpy()
+    nb = df.loc[is_new].groupby(SEG)["base_premium"].mean().rename("NB_AVG").reset_index()
+    df["nb_avg_premium"] = df[SEG].merge(nb, on=SEG, how="left")["NB_AVG"].fillna(seg_avg.reset_index(drop=True)).to_numpy()
+    n_new, n = int(is_new.sum()), len(df)
+    print(f"New business: {n_new:,} of {n:,} priced policies are new ({n_new / n:.1%}), average premium "
+          f"{df.loc[is_new, 'base_premium'].mean():,.0f} against {df.loc[~is_new, 'base_premium'].mean():,.0f} for renewals")
+    return df
+
+
 def align_renewals(df, a, path=None):
     """P1-10: scale each segment's renewing book (premium, claims, expenses, policies; not the renewal rate, which still
     sets how customers react to price) so its no-change renewal premium equals step 07's forecast for that segment.
@@ -548,6 +576,7 @@ def evaluate(g, pc, k, a, nb0=0.0):
     # no-change claims and expense rates per riyal
     prem0 = (base * p0 * w).sum()
     volume = (expo * p).sum() / max((expo * p0).sum(), 1e-9)
+    volume = 1 + a.get("nb_price_reaction", 1.0) * (volume - 1)     # P1-26 gap 3: new business's own reaction
     nb_premium = nb0 * (1 + pc) * volume
     nb_claims = nb0 * volume * (g["claims_if_retained"].values * p0 * w).sum() / max(prem0, 1e-9)
     nb_commission = nb_premium * (base * p0 * w * g["commission_rate"].values).sum() / max(prem0, 1e-9)
@@ -581,6 +610,11 @@ def evaluate(g, pc, k, a, nb0=0.0):
         # E4 parts, after the original columns (written last: Power BI reads these files by position)
         "renewal_premium": ren_premium, "renewal_claims": ren_claims, "renewal_expenses": commission_expense(ren_commission) + ren_admin,
         "nb_premium": nb_premium, "nb_claims": nb_claims, "nb_expenses": commission_expense(nb_commission) + nb_admin,
+        # P1-26: policies in force = distinct policies of the segment's priced book (the base of Policies kept)
+        "book_policy_count": g["POLICY_NO"].nunique() if "POLICY_NO" in g else len(g),
+        # P1-26 gap 4: next year's new-business policies = its premium at today's price / the segment's new policies'
+        # average premium (nb_average_premium)
+        "nb_policy_count": nb_premium / (1 + pc) / g["nb_avg_premium"].iloc[0] if "nb_avg_premium" in g and g["nb_avg_premium"].iloc[0] > 0 else np.nan,
     }
 
 
@@ -999,6 +1033,7 @@ def prepare_book(a, book, path, renewal_path, nb_path, experience):
     a["renewal_path"] = renewal_path
     a["new_business"] = load_new_business(nb_path, None if experience else book)
     df, yr = load_policies(a, path, None if experience else book, experience)
+    df = nb_average_premium(df, experience)       # P1-26 gap 4
     df = align_renewals(df, a) if experience else df.assign(ren_scale=1.0)   # P1-10: motor only (the lines' forecast has no split)
     if experience:
         a["motor_renewal_alignment"] = a["renewal_alignment"]
@@ -1159,7 +1194,7 @@ def main():
     left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
                 "renewal_premium_basis", "renewal_alignment", "motor_renewal_alignment",
                 "nochange_basis", "forecast_alignment", "forecast_alignment_all",
-                "allow_decreases", "decrease_headroom", "segment_credibility")
+                "allow_decreases", "decrease_headroom", "nb_price_reaction", "segment_credibility")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
                             if k not in left_out and k not in added},
                          "policy_year": yr, "run_ts": pd.Timestamp.now(),
@@ -1167,7 +1202,7 @@ def main():
                          "measured_renewal": float(np.average(df["p0"], weights=df["EXPOSURE_YEARS"]))}])
     # Power BI reads this file by column position: columns added after 2026-11-10 go last
     parts = ["renewal_premium", "renewal_claims", "renewal_expenses", "nb_premium", "nb_claims", "nb_expenses"]
-    late = ["retention_vs_nochange"] + parts + [f"nochange_{c}" for c in parts] + ["BOOK"]
+    late = ["retention_vs_nochange"] + parts + [f"nochange_{c}" for c in parts] + ["BOOK", "book_policy_count", "nb_policy_count"]
     results = results[[c for c in results.columns if c not in late] + late]
     results.to_csv(os.path.join(BASE, "fact_scenario_results.csv"), index=False, encoding="utf-8")
     opt.to_csv(os.path.join(BASE, "fact_optimal_scenarios.csv"), index=False, encoding="utf-8")

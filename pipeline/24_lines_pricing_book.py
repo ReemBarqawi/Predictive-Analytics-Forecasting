@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 from lines_development import develop
-from settings import S, company_renewal_rate, current_year
+from settings import S, company_renewal_rate, current_year, premium_after_commission
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 CLASS = ["DEPARTMENT", "CLASS_DESC"]
@@ -66,7 +66,9 @@ def book(p: pd.DataFrame, pricing: pd.DataFrame, dev: pd.DataFrame) -> pd.DataFr
     b["EXPOSURE_YEARS"] = ((b["POLICY_EXPIRY_DATE"] - b["POLICY_EFFECTIVE_DATE"]).dt.days / 365.25).clip(lower=0)
     years = b["EXPOSURE_YEARS"].where(b["EXPOSURE_YEARS"] > 0)
     claims = b["TOTAL_PREMIUM"].clip(lower=0) * b["CREDIBLE_LR"]
-    count = (b["TOTAL_PREMIUM"].clip(lower=0) * b["ECR"].fillna(0.0)).clip(lower=1e-9)
+    # ECR is claims per riyal of FULL premium on both bases (basis_premium.py, lines_development.develop)
+    full = b["TOTAL_PREMIUM"] + (b["COMMISSION"].fillna(0.0) if premium_after_commission() and "COMMISSION" in b else 0.0)
+    count = (full.clip(lower=0) * b["ECR"].fillna(0.0)).clip(lower=1e-9)
     b["expected_frequency_per_year"] = count / years
     b["expected_severity"] = claims / count
     b["pure_premium_per_year"] = claims / years

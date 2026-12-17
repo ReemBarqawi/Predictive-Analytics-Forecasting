@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manager decisions</title>
+<meta name="claude:search" content="A review checklist of open business decisions for a pricing and forecasting prototype. Each point shows the question, what the demo uses today, why it matters and the options; the reviewer marks Agree, Change or Discuss and writes notes in a box under it. Dark blue checklist with a progress strip per group, like a sign-off sheet or decision log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm sign-off sheet: one question per card, answer in one click, notes underneath
+   IDEA: the plan tracker's sibling: same deep-sea plate, strips per group, now a decision log
+   PICTURE: the answered-so-far strip at the top, then the cards themselves
+   COLOUR and TYPE: deep sea ground, sky for agreed, pink for discuss, amber-free; Hanken Grotesk
+   LAYOUT: one column up to 980px, sticky filter row, groups stacked, copy-all at the end */
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f2f50;--line:#1d4268;--ink:#ffffff;--dim:#a9c1d9;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#7be0b0;--field:#0c2a49}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+h1{font-weight:300;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--dim);margin:0 0 22px;max-width:70ch}
+.plate{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;margin-bottom:22px}
+.big{display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;margin-bottom:14px}
+.big b{font-size:clamp(30px,5vw,44px);font-weight:300;display:block;line-height:1}
+.big span{color:var(--dim);font-size:14px}
+.strip{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:0 0 10px;font-size:14px}
+.bar{height:12px;border-radius:6px;background:#1b3d62;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;transition:width .4s}
+.bar .a{background:var(--sky)}.bar .c{background:var(--ok)}.bar .q{background:var(--pink)}
+.strip .n{text-align:right;color:var(--dim);white-space:nowrap}
+.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:13px;margin:4px 0 10px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tools{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;align-items:center}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:0 16px;height:40px;font:inherit;font-size:15px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600}
+input[type=search]{flex:1 1 200px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:16px;padding:0 12px}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.grp{margin-top:30px}
+.grp h2{font-size:20px;font-weight:600;margin:0 0 4px;display:flex;justify-content:space-between;gap:12px}
+.grp h2 small{color:var(--dim);font-weight:400;font-size:14px;white-space:nowrap}
+.gnote{color:var(--dim);font-size:14px;margin:0 0 10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px;margin-bottom:12px}
+.card[data-ans=agree]{border-color:#2f6d93}.card[data-ans=change]{border-color:#2d7a5c}.card[data-ans=discuss]{border-color:#8a3a57}
+.hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.code{font-size:13px;padding:1px 8px;border-radius:6px;background:#1b3d62;color:var(--sky);font-weight:700;white-space:nowrap}
+.urg{font-size:13px;padding:1px 8px;border-radius:6px;background:var(--pink);color:#fff;font-weight:600;white-space:nowrap}
+.who{font-size:13px;color:var(--dim);white-space:nowrap}
+.t{font-weight:600;font-size:17px}
+.qq{margin:8px 0 10px;font-size:17px}
+dl{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:4px 12px;margin:0 0 10px;font-size:15px}
+dt{color:var(--dim)}dd{margin:0}
+dd ul{margin:0;padding-left:1.1em}
+.ans{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+.ab{height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:0 16px;cursor:pointer}
+.ab[aria-pressed=true][data-v=agree]{background:var(--sky);border-color:var(--sky);color:#0a2540;font-weight:700}
+.ab[aria-pressed=true][data-v=change]{background:var(--ok);border-color:var(--ok);color:#0a2540;font-weight:700}
+.ab[aria-pressed=true][data-v=discuss]{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+.ab:disabled{opacity:.5}
+textarea{width:100%;min-height:72px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:16px;padding:8px 12px;resize:vertical;display:block}
+textarea::placeholder{color:#7d98b3}
+.st{font-size:13px;color:var(--dim);min-height:1.3em;margin-top:4px}
+.st.ok{color:var(--ok)}.st.bad{color:var(--pink)}
+.msg{color:var(--pink);font-size:14px;min-height:1.4em;margin:8px 0 0}
+.empty{color:var(--dim);padding:16px 4px}
+.end{margin-top:34px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.end p{margin:0;flex:1 1 260px;color:var(--dim);font-size:14px}
+.btn{height:44px;border-radius:10px;border:0;background:var(--sky);color:#0a2540;font:inherit;font-weight:700;padding:0 18px;cursor:pointer}
+@media(max-width:600px){.strip{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4em}dl{grid-template-columns:minmax(0,1fr)}dt{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Decisions for the manager</h1>
+  <p class="sub">Every business rule the prototype runs on today was set as a temporary default. For each point: read the question, choose <b>Agree</b>, <b>Change</b> or <b>Discuss</b>, and write any notes in the box. Everything saves as you go. The points marked <i>Most urgent</i> decide whether next year's motor book makes a profit at the recommended prices.</p>
+  <section class="plate" aria-label="Progress">
+    <div class="big"><div><b id="nLeft">–</b><span>still to answer</span></div><div><b id="nDone">–</b><span>answered</span></div><div><b id="nDisc">–</b><span>to discuss</span></div></div>
+    <div class="key"><span><i style="background:var(--sky)"></i>Agree</span><span><i style="background:var(--ok)"></i>Change</span><span><i style="background:var(--pink)"></i>Discuss</span></div>
+    <div id="strips"></div>
+  </section>
+  <div class="tools" role="toolbar" aria-label="Filter">
+    <button class="chip" data-f="all" aria-pressed="true">All</button>
+    <button class="chip" data-f="open" aria-pressed="false">Not answered</button>
+    <button class="chip" data-f="discuss" aria-pressed="false">To discuss</button>
+    <button class="chip" data-f="urgent" aria-pressed="false">Most urgent</button>
+    <input type="search" id="q" placeholder="Search" aria-label="Search the decisions">
+  </div>
+  <p class="msg" id="msg" role="status">Loading the decisions…</p>
+  <div id="list"></div>
+  <div class="end">
+    <p>To send the answers by email or Teams as well, copy them all as plain text.</p>
+    <button class="btn" id="copy" type="button">Copy all answers</button>
+    <span class="st" id="copySt" role="status"></span>
+  </div>
+</div>
+<script>
+{
+const GROUPS = [
+  ["a", "A. Prices", "These change the recommended price directly."],
+  ["b", "B. Figures on every page", "What every page counts and how."],
+  ["c", "C. The Forecast page", "How the forecast shows uncertainty."],
+  ["d", "D. Other lines and What-If", "FGA, Marine, Medical, and the What-If page."],
+  ["e", "E. Running it", ""],
+  ["x", "Already decided by you", "For the record: please confirm the prototype follows your words."]
+];
+const LBL = { agree: "Agree", change: "Change", discuss: "Discuss" };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+let items = [], filter = "all", query = "", col = null, sig = "";
+const timers = {}, dirty = new Set();
+
+const sorted = () => items.slice().sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+
+function stats() {
+  const done = items.filter(i => i.answer).length;
+  $("nLeft").textContent = items.length - done; $("nDone").textContent = done;
+  $("nDisc").textContent = items.filter(i => i.answer === "discuss").length;
+  $("strips").innerHTML = GROUPS.map(([k, name]) => {
+    const g = items.filter(i => i.grp === k); if (!g.length) return "";
+    const w = v => (g.filter(i => i.answer === v).length / g.length * 100) + "%";
+    const d = g.filter(i => i.answer).length;
+    return `<div class="strip"><span>${name}</span><div class="bar" role="img" aria-label="${d} of ${g.length} answered"><i class="a" style="width:${w("agree")}"></i><i class="c" style="width:${w("change")}"></i><i class="q" style="width:${w("discuss")}"></i></div><span class="n">${d} / ${g.length}</span></div>`;
+  }).join("");
+}
+
+function card(i) {
+  const opts = Array.isArray(i.opts) && i.opts.length ? `<dt>Options</dt><dd><ul>${i.opts.map(o => `<li>${esc(o)}</li>`).join("")}</ul></dd>` : "";
+  const draft = store.get("note:" + i.id);
+  return `<article class="card" id="c-${esc(i.id)}" data-id="${esc(i.id)}" data-ans="${esc(i.answer || "")}">
+    <div class="hd"><span class="code">${esc(i.code)}</span><span class="t">${esc(i.title)}</span>${i.urgent ? `<span class="urg">Most urgent</span>` : ""}${i.who ? `<span class="who">with ${esc(i.who)}</span>` : ""}</div>
+    <p class="qq">${esc(i.q)}</p>
+    <dl><dt>Used today</dt><dd>${esc(i.now)}</dd>${i.why ? `<dt>Why it matters</dt><dd>${esc(i.why)}</dd>` : ""}${opts}</dl>
+    <div class="ans" role="group" aria-label="Your answer for ${esc(i.code)}">${Object.keys(LBL).map(v => `<button type="button" class="ab" data-v="${v}" aria-pressed="${i.answer === v}">${LBL[v]}</button>`).join("")}</div>
+    <textarea aria-label="Notes on ${esc(i.code)}" placeholder="Notes: your choice, a new value, or a question" maxlength="3000">${esc(draft ?? i.note ?? "")}</textarea>
+    <div class="st" role="status">${draft != null && draft !== (i.note ?? "") ? "Not saved yet" : i.answeredOn ? "Answered " + esc(i.answeredOn) : ""}</div>
+  </article>`;
+}
+
+function build() {
+  const all = sorted();
+  $("list").innerHTML = GROUPS.map(([k, name, note]) => {
+    const g = all.filter(i => i.grp === k); if (!g.length) return "";
+    return `<section class="grp" data-g="${k}"><h2>${name}<small></small></h2>${note ? `<p class="gnote">${note}</p>` : ""}${g.map(card).join("")}</section>`;
+  }).join("") || `<p class="empty">No decisions yet.</p>`;
+  applyFilter();
+}
+
+function patch() {   // refresh answers without disturbing a box being typed in
+  for (const i of items) {
+    const el = $("c-" + i.id); if (!el) continue;
+    el.dataset.ans = i.answer || "";
+    el.querySelectorAll(".ab").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === i.answer));
+    const ta = el.querySelector("textarea");
+    if (document.activeElement !== ta && !dirty.has(i.id) && store.get("note:" + i.id) == null) ta.value = i.note ?? "";
+  }
+  applyFilter();
+}
+
+function applyFilter() {
+  const q = query.trim().toLowerCase();
+  const show = i => (filter === "all" || (filter === "open" && !i.answer) || (filter === "discuss" && i.answer === "discuss") || (filter === "urgent" && i.urgent)) &&
+    (!q || [i.code, i.title, i.q, i.now, i.why, (i.opts || []).join(" "), i.note].join(" ").toLowerCase().includes(q));
+  let any = false;
+  document.querySelectorAll(".grp").forEach(s => {
+    let n = 0;
+    s.querySelectorAll(".card").forEach(c => { const i = items.find(x => x.id === c.dataset.id); const on = i && show(i); c.hidden = !on; if (on) n++; });
+    s.hidden = !n; any = any || n > 0;
+    const g = items.filter(i => i.grp === s.dataset.g);
+    s.querySelector("small").textContent = g.filter(i => !i.answer).length + " to answer of " + g.length;
+  });
+  const e = $("none"); if (e) e.remove();
+  if (!any && items.length) $("list").insertAdjacentHTML("beforeend", `<p class="empty" id="none">Nothing matches.</p>`);
+  stats();
+}
+
+async function saveNote(id, ta) {
+  const st = ta.parentElement.querySelector(".st"), note = ta.value.trim();
+  if (!col) { st.textContent = "Not saved: open this page on claude.ai, signed in"; st.className = "st bad"; return; }
+  st.textContent = "Saving…"; st.className = "st";
+  try { await col.doc(id).update({ note }); store.set("note:" + id, null); dirty.delete(id); st.textContent = "Saved"; st.className = "st ok"; }
+  catch (err) { st.textContent = "Could not save (" + (err && err.code || "error") + "). Your text is kept on this device; use Copy all answers."; st.className = "st bad"; }
+}
+
+$("list").addEventListener("input", e => {
+  const ta = e.target; if (ta.tagName !== "TEXTAREA") return;
+  const id = ta.closest(".card").dataset.id; dirty.add(id); store.set("note:" + id, ta.value);
+  const st = ta.parentElement.querySelector(".st"); st.textContent = "Typing…"; st.className = "st";
+  clearTimeout(timers[id]); timers[id] = setTimeout(() => saveNote(id, ta), 1200);
+});
+$("list").addEventListener("focusout", e => {
+  const ta = e.target; if (ta.tagName !== "TEXTAREA") return;
+  const id = ta.closest(".card").dataset.id; if (dirty.has(id)) { clearTimeout(timers[id]); saveNote(id, ta); }
+});
+$("list").addEventListener("click", async e => {
+  const b = e.target.closest(".ab"); if (!b) return;
+  const c = b.closest(".card"), id = c.dataset.id, i = items.find(x => x.id === id), st = c.querySelector(".st");
+  if (!col || !i) { st.textContent = "Not saved: open this page on claude.ai, signed in"; st.className = "st bad"; return; }
+  const v = i.answer === b.dataset.v ? "" : b.dataset.v;   // a second click clears the answer
+  c.querySelectorAll(".ab").forEach(x => x.disabled = true);
+  try { await col.doc(id).update({ answer: v, answeredOn: v ? today() : null }); st.textContent = v ? "Saved: " + LBL[v] : "Answer cleared"; st.className = "st ok"; }
+  catch (err) { st.textContent = "Could not save the answer (" + (err && err.code || "error") + ")."; st.className = "st bad"; }
+  c.querySelectorAll(".ab").forEach(x => x.disabled = false);
+});
+
+document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f; document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b)); applyFilter();
+}));
+$("q").addEventListener("input", e => { query = e.target.value; applyFilter(); });
+
+$("copy").addEventListener("click", async () => {
+  const lines = ["Manager decisions — answers (" + today() + ")", ""];
+  for (const [k, name] of GROUPS) {
+    const g = sorted().filter(i => i.grp === k); if (!g.length) continue;
+    lines.push(name);
+    for (const i of g) {
+      const note = (store.get("note:" + i.id) ?? i.note ?? "").trim();
+      lines.push(`${i.code} ${i.title}: ${i.answer ? LBL[i.answer] : "not answered"}${note ? " — " + note.replace(/\s+/g, " ") : ""}`);
+    }
+    lines.push("");
+  }
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("copySt").textContent = "Copied"; $("copySt").className = "st ok"; }
+  catch { $("copySt").textContent = "Copy was blocked by the browser."; $("copySt").className = "st bad"; }
+});
+
+(async () => {
+  const db = window.claude && typeof window.claude.use === "function" ? await window.claude.use("db") : null;
+  if (!db) { $("msg").textContent = "Open this page on claude.ai while signed in to see and answer the decisions."; return; }
+  col = db.collection("items");
+  const timer = setTimeout(() => { $("msg").textContent = items.length ? "Showing saved answers; they may be out of date." : "The decisions can't be reached yet."; }, 10000);
+  col.onSnapshot(snap => {
+    items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (!snap.metadata.fromCache) { clearTimeout(timer); $("msg").textContent = items.length ? "" : "No decisions yet."; }
+    const s = sorted().map(i => [i.id, i.code, i.title, i.q, i.now, i.why, (i.opts || []).join("|"), i.grp, i.urgent].join("~")).join("\n");
+    if (s !== sig) { sig = s; build(); } else patch();
+  }, err => { clearTimeout(timer); $("msg").textContent = "The page stopped updating (" + err.code + "). Reload the page."; });
+})();
+}
+</script>
+</body>
+</html>

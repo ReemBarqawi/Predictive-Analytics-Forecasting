@@ -137,18 +137,10 @@ E = {
  "[Commission] + [Admin Expense].",
  "Total expenses (commission and admin).",
  "None."),
-"FC Avg Severity": (
- "DIVIDE( [FC Total Claims], [FC Claim Count] ).",
- "Expected average cost per claim in the forecast window.",
- "Blank when the claim count is blank or 0."),
-"FC Claim Count": (
- "SUM FORECAST_CLAIM_COUNT for forecast rows of horizon [FC Horizon], horizon label/order filters removed, in-scope segments kept.",
- "Expected number of claims in the forecast window.",
- "Follows the Forecast window slicer through [FC Horizon]."),
 "FC Claims Explain": (
- "Builds bullet lines with [FC Claim Count] and [FC Avg Severity] separated by UNICHAR(10), plus a pointer to Claims drivers.",
- "Tooltip of the Expected claims cost card: number of claims x cost per claim.",
- "Blank when [FC Total Claims] is blank; each line only when its value exists."),
+ "From [FC Total Claims] (C) and [Recovery Rate] (RR): claims before recovery G = C / (1 - RR), recovery = G - C. Lines 'Before recovery', '- Recovery (RR)', '= Expected claims' (M or K), or 'Expected claims' plus 'No recovery in this year's claims' when the recovery rounds to 0; then a pointer to Claims drivers.",
+ "Tooltip of the Expected claims cost card: claims before recovery, the recovery, and the expected claims.",
+ "Blank when [FC Total Claims] is blank."),
 "FC Claims Range High": (
  "Splits in-scope segments into motor ([Forecast Motor Segment]) and other lines. Motor: (claims ex large - large spread) x P90 of fact_forecast_total_miss[CLAIMS_EX] for horizon h, plus the large spread. Other lines: SUM CLAIMS_P90_EX_LARGE + LARGE_SPREAD. Adds both.",
  "Top (P90) of the expected claims cost range.",
@@ -173,14 +165,10 @@ E = {
  "Bullet lines: claims (M), premium earned (M), and the SAR gap between them; adds 'Before commission/admin' when [Show Expenses] is TRUE, using [Incl Commission] and [Incl Admin].",
  "Tooltip of the Expected loss ratio card.",
  "Blank unless both premium and claims exist."),
-"FC New Business Premium": (
- "SUM FORECAST_NEW_BUSINESS, forecast rows of horizon [FC Horizon], in-scope segments.",
- "Expected premium from new customers.",
- "Follows the Forecast window slicer."),
 "FC Premium Explain": (
- "Lines for renewals ([FC Renewal Premium], share of motor), new business ([FC New Business Premium]), other lines (remainder if >= 50,000) and same months last year ([Premium Last Year]) with % change.",
- "Tooltip of the Expected premium card: how the premium forecast is built.",
- "Renewal / new lines only when the split exists; blank when [FC Total Premium] is blank."),
+ "Renewals = motor [FC Renewal Premium] + other lines' no-change renewal premium (fact_scenario_results, base case, 0% price) scaled to the window's share of each line's 12-month forecast. New business = [FC Total Premium] - renewals. Adds same months last year ([Premium Last Year]) with % change.",
+ "Tooltip of the Expected premium card: renewals and new business, against the same months last year.",
+ "Blank when [FC Total Premium] is blank; the last-year line only when last year exists."),
 "FC Renewal Premium": (
  "SUM FORECAST_RENEWALS, forecast rows of horizon [FC Horizon], in-scope segments.",
  "Expected premium from renewing policies.",

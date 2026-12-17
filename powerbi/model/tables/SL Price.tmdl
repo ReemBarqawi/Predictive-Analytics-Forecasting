@@ -4,6 +4,7 @@ table 'SL Price'
 
 	column 'Scenario price change'
 		formatString: +0.00%;-0.00%;0.00%
+		lineageTag: d24ad9db-9118-4a2d-aaba-034124e3de46
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Scenario price change]

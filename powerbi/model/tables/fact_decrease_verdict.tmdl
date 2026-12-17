@@ -1,0 +1,158 @@
+table fact_decrease_verdict
+	lineageTag: d7f09b89-2492-40c4-8740-c959cac75fc1
+
+	column BOOK
+		dataType: string
+		lineageTag: 86fc887d-6826-46da-98bd-9ed4662ce5c3
+		summarizeBy: none
+		sourceColumn: BOOK
+
+		annotation SummarizationSetBy = Automatic
+
+	column verdict
+		dataType: string
+		lineageTag: 542d82ef-9c20-4189-8d48-ff41b89aa3f5
+		summarizeBy: none
+		sourceColumn: verdict
+
+		annotation SummarizationSetBy = Automatic
+
+	column reason
+		dataType: string
+		lineageTag: ed4597bd-59c5-4f66-a5a0-2953ef49d61a
+		summarizeBy: none
+		sourceColumn: reason
+
+		annotation SummarizationSetBy = Automatic
+
+	column segments_checked
+		dataType: int64
+		formatString: 0
+		lineageTag: cbb11b10-8b14-4c61-afe5-b55c86af4c98
+		summarizeBy: sum
+		sourceColumn: segments_checked
+
+		annotation SummarizationSetBy = Automatic
+
+	column segments_well_under_target
+		dataType: int64
+		formatString: 0
+		lineageTag: c69f64e6-8485-4d12-8f68-f4430e4d1693
+		summarizeBy: sum
+		sourceColumn: segments_well_under_target
+
+		annotation SummarizationSetBy = Automatic
+
+	column segments_grow_now
+		dataType: int64
+		formatString: 0
+		lineageTag: 4c51830d-21ee-454e-a726-af0cfebbfb06
+		summarizeBy: sum
+		sourceColumn: segments_grow_now
+
+		annotation SummarizationSetBy = Automatic
+
+	column min_k_needed_grow
+		dataType: double
+		lineageTag: 7288e836-a048-4c2f-9736-0154f22dda38
+		summarizeBy: sum
+		sourceColumn: min_k_needed_grow
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column strongest_case_k
+		dataType: double
+		lineageTag: afc9474b-a8a5-4742-9281-6ede41e5a04f
+		summarizeBy: sum
+		sourceColumn: strongest_case_k
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column max_believable_k
+		dataType: double
+		lineageTag: 57c4b437-3f7c-4352-ac6a-a221e5d932d0
+		summarizeBy: sum
+		sourceColumn: max_believable_k
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column segments_over_target
+		dataType: int64
+		formatString: 0
+		lineageTag: 22eb27a9-5882-483f-9493-1be1bd61f8b4
+		summarizeBy: sum
+		sourceColumn: segments_over_target
+
+		annotation SummarizationSetBy = Automatic
+
+	column segments_target_by_decrease
+		dataType: int64
+		formatString: 0
+		lineageTag: 78aadc85-3612-40c0-a211-8c47c4f5309c
+		summarizeBy: sum
+		sourceColumn: segments_target_by_decrease
+
+		annotation SummarizationSetBy = Automatic
+
+	column min_k_needed_target
+		dataType: double
+		lineageTag: 9c2f489c-a601-4114-9231-93cafac11796
+		summarizeBy: sum
+		sourceColumn: min_k_needed_target
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column closest_claims_cut_needed
+		dataType: double
+		lineageTag: 9fe42571-3846-45d4-bfa6-0787721073cd
+		summarizeBy: sum
+		sourceColumn: closest_claims_cut_needed
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column closest_claims_cut_given
+		dataType: double
+		lineageTag: fd35361a-a17e-4459-8a0d-308e6242f92e
+		summarizeBy: sum
+		sourceColumn: closest_claims_cut_given
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column new_customer_mix
+		dataType: string
+		lineageTag: 9b2944cd-ade2-4d00-b6f7-199a828b397b
+		summarizeBy: none
+		sourceColumn: new_customer_mix
+
+		annotation SummarizationSetBy = Automatic
+
+	partition fact_decrease_verdict = m
+		mode: import
+		source =
+				let
+				    // P1-9 decrease check, one verdict per book (step 09): worth it now / worth testing / not worth it
+				    Types = {{"BOOK", type text}, {"verdict", type text}, {"reason", type text}, {"segments_checked", Int64.Type}, {"segments_well_under_target", Int64.Type}, {"segments_grow_now", Int64.Type}, {"min_k_needed_grow", type number}, {"strongest_case_k", type number}, {"max_believable_k", type number}, {"segments_over_target", Int64.Type}, {"segments_target_by_decrease", Int64.Type}, {"min_k_needed_target", type number}, {"closest_claims_cut_needed", type number}, {"closest_claims_cut_given", type number}, {"new_customer_mix", type text}},
+				    Source = Csv.Document(DataFile("02_facts\fact_decrease_verdict.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				    #"By Name" = Table.SelectColumns(#"Promoted Headers", List.Transform(Types, each _{0}), MissingField.Error),
+				    #"No inf" = Table.ReplaceValue(#"By Name", each _, null, (v, o, n) => if v = "inf" or v = "" then n else v, {"min_k_needed_grow", "min_k_needed_target", "closest_claims_cut_needed", "closest_claims_cut_given"}),
+				    #"Changed Type" = Table.TransformColumnTypes(#"No inf", Types, "en-US")
+				in
+				    #"Changed Type"
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

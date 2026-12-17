@@ -61,6 +61,7 @@ from settings import S, year_basis, expected_claims_basis, current_year, report_
 from development import DEV_DIAGONALS, TRIANGLES, cdf, cumulative, valuation_quarter
 from holiday_effects import HolidayEffects
 import premium_drivers
+import basis_premium
 import timesfm_model
 import training_window
 
@@ -1585,6 +1586,9 @@ def year_outlook(full_history, history, shown_history, cohorts, model, months, d
 
 
 def main() -> None:
+    # basis_premium.py (2026-12-16): the forecast runs on FULL premium on both bases, so its claims (claims per riyal
+    # of premium x the premium forecast) do not depend on how premium is shown; the shown premium is converted at the end
+    basis_premium.full_view()
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     monthly, first_premium, data_end = load_monthly()
     large_loss_cap = monthly.attrs.get("large_loss_cap", np.nan)
@@ -1682,6 +1686,15 @@ def main() -> None:
         hol_path.unlink(missing_ok=True)
 
     fc = forecast(model, history, cohorts, max(FORECAST_HORIZONS), drivers, large_loss, claims_method)
+    if drivers is None and split.available and "WRITTEN_PREMIUM" in fc:
+        # P1-26 (user, 2026-12-09): the total forecast won, but the page still splits it. Renewals = the known
+        # expiries x each segment's renewal premium ratio (the drivers' own renewals), new business = the rest.
+        # Display and P1-10 only: the chosen premium forecast is unchanged.
+        ren = split.renewals(history.index[-1], fc.index).to_numpy()
+        fc["RENEWALS"] = np.minimum(ren, fc["WRITTEN_PREMIUM"].clip(lower=0).to_numpy())
+        fc["NEW_BUSINESS"] = fc["WRITTEN_PREMIUM"] - fc["RENEWALS"]
+        _log(f"next 12 months written premium (total model): renewals {fc['RENEWALS'].head(12).sum() / 1e6:,.1f}M "
+             f"(known expiries) + new business {fc['NEW_BUSINESS'].head(12).sum() / 1e6:,.1f}M (the rest)")
     # Claims by accident month (the model's own basis, not the page's written months): where holidays show
     acc = pd.concat([full_history.iloc[-36:][["CLAIM_COUNT", "CLAIMS_COST"]].assign(PERIOD_TYPE="actual"),
                      fc[["CLAIM_COUNT", "CLAIMS_COST"]].assign(PERIOD_TYPE="forecast")])
@@ -1811,6 +1824,7 @@ def main() -> None:
     else:
         class_path.unlink(missing_ok=True)
 
+    basis_premium.convert_step07(FACTS_DIR)      # premium outputs to the basis (loss basis only)
     write_chart(history, fc, band(band_ratios(bt, model, history, False), "CLAIMS"))
     write_report(history, fc, scores, model, checks, dev, data_end)
     _log("Done.")

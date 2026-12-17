@@ -18,6 +18,10 @@ product's Oracle schema with an APEX screen on top. Nothing else changes when th
     dbo.ScenarioLinks     step 27: each valid scenario's link to the Power BI report with its values and segment
     dbo.vScenarioList     view: vScenarios + its link; the "Saved Scenarios" paginated report reads it live, so a
                           saved scenario is in the list at once and its link opens the report on it (no refresh)
+    dbo.PortfolioPlan     the Portfolio Plan (page P1): VERSION_NO 0 = the company's one draft (every save replaces
+                          it), 1, 2, ... = submitted versions; the latest submitted one counts (Path to Profitability)
+    dbo.PortfolioPlanPick one row per version and segment the company chose: DECISION keep | optimal | whatif,
+                          SCENARIO_KEY the What-If plan (S41) for whatif; segments with no row keep their price
 
 The tables are created on first use. AmanSettings starts with DEFAULTS; a key missing from the table
 falls back to its default, so a new setting never breaks an existing install.
@@ -172,6 +176,23 @@ WHERE EXISTS (SELECT 1 FROM dbo.ScenarioRules g WHERE g.RULE_KIND = N''grid'' AN
                          WHEN N''NB_GROWTH'' THEN s.NB_GROWTH WHEN N''FREQUENCY_TREND'' THEN s.FREQUENCY_TREND
                          WHEN N''CLAIMS_INFLATION'' THEN s.CLAIMS_INFLATION END
         BETWEEN r.LO - 0.000000001 AND r.HI + 0.000000001))')""")
+    # The Portfolio Plan (2026-12-17): one company draft (VERSION_NO 0) and the submitted versions 1, 2, ...
+    conn.execute("""
+IF OBJECT_ID(N'dbo.PortfolioPlan') IS NULL
+CREATE TABLE dbo.PortfolioPlan (
+    VERSION_NO  INT           NOT NULL PRIMARY KEY,
+    STATUS      NVARCHAR(20)  NOT NULL CHECK (STATUS IN ('draft', 'submitted')),
+    PICKS       INT           NOT NULL DEFAULT 0,
+    NOTE        NVARCHAR(400) NULL,
+    SAVED_BY    NVARCHAR(200) NOT NULL DEFAULT SUSER_SNAME(),
+    SAVED_AT    DATETIME2     NOT NULL DEFAULT SYSDATETIME());
+IF OBJECT_ID(N'dbo.PortfolioPlanPick') IS NULL
+CREATE TABLE dbo.PortfolioPlanPick (
+    VERSION_NO   INT           NOT NULL REFERENCES dbo.PortfolioPlan (VERSION_NO),
+    SEGMENT_ID   NVARCHAR(400) NOT NULL,
+    DECISION     NVARCHAR(10)  NOT NULL CHECK (DECISION IN ('keep', 'optimal', 'whatif')),
+    SCENARIO_KEY NVARCHAR(20)  NULL,
+    PRIMARY KEY (VERSION_NO, SEGMENT_ID));""")
     # What the "Saved Scenarios" paginated report reads: the live list + each scenario's report link
     conn.execute("""EXEC(N'
 CREATE OR ALTER VIEW dbo.vScenarioList AS
@@ -304,3 +325,51 @@ def set_scenario_status(conn, scenario_id: int, status: str) -> None:
 def last_run(conn) -> tuple[datetime | None, str | None]:
     row = conn.execute("SELECT TOP 1 STARTED_AT, STATUS FROM dbo.RunLog ORDER BY RUN_ID DESC").fetchone()
     return (row[0], row[1]) if row else (None, None)
+
+
+# ---------------------------------------------------------------------
+# The Portfolio Plan (page P1): one draft for the company, submitted versions
+# ---------------------------------------------------------------------
+
+def plan_header(conn, version: int) -> dict | None:
+    r = conn.execute("SELECT VERSION_NO, STATUS, PICKS, NOTE, SAVED_BY, CONVERT(NVARCHAR(16), SAVED_AT, 120) "
+                     "FROM dbo.PortfolioPlan WHERE VERSION_NO = ?", version).fetchone()
+    return dict(zip(["VERSION_NO", "STATUS", "PICKS", "NOTE", "SAVED_BY", "SAVED_AT"], r)) if r else None
+
+
+def plan_picks(conn, version: int) -> dict[str, tuple[str, str]]:
+    """segment -> (decision, What-If key) of one version (0 = the draft)."""
+    rows = conn.execute("SELECT SEGMENT_ID, DECISION, COALESCE(SCENARIO_KEY, '') FROM dbo.PortfolioPlanPick "
+                        "WHERE VERSION_NO = ?", version).fetchall()
+    return {sid: (d, k) for sid, d, k in rows}
+
+
+def latest_submitted(conn) -> int | None:
+    v = conn.execute("SELECT MAX(VERSION_NO) FROM dbo.PortfolioPlan WHERE STATUS = 'submitted'").fetchone()[0]
+    return int(v) if v is not None else None
+
+
+def save_plan(conn, picks: dict[str, tuple[str, str]], who: str, note: str = "", submit: bool = False) -> int:
+    """Replaces the draft with these picks; with submit, also adds them as the next version. Returns the version
+    written (0 = the draft). One transaction: the report never reads half a plan."""
+    conn.autocommit = False
+    try:
+        versions = [0]
+        if submit:
+            n = conn.execute("SELECT COALESCE(MAX(VERSION_NO), 0) + 1 FROM dbo.PortfolioPlan WITH (UPDLOCK, HOLDLOCK)"
+                             ).fetchone()[0]
+            versions.append(int(n))
+        conn.execute("DELETE dbo.PortfolioPlanPick WHERE VERSION_NO = 0; DELETE dbo.PortfolioPlan WHERE VERSION_NO = 0")
+        for v in versions:
+            conn.execute("INSERT dbo.PortfolioPlan (VERSION_NO, STATUS, PICKS, NOTE, SAVED_BY) VALUES (?, ?, ?, ?, ?)",
+                         v, "draft" if v == 0 else "submitted", len(picks), note or None, who)
+            for sid, (d, k) in picks.items():
+                conn.execute("INSERT dbo.PortfolioPlanPick (VERSION_NO, SEGMENT_ID, DECISION, SCENARIO_KEY) "
+                             "VALUES (?, ?, ?, ?)", v, sid, d, k or None)
+        conn.commit()
+        return versions[-1]
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.autocommit = True

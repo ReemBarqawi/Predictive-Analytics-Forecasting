@@ -1,0 +1,926 @@
+{
+  "$schema": "https://vega.github.io/schema/vega/v5.json",
+  "description": "Portfolio Plan (P1) decision buttons. Provider: Vega. Fields (Values well, all columns 'Don't summarize'): PP Choice Seg[SegNo], [PickKey], [Choice], [Choice Sort], [Zone], [Class], [Policy Type], [What-If Plan], [Available], [Is Default], then the measures PP Cell CR, PP Cell Premium, PP Cell Price, PP Target. Turn on Deneb's Cross-filtering with Selection mode = Advanced. One row per segment with Keep / Optimal / What-If buttons. A click cross-filters PP Choice Seg to the picked buttons (one per segment): clicking another button of a segment swaps its pick, clicking the picked button again drops it, so the segment goes back to its default (the button filled when nothing is picked). The PP Sel measures and the page's cards add up the picks; nothing is saved. What-If is only offered where a saved plan was made for that segment. 'Clear picks' removes every pick. Each click also selects the segment's 'Marker' row of PP Choice Seg (Choice Sort 9, never priced, ignored by the PP Sel measures): Power BI rebuilds the visual after every click, and the list scrolls back to the marked row, so it stays where you clicked. The rows scroll inside the spec (mouse wheel or the scrollbar on the right; headers stay put), because Power BI's own scrollbar goes back to the top each time a click redraws the visual. Columns are placed from the right edge, so the visual fits any width from about 760 px.",
+  "padding": 0,
+  "autosize": "none",
+  "signals": [
+    {
+      "name": "boxW",
+      "init": "containerSize()[0] || 960",
+      "on": [
+        {
+          "events": "window:resize",
+          "update": "containerSize()[0] || boxW"
+        }
+      ]
+    },
+    {
+      "name": "boxH",
+      "init": "containerSize()[1] || 600",
+      "on": [
+        {
+          "events": "window:resize",
+          "update": "containerSize()[1] || boxH"
+        }
+      ]
+    },
+    {
+      "name": "width",
+      "update": "max(boxW - 4, 600)"
+    },
+    {
+      "name": "height",
+      "update": "max(boxH - 4, 200)"
+    },
+    {
+      "name": "rowH",
+      "value": 34
+    },
+    {
+      "name": "headH",
+      "value": 56
+    },
+    {
+      "name": "barW",
+      "value": 8
+    },
+    {
+      "name": "nSeg",
+      "update": "length(data('segs'))"
+    },
+    {
+      "name": "viewH",
+      "update": "height - headH"
+    },
+    {
+      "name": "contentH",
+      "update": "nSeg * rowH + 6"
+    },
+    {
+      "name": "maxScroll",
+      "update": "max(0, contentH - viewH)"
+    },
+    {
+      "name": "xPlan",
+      "update": "width - barW - 14"
+    },
+    {
+      "name": "xPrice",
+      "update": "xPlan - 72"
+    },
+    {
+      "name": "xWi",
+      "update": "xPrice - 66 - 118"
+    },
+    {
+      "name": "xOpt",
+      "update": "xWi - 6 - 70"
+    },
+    {
+      "name": "xKeep",
+      "update": "xOpt - 6 - 60"
+    },
+    {
+      "name": "xNc",
+      "update": "xKeep - 14"
+    },
+    {
+      "name": "xPrem",
+      "update": "xNc - 80"
+    },
+    {
+      "name": "labelW",
+      "update": "max(80, xPrem - 66)"
+    },
+    {
+      "name": "focusSeg",
+      "update": "length(data('markersOn')) ? data('markersOn')[0].SegNo : 0"
+    },
+    {
+      "name": "scrollY",
+      "on": [
+        {
+          "events": {
+            "type": "wheel",
+            "consume": true
+          },
+          "update": "clamp(scrollY + event.deltaY * (event.deltaMode == 1 ? rowH : 1), 0, maxScroll)"
+        },
+        {
+          "events": {
+            "signal": "maxScroll"
+          },
+          "update": "clamp(scrollY, 0, maxScroll)"
+        },
+        {
+          "events": "[@thumb:mousedown, window:mouseup] > window:mousemove",
+          "update": "clamp(dragStart + (y() - dragY) * (maxScroll / max(1, viewH - thumbH)), 0, maxScroll)"
+        },
+        {
+          "events": "@track:mousedown",
+          "update": "clamp((y() - headH - thumbH / 2) * (maxScroll / max(1, viewH - thumbH)), 0, maxScroll)"
+        }
+      ],
+      "update": "focusSeg > 0 ? clamp((focusSeg - 1) * rowH - viewH / 2 + rowH / 2, 0, maxScroll) : 0"
+    },
+    {
+      "name": "midSeg",
+      "update": "clamp(floor((scrollY + viewH / 2) / rowH) + 1, 1, max(1, nSeg))"
+    },
+    {
+      "name": "dragY",
+      "value": 0,
+      "on": [
+        {
+          "events": "@thumb:mousedown",
+          "update": "y()"
+        }
+      ]
+    },
+    {
+      "name": "dragStart",
+      "value": 0,
+      "on": [
+        {
+          "events": "@thumb:mousedown",
+          "update": "scrollY"
+        }
+      ]
+    },
+    {
+      "name": "thumbH",
+      "update": "maxScroll > 0 ? max(30, viewH * viewH / contentH) : viewH"
+    },
+    {
+      "name": "thumbY",
+      "update": "headH + (maxScroll > 0 ? (viewH - thumbH) * scrollY / maxScroll : 0)"
+    },
+    {
+      "name": "onList",
+      "update": "pluck(data('picked'), 'PickKey')"
+    },
+    {
+      "name": "onCsv",
+      "update": "join(onList, ',')"
+    },
+    {
+      "name": "target",
+      "update": "length(data('dataset')) && isValid(data('dataset')[0]['PP Target']) ? data('dataset')[0]['PP Target'] : 1"
+    },
+    {
+      "name": "pick",
+      "on": [
+        {
+          "events": {
+            "type": "click",
+            "markname": "btn"
+          },
+          "update": "!datum.avail ? null : datum.isOn ? pbiCrossFilterApply(event, '(indexof([' + onCsv + '], datum.PickKey) >= 0 && datum.SegNo != ' + datum.SegNo + ') || datum.PickKey == ' + (datum.SegNo * 10 + 9)) : (datum.anyOn == 0 && datum.active) ? null : pbiCrossFilterApply(event, '(datum.SegNo == ' + datum.SegNo + ') ? (datum.PickKey == ' + datum.PickKey + ' || datum.PickKey == ' + (datum.SegNo * 10 + 9) + ') : (indexof([' + onCsv + '], datum.PickKey) >= 0)')"
+        },
+        {
+          "events": {
+            "type": "click",
+            "markname": "clear"
+          },
+          "update": "length(onList) ? pbiCrossFilterApply(event, 'datum.PickKey == ' + (midSeg * 10 + 9)) : null"
+        }
+      ]
+    }
+  ],
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "heads",
+      "values": [
+        {
+          "t": "Segment",
+          "align": "left"
+        },
+        {
+          "t": "Premium",
+          "align": "right"
+        },
+        {
+          "t": "No change CR",
+          "align": "right"
+        },
+        {
+          "t": "Decision",
+          "align": "left"
+        },
+        {
+          "t": "Price",
+          "align": "right"
+        },
+        {
+          "t": "Plan CR",
+          "align": "right"
+        }
+      ]
+    },
+    {
+      "name": "markersOn",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum['Choice Sort'] == 9 && datum.__selected__ == 'on'"
+        }
+      ]
+    },
+    {
+      "name": "rows",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum['Choice Sort'] != 9"
+        },
+        {
+          "type": "formula",
+          "as": "isOn",
+          "expr": "datum.__selected__ == 'on'"
+        },
+        {
+          "type": "formula",
+          "as": "onNum",
+          "expr": "datum.__selected__ == 'on' ? 1 : 0"
+        },
+        {
+          "type": "formula",
+          "as": "avail",
+          "expr": "datum['Available'] === true || datum['Available'] == 'True' || datum['Available'] == 'true'"
+        },
+        {
+          "type": "formula",
+          "as": "isDef",
+          "expr": "datum['Is Default'] === true || datum['Is Default'] == 'True' || datum['Is Default'] == 'true'"
+        },
+        {
+          "type": "joinaggregate",
+          "groupby": [
+            "SegNo"
+          ],
+          "fields": [
+            "onNum"
+          ],
+          "ops": [
+            "sum"
+          ],
+          "as": [
+            "anyOn"
+          ]
+        },
+        {
+          "type": "formula",
+          "as": "active",
+          "expr": "datum.anyOn > 0 ? datum.isOn : datum.isDef"
+        },
+        {
+          "type": "formula",
+          "as": "y0",
+          "expr": "(datum.SegNo - 1) * rowH"
+        }
+      ]
+    },
+    {
+      "name": "picked",
+      "source": "rows",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.isOn"
+        }
+      ]
+    },
+    {
+      "name": "segs",
+      "source": "rows",
+      "transform": [
+        {
+          "type": "formula",
+          "as": "crKeep",
+          "expr": "datum['Choice Sort'] == 1 ? datum['PP Cell CR'] : null"
+        },
+        {
+          "type": "formula",
+          "as": "premKeep",
+          "expr": "datum['Choice Sort'] == 1 ? datum['PP Cell Premium'] : null"
+        },
+        {
+          "type": "formula",
+          "as": "crAct",
+          "expr": "datum.active ? datum['PP Cell CR'] : null"
+        },
+        {
+          "type": "formula",
+          "as": "priceAct",
+          "expr": "datum.active ? datum['PP Cell Price'] : null"
+        },
+        {
+          "type": "aggregate",
+          "groupby": [
+            "SegNo",
+            "Zone",
+            "Class",
+            "Policy Type",
+            "y0",
+            "anyOn"
+          ],
+          "fields": [
+            "crKeep",
+            "premKeep",
+            "crAct",
+            "priceAct"
+          ],
+          "ops": [
+            "max",
+            "max",
+            "max",
+            "max"
+          ],
+          "as": [
+            "crKeep",
+            "premKeep",
+            "crAct",
+            "priceAct"
+          ]
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "type": "group",
+      "name": "body",
+      "encode": {
+        "update": {
+          "x": {
+            "value": 0
+          },
+          "y": {
+            "signal": "headH"
+          },
+          "width": {
+            "signal": "width - barW - 4"
+          },
+          "height": {
+            "signal": "viewH"
+          },
+          "clip": {
+            "value": true
+          }
+        }
+      },
+      "marks": [
+        {
+          "type": "rule",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "value": 0
+              },
+              "x2": {
+                "signal": "width - barW - 4"
+              },
+              "y": {
+                "signal": "datum.y0 + rowH - scrollY"
+              },
+              "stroke": {
+                "value": "#F2F4F7"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "value": 8
+              },
+              "y": {
+                "signal": "datum.y0 + 14 - scrollY"
+              },
+              "fontSize": {
+                "value": 11
+              },
+              "fontWeight": {
+                "value": 700
+              },
+              "fill": {
+                "value": "#101828"
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "limit": {
+                "signal": "labelW"
+              },
+              "text": {
+                "signal": "datum['Zone'] + ' · ' + datum['Class']"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "value": 8
+              },
+              "y": {
+                "signal": "datum.y0 + 27 - scrollY"
+              },
+              "fontSize": {
+                "value": 9.5
+              },
+              "fill": {
+                "value": "#667085"
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "limit": {
+                "signal": "labelW"
+              },
+              "text": {
+                "signal": "datum['Policy Type'] + (datum.anyOn > 0 ? '  • picked' : '')"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "signal": "xPrem"
+              },
+              "y": {
+                "signal": "datum.y0 + 21 - scrollY"
+              },
+              "align": {
+                "value": "right"
+              },
+              "fontSize": {
+                "value": 11
+              },
+              "fill": {
+                "value": "#101828"
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "text": {
+                "signal": "isValid(datum.premKeep) ? format(datum.premKeep / 1e6, ',.2f') + 'M' : ''"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "signal": "xNc"
+              },
+              "y": {
+                "signal": "datum.y0 + 21 - scrollY"
+              },
+              "align": {
+                "value": "right"
+              },
+              "fontSize": {
+                "value": 11
+              },
+              "fill": {
+                "signal": "datum.crKeep > target ? '#B42318' : '#101828'"
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "text": {
+                "signal": "isValid(datum.crKeep) ? format(datum.crKeep, '.2%') : ''"
+              }
+            }
+          }
+        },
+        {
+          "type": "rect",
+          "name": "btn",
+          "from": {
+            "data": "rows"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "signal": "datum['Choice Sort'] == 1 ? xKeep : datum['Choice Sort'] == 2 ? xOpt : xWi"
+              },
+              "width": {
+                "signal": "datum['Choice Sort'] == 1 ? 60 : datum['Choice Sort'] == 2 ? 70 : 118"
+              },
+              "y": {
+                "signal": "datum.y0 + 6 - scrollY"
+              },
+              "height": {
+                "value": 22
+              },
+              "cornerRadius": {
+                "value": 6
+              },
+              "fill": {
+                "signal": "!datum.avail ? '#F2F4F7' : datum.active ? (datum['Choice Sort'] == 1 ? '#4B5563' : datum['Choice Sort'] == 2 ? '#1E3A8A' : '#5B7FE0') : '#FFFFFF'"
+              },
+              "stroke": {
+                "signal": "!datum.avail ? '#EAECF0' : datum.active ? (datum['Choice Sort'] == 1 ? '#4B5563' : datum['Choice Sort'] == 2 ? '#1E3A8A' : '#5B7FE0') : '#D0D5DD'"
+              },
+              "strokeWidth": {
+                "value": 1
+              },
+              "cursor": {
+                "signal": "datum.avail ? 'pointer' : 'default'"
+              },
+              "tooltip": {
+                "signal": "datum.avail ? {'Segment': datum['Zone'] + ' | ' + datum['Class'] + ' | ' + datum['Policy Type'], 'Choice': datum['Choice Sort'] == 3 ? 'What-If ' + datum['What-If Plan'] : datum['Choice'], 'Combined ratio': format(datum['PP Cell CR'], '.2%'), 'Price change': format(datum['PP Cell Price'], '+.2%'), 'Premium': format(datum['PP Cell Premium'] / 1e6, ',.2f') + 'M', 'Default': datum.isDef ? 'yes' : 'no'} : {'What-If': 'No saved What-If plan was made for this segment'}"
+              }
+            },
+            "hover": {
+              "stroke": {
+                "signal": "datum.avail ? '#1E3A8A' : '#EAECF0'"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "rows"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "signal": "(datum['Choice Sort'] == 1 ? xKeep + 30 : datum['Choice Sort'] == 2 ? xOpt + 35 : xWi + 59)"
+              },
+              "y": {
+                "signal": "datum.y0 + 21 - scrollY"
+              },
+              "align": {
+                "value": "center"
+              },
+              "fontSize": {
+                "value": 10.5
+              },
+              "fontWeight": {
+                "value": 600
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "limit": {
+                "value": 112
+              },
+              "fill": {
+                "signal": "!datum.avail ? '#98A2B3' : datum.active ? '#FFFFFF' : '#344054'"
+              },
+              "text": {
+                "signal": "datum['Choice Sort'] == 3 ? (datum.avail ? 'What-If ' + split(datum['What-If Plan'], ' ')[0] : 'No scenario') : datum['Choice']"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "signal": "xPrice"
+              },
+              "y": {
+                "signal": "datum.y0 + 21 - scrollY"
+              },
+              "align": {
+                "value": "right"
+              },
+              "fontSize": {
+                "value": 11
+              },
+              "fill": {
+                "value": "#101828"
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "text": {
+                "signal": "isValid(datum.priceAct) ? format(datum.priceAct, '+.2%') : ''"
+              }
+            }
+          }
+        },
+        {
+          "type": "text",
+          "interactive": false,
+          "from": {
+            "data": "segs"
+          },
+          "encode": {
+            "update": {
+              "x": {
+                "signal": "xPlan"
+              },
+              "y": {
+                "signal": "datum.y0 + 21 - scrollY"
+              },
+              "align": {
+                "value": "right"
+              },
+              "fontSize": {
+                "value": 11
+              },
+              "fontWeight": {
+                "value": 700
+              },
+              "fill": {
+                "signal": "datum.crAct > target ? '#B42318' : '#101828'"
+              },
+              "font": {
+                "value": "Segoe UI"
+              },
+              "text": {
+                "signal": "isValid(datum.crAct) ? format(datum.crAct, '.2%') : ''"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "value": 0
+          },
+          "x2": {
+            "signal": "width"
+          },
+          "y": {
+            "value": 0
+          },
+          "y2": {
+            "signal": "headH - 2"
+          },
+          "fill": {
+            "value": "#FFFFFF"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "value": 8
+          },
+          "y": {
+            "value": 16
+          },
+          "fontSize": {
+            "value": 12
+          },
+          "fontWeight": {
+            "value": 700
+          },
+          "fill": {
+            "value": "#101828"
+          },
+          "font": {
+            "value": "Segoe UI"
+          },
+          "text": {
+            "signal": "nSeg + ' segments · pick one decision each'"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "width - 80"
+          },
+          "y": {
+            "value": 16
+          },
+          "align": {
+            "value": "right"
+          },
+          "fontSize": {
+            "value": 10
+          },
+          "fill": {
+            "value": "#667085"
+          },
+          "font": {
+            "value": "Segoe UI"
+          },
+          "limit": {
+            "signal": "max(60, width - 330)"
+          },
+          "text": {
+            "signal": "length(onList) ? length(onList) + ' picked; the other segments use their default (filled button)' : 'Nothing picked: every segment uses its default (filled button). Click a button to change a segment.'"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "name": "clear",
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "width - 10"
+          },
+          "y": {
+            "value": 16
+          },
+          "align": {
+            "value": "right"
+          },
+          "fontSize": {
+            "value": 10
+          },
+          "fontWeight": {
+            "value": 700
+          },
+          "font": {
+            "value": "Segoe UI"
+          },
+          "fill": {
+            "signal": "length(onList) ? '#1E3A8A' : '#D0D5DD'"
+          },
+          "cursor": {
+            "signal": "length(onList) ? 'pointer' : 'default'"
+          },
+          "text": {
+            "value": "Clear picks"
+          }
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "value": 0
+          },
+          "x2": {
+            "signal": "width"
+          },
+          "y": {
+            "signal": "headH - 4"
+          },
+          "stroke": {
+            "value": "#EAECF0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "from": {
+        "data": "heads"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "datum.t == 'Segment' ? 8 : datum.t == 'Premium' ? xPrem : datum.t == 'No change CR' ? xNc : datum.t == 'Decision' ? xKeep : datum.t == 'Price' ? xPrice : xPlan"
+          },
+          "y": {
+            "signal": "headH - 12"
+          },
+          "align": {
+            "field": "align"
+          },
+          "text": {
+            "field": "t"
+          },
+          "fontSize": {
+            "value": 10
+          },
+          "fontWeight": {
+            "value": 600
+          },
+          "fill": {
+            "value": "#475467"
+          },
+          "font": {
+            "value": "Segoe UI"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "name": "track",
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "width - barW - 2"
+          },
+          "width": {
+            "signal": "barW"
+          },
+          "y": {
+            "signal": "headH"
+          },
+          "height": {
+            "signal": "viewH"
+          },
+          "cornerRadius": {
+            "value": 4
+          },
+          "fill": {
+            "value": "#F2F4F7"
+          },
+          "opacity": {
+            "signal": "maxScroll > 0 ? 1 : 0"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "name": "thumb",
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "width - barW - 2"
+          },
+          "width": {
+            "signal": "barW"
+          },
+          "y": {
+            "signal": "thumbY"
+          },
+          "height": {
+            "signal": "thumbH"
+          },
+          "cornerRadius": {
+            "value": 4
+          },
+          "fill": {
+            "value": "#98A2B3"
+          },
+          "opacity": {
+            "signal": "maxScroll > 0 ? 1 : 0"
+          },
+          "cursor": {
+            "value": "grab"
+          }
+        },
+        "hover": {
+          "fill": {
+            "value": "#667085"
+          }
+        }
+      }
+    }
+  ]
+}

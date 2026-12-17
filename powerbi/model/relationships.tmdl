@@ -66,18 +66,6 @@ relationship AutoDetected_a64f7a09-cae2-4748-8de2-be2ff6d3e3fb
 	fromColumn: fact_lever_allocation.POLICY_TYPE_DESC
 	toColumn: dim_product.POLICY_TYPE_DESC
 
-relationship AutoDetected_cf317492-3f91-46df-bb58-a739f939c66e
-	fromColumn: fact_alerts.ZONE
-	toColumn: dim_zone_summary.ZONE
-
-relationship AutoDetected_8f2ef306-5a26-47b6-b7b1-7e7fc3fbc1a3
-	fromColumn: fact_alerts.CLASS_DESC
-	toColumn: dim_business_class.CLASS_DESC
-
-relationship AutoDetected_307c853e-fe28-4e14-92b5-de5398710c95
-	fromColumn: fact_alerts.POLICY_TYPE_DESC
-	toColumn: dim_product.POLICY_TYPE_DESC
-
 relationship AutoDetected_01199ac9-cee0-4302-806b-cbdb3c0de5cb
 	fromColumn: fact_optimal_scenarios.ZONE
 	toColumn: dim_zone_summary.ZONE
@@ -150,11 +138,43 @@ relationship fact_line_pricing_CLASS_DESC_dim_business_class_CLASS_DESC
 	fromColumn: fact_line_pricing.CLASS_DESC
 	toColumn: dim_business_class.CLASS_DESC
 
-relationship fact_line_quality_CLASS_DESC_dim_business_class_CLASS_DESC
-	fromColumn: fact_line_quality.CLASS_DESC
+relationship AutoDetected_b5d6bc43-70fd-409e-b1d5-7dbf6d513a35
+	fromColumn: dim_scenario_segment.SCENARIO_KEY
+	toColumn: dim_scenario.SCENARIO_KEY
+
+relationship AutoDetected_2ee7fc51-9dd7-4fc2-a726-cb5f986cdd0a
+	fromColumn: fact_decrease_check.ZONE
+	toColumn: dim_zone_summary.ZONE
+
+relationship AutoDetected_88bfb29b-8455-4d86-b517-18f3c656f30f
+	fromColumn: fact_decrease_check.CLASS_DESC
 	toColumn: dim_business_class.CLASS_DESC
 
-relationship fact_line_experience_CLASS_DESC_dim_business_class_CLASS_DESC
-	fromColumn: fact_line_experience.CLASS_DESC
-	toColumn: dim_business_class.CLASS_DESC
+relationship AutoDetected_0f6c8391-0df9-47b4-b615-ce322ffbf85b
+	fromColumn: fact_decrease_check.CLASS_DESC
+	toColumn: fact_line_forecast_method.CLASS_DESC
+
+relationship AutoDetected_c6441fda-9b1f-4634-bfaa-2f3a6853eb8c
+	fromColumn: fact_decrease_check.POLICY_TYPE_DESC
+	toColumn: dim_product.POLICY_TYPE_DESC
+
+relationship AutoDetected_629c1d69-d209-4be8-a95a-d326e6223960
+	fromColumn: fact_lever_allocation.BOOK
+	toColumn: fact_decrease_verdict.BOOK
+
+relationship AutoDetected_4e79abb5-71ad-41b2-a0ba-5fe224f0be91
+	fromColumn: fact_optimal_scenarios.BOOK
+	toColumn: fact_decrease_verdict.BOOK
+
+relationship AutoDetected_9600f3f0-82d1-48a9-bdac-a423681736ec
+	fromColumn: fact_scenario_results.BOOK
+	toColumn: fact_decrease_verdict.BOOK
+
+relationship AutoDetected_533a9d4f-5d47-4f79-aaee-88720fda83fe
+	fromColumn: fact_alert_basis.BOOK
+	toColumn: fact_decrease_verdict.BOOK
+
+relationship AutoDetected_e531ed66-9770-46e6-8364-7509d072d586
+	fromColumn: fact_decrease_check.BOOK
+	toColumn: fact_decrease_verdict.BOOK
 

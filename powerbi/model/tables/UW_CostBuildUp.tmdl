@@ -29,8 +29,9 @@ table UW_CostBuildUp
 				    {
 				        {"Paid", 1},
 				        {"Outstanding", 2},
-				        {"Still to come", 3},
-				        {"Expected final claims", 4}
+				        {"IBNR", 3},
+				        {"Recovery", 4},
+				        {"Total Claims Amount", 5}
 				    }
 				)
 
