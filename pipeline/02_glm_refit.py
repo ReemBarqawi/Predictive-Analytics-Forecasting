@@ -186,6 +186,8 @@ def fit_frequency_model(freq: pd.DataFrame) -> dict:
         offset=offset,
     )
     result = model.fit()
+    if glm_encoder.shrink(result, encoder_meta, X_const, y, offset):        # [pricing] glm_levels = "data"
+        _log("  factors weighed by their own noise: " + ", ".join(f"{g} {v['mean_z']:.2f}" for g, v in encoder_meta["shrinkage"].items()))
 
     # In-sample sanity: predicted claim count should match observed at portfolio level
     y_pred = result.predict(X_const, offset=offset)
@@ -253,6 +255,8 @@ def fit_severity_model(sev: pd.DataFrame) -> dict:
 
     model = sm.GLM(y, X_const, family=sm.families.Gamma(link=sm.families.links.Log()))
     result = model.fit()
+    if glm_encoder.shrink(result, encoder_meta, X_const, y):                # [pricing] glm_levels = "data"
+        _log("  factors weighed by their own noise: " + ", ".join(f"{g} {v['mean_z']:.2f}" for g, v in encoder_meta["shrinkage"].items()))
 
     y_pred = result.predict(X_const)
     pred_total = float(y_pred.sum())

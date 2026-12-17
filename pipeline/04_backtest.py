@@ -204,6 +204,7 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
             family=sm.families.Poisson(),   # balanced; see 02_glm_refit.fit_frequency_model
             offset=np.log(freq_df["CAR_YEARS_AT_T"]),
         ).fit()
+        glm_encoder.shrink(freq_model, enc_f, X_freq_c, freq_df["TOTAL_CLAIMS"], np.log(freq_df["CAR_YEARS_AT_T"]))
     except Exception as e:
         _log(f"  cutoff {T.date()}: frequency fit failed ({e})")
         return None, None
@@ -230,6 +231,7 @@ def train_at_cutoff(policies: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestam
             X_sev_c,
             family=sm.families.Gamma(link=sm.families.links.Log()),
         ).fit()
+        glm_encoder.shrink(sev_model, enc_s, X_sev_c, sev_df["ULTIMATE_CLAIM"])
     except Exception as e:
         _log(f"  cutoff {T.date()}: severity fit failed ({e})")
         return freq_bundle, None

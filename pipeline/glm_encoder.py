@@ -28,6 +28,7 @@ before: their levels are read as text too, and their columns (first level droppe
 """
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 RARE_THRESHOLD = 30     # method constant
@@ -80,6 +81,16 @@ def _interact(X: pd.DataFrame, pair: list[str], columns_of: dict) -> pd.DataFram
                         index=X.index, dtype=int)
 
 
+def levels_mode() -> str:
+    """[pricing] glm_levels: "counts" (the RARE_THRESHOLD / MIN_LEVEL_CLAIMS rules) or "data" (2026-12-17 trial: a
+    level keeps its own column when it has at least one claim, and shrink() weighs each factor by its own noise)."""
+    try:
+        from settings import S
+        return str(S.config.get("pricing", {}).get("glm_levels", "counts"))
+    except Exception:
+        return "counts"
+
+
 def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHOLD,
         interactions: list | None = None, claims=None,
         min_claims: int = MIN_LEVEL_CLAIMS) -> tuple[pd.DataFrame, dict]:
@@ -87,10 +98,18 @@ def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHO
     interactions: pairs of factors in feature_cols (plan H4). claims: each row's claim count (frequency) or 1 per
     row (severity); a level with fewer than min_claims of them prices as the reference level."""
     meta = {"category_maps": {}, "interactions": [list(p) for p in (interactions or [])], "columns": []}
+    data = levels_mode() == "data"
+    if data:
+        # no row or claim count is typed: a level with a claim is estimable and keeps its column (shrink() then
+        # weighs it); a level with none has nothing to estimate from, so it goes to "Other" / the reference
+        meta["levels"] = "data"
+        threshold, min_claims = 1, 1
+    w = None if claims is None else pd.Series(pd.Series(claims).to_numpy(), index=df.index)
     coded = {}
     for col in feature_cols:
         text, missing = _text(df[col])
-        counts = text.mask(missing, "Unknown").value_counts()
+        counts = (text.mask(missing, "Unknown").value_counts() if not (data and w is not None)
+                  else w.groupby(text.mask(missing, "Unknown")).sum())
         kept = counts[counts >= threshold].index.tolist()
         coded[col] = _levels(df[col], set(kept))
         rows = coded[col].value_counts()
@@ -106,10 +125,46 @@ def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHO
     X, columns_of = _dummies(pd.DataFrame(coded, index=df.index), feature_cols, meta)
     for pair in meta["interactions"]:
         cross = _interact(X, pair, columns_of)
-        X = pd.concat([X, cross.loc[:, cross.sum() >= threshold]], axis=1)
+        size = cross.mul(w, axis=0).sum() if (data and w is not None) else cross.sum()
+        X = pd.concat([X, cross.loc[:, size >= threshold]], axis=1)
     X = _drop_duplicate_columns(X)
     meta["columns"] = X.columns.tolist()
     return X, meta
+
+
+def shrink(result, meta: dict, X_const: pd.DataFrame, y, offset=None) -> dict:
+    """2026-12-17 trial ([pricing] glm_levels = "data"): each fitted factor is weighed by how well the data measures
+    it, the credibility rule inside the GLM (empirical Bayes). Per factor (and per interaction pair) the spread of
+    its true level effects is tau2 = mean(coefficient^2) - mean(standard error^2), floored at 0; each level keeps
+    Z = tau2 / (tau2 + its standard error^2) of its coefficient, the rest goes to the reference level. A factor with
+    one column takes the tau2 of all main-effect columns together. The intercept is then reset so the fitted total
+    equals the observed total (the GLM's own balance). Changes result.params in place; returns what it did."""
+    if meta.get("levels") != "data":
+        return {}
+    b, se = result.params.copy(), result.bse
+    cols = [c for c in b.index if c != "const"]
+    groups = {}
+    for c in cols:
+        owner = lambda part: next((f for f in meta["category_maps"] if part.startswith(f + "_")), "other")
+        key = " x ".join(owner(part) for part in c.split(SEP))
+        groups.setdefault(key, []).append(c)
+
+    def tau2(cs):
+        return max(float(np.mean(b[cs] ** 2) - np.mean(se[cs] ** 2)), 0.0)
+
+    main = [c for c in cols if SEP not in c]
+    pooled = tau2(main) if main else 0.0
+    info = {}
+    for g, cs in groups.items():
+        t = tau2(cs) if len(cs) > 1 else pooled
+        z = t / (t + se[cs] ** 2)
+        b[cs] = b[cs] * z.fillna(0.0)
+        info[g] = {"tau2": t, "mean_z": float(z.mean())}
+    eta = X_const[b.index].to_numpy() @ b.to_numpy() + (0 if offset is None else np.asarray(offset))
+    b["const"] += np.log(float(np.sum(y)) / float(np.exp(eta).sum()))
+    result.params = b
+    meta["shrinkage"] = info
+    return info
 
 
 def transform(df: pd.DataFrame, meta: dict) -> pd.DataFrame:

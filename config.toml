@@ -90,6 +90,11 @@ expected_claims = "experience"
 #   "policies" = the old rule: under [optimizer] min_segment_policies a segment borrows its parent group's price,
 #                above it its own experience counts in full
 segment_credibility = "data"
+# Rating-factor levels in the pricing GLMs (steps 02, 03, 04; pipeline/glm_encoder.py), 2026-12-17:
+#   "data"   = a level keeps its own factor when it has at least one claim, and each factor is weighed by its own noise
+#              (empirical Bayes: Z = spread / (spread + standard error^2), the rest goes to the commonest level)
+#   "counts" = the old rules: fewer than 30 rows -> "Other", fewer than 30 claims -> priced as the commonest level
+glm_levels = "data"
 # How the optimizer picks a price.
 #   "reach_target" = smallest increase that reaches the target within the retention floor; no increase
 #                    when already under target; the highest the floor allows when it cannot be reached
