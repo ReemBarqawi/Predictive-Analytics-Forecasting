@@ -237,7 +237,7 @@ motor_window_years = 5        # earlier years that set a cap; 0 = all
 lines_window_years = 0
 spread_years = 5              # large claims come back over this many years of their own line; 0 = all its years
 spread = {}                   # e.g. { "Fire" = 10 }
-warn_share = 0.25             # warn when more than this share of a line's year is left out
+warn_share = "data"           # warn when a line's year has a large-claim share unusual for that line (2 SE); a number = one fixed share
 open_years = 3                # an open large claim older than this is flagged
 quantile = {}                 # e.g. { "Fire" = 0.98 }
 allowance = {}                # share of premium instead of the spread, e.g. { "Fire" = 0.10 }; totals then no longer balance

@@ -109,8 +109,23 @@ class ListAndCheck(unittest.TestCase):
 
     def test_share_limit(self):
         d = pd.DataFrame({"L": ["A", "B"], "POLICY_YEAR": 2024, "RECORDED": [100.0, 100.0], "EXCESS": [90.0, 5.0], "SPREAD": 0.0})
-        with setting():
+        with setting(warn_share=0.25):
             self.assertEqual(L.share_check(d, "L")["OVER_LIMIT"].tolist(), [True, False])
+
+    def test_share_unusual_for_the_line(self):
+        # line A always ~60% large (normal for it); line B ~5% with one year at 30%
+        d = pd.DataFrame({"L": ["A"] * 5 + ["B"] * 5, "POLICY_YEAR": list(range(2020, 2025)) * 2,
+                          "RECORDED": 100.0, "EXCESS": [60.0, 50.0, 68.0, 55.0, 64.0, 5.0, 4.0, 6.0, 5.0, 30.0], "SPREAD": 0.0})
+        with setting():
+            o = L.share_check(d, "L")
+        self.assertEqual(o["OVER_LIMIT"].tolist(), [False] * 9 + [True])
+
+    def test_share_too_few_years_not_measured(self):
+        d = pd.DataFrame({"L": "A", "POLICY_YEAR": [2023, 2024, 2025], "RECORDED": 100.0, "EXCESS": [5.0, 5.0, 90.0]})
+        with setting():
+            o = L.share_check(d, "L")
+        self.assertTrue(o["LIMIT"].isna().all())
+        self.assertFalse(o["OVER_LIMIT"].any())
 
 
 if __name__ == "__main__":

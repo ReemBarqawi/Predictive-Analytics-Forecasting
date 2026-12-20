@@ -11,7 +11,10 @@ The one definition of a large claim, for pages and prices, all lines ([large_cla
   excess     the recorded part of a claim above its cap; still to come is left as reserving estimates it
   spread     the removed part comes back: what a line removes over a period (spread_years) is charged to the same line
              over the same period by premium, so a line's total never improves. A setting replaces the rate
-  share      over warn_share of a line's year removed = the result depends on a few claims (LARGE_DEPENDENT)
+  share      a line's year whose share removed is unusual for that line = it depends on a few claims (LARGE_DEPENDENT):
+             above the line's usual share (its other years, by recorded claims) by more than 2 SE of a new year,
+             the product's 2 SE rule. A line with fewer than MIN_OTHER_YEARS other years is not measured (no flag).
+             warn_share = a number instead sets one fixed share for every line
 """
 from __future__ import annotations
 
@@ -22,7 +25,10 @@ from settings import S
 
 DEFAULTS = {"motor_quantile": 0.995, "lines_quantile": 0.99, "min_quantile": 0.90, "min_above": 5,
             "motor_window_years": 5, "lines_window_years": 0, "spread_years": 5, "spread": {},
-            "warn_share": 0.25, "open_years": 3, "quantile": {}, "allowance": {}}
+            "warn_share": "data", "open_years": 3, "quantile": {}, "allowance": {}}
+
+
+MIN_OTHER_YEARS = 3      # method constant: other years needed to measure a line's usual share and its spread
 
 
 def cfg() -> dict:
@@ -129,9 +135,32 @@ def claim_list(c: pd.DataFrame, amount: str, line: pd.Series, caps: pd.Series, c
     return out.sort_values("EXCESS", ascending=False)
 
 
+def _unusual(o: pd.DataFrame) -> pd.DataFrame:
+    """USUAL and LIMIT of every line x year from the line's other years (NaN when too few to measure)."""
+    out = pd.DataFrame({"USUAL": np.nan, "LIMIT": np.nan}, index=o.index)
+    ok = o[o["SHARE"].notna()]
+    for _, g in ok.groupby("LINE"):
+        for i in g.index:
+            x = g.drop(i)
+            n = len(x)
+            if n < MIN_OTHER_YEARS:
+                continue
+            usual = x["EXCESS"].sum() / x["RECORDED"].sum()
+            sd = np.sqrt(np.average((x["SHARE"] - usual) ** 2, weights=x["RECORDED"]))
+            out.loc[i] = [usual, usual + 2 * sd * np.sqrt(1 + 1 / n)]
+    return out
+
+
 def share_check(d: pd.DataFrame, line: str) -> pd.DataFrame:
-    """Share of each line x year's recorded claims left out; OVER_LIMIT above warn_share (a warning, never hidden)."""
-    o = d.groupby([line, "POLICY_YEAR"], as_index=False)[["RECORDED", "EXCESS", "SPREAD"]].sum().rename(columns={line: "LINE"})
+    """Share of each line x year's recorded claims left out; OVER_LIMIT when it is unusual for the line (or above a
+    fixed warn_share). A warning, never hidden."""
+    cols = [c for c in ("RECORDED", "EXCESS", "SPREAD") if c in d]
+    o = d.groupby([line, "POLICY_YEAR"], as_index=False)[cols].sum().rename(columns={line: "LINE"})
     o["SHARE"] = o["EXCESS"] / o["RECORDED"].where(o["RECORDED"] > 0)
-    o["OVER_LIMIT"] = o["SHARE"] > cfg()["warn_share"]
+    w = cfg()["warn_share"]
+    if w == "data":
+        o = o.join(_unusual(o))
+    else:
+        o["USUAL"], o["LIMIT"] = np.nan, float(w)
+    o["OVER_LIMIT"] = o["SHARE"] > o["LIMIT"]
     return o

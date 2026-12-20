@@ -38,7 +38,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_check, spread
+from large_claims import above, claim_list, line_caps, share_check, spread
 from lines_development import develop
 import recoveries
 import credibility as credmod
@@ -292,11 +292,18 @@ def main() -> None:
     cls["COMBINED_RATIO"] = cls["CREDIBLE_LR"] + commission_expense(cls["COMMISSION_RATIO"]) + cls["ADMIN_RATIO"]
     cls["TARGET_COMBINED_RATIO"] = cfg["target"]
     cls["INDICATED_CHANGE"] = cls["COMBINED_RATIO"] / cfg["target"] - 1
-    # the part of the experience above the caps: over warn_share, the change rests on a few claims
-    big = used[(used["POLICY_YEAR"] >= start(used)) & (used["POLICY_YEAR"] <= cur)].groupby(CLASS)["EXCESS"].sum()
+    # the part of the experience above the caps; the change rests on a few claims when a year of its window has a
+    # share unusual for the class (large_claims.share_check, judged against all the class's years)
+    inw = (used["POLICY_YEAR"] >= start(used)) & (used["POLICY_YEAR"] <= cur)
+    big = used[inw].groupby(CLASS)["EXCESS"].sum()
     cls["LARGE_SHARE"] = (big.reindex(pd.MultiIndex.from_frame(cls[CLASS])).fillna(0.0).to_numpy()
                           / cls["INCURRED"].where(cls["INCURRED"] > 0))
-    cls["LARGE_DEPENDENT"] = cls["LARGE_SHARE"] > large_cfg()["warn_share"]
+    yrs = share_check(used.rename(columns={"INCURRED": "RECORDED"}), "CLASS_DESC")
+    yrs = yrs[yrs["OVER_LIMIT"]].merge(used[CLASS].drop_duplicates(), left_on="LINE", right_on="CLASS_DESC")
+    yrs = yrs[(yrs["POLICY_YEAR"] >= start(yrs)) & (yrs["POLICY_YEAR"] <= cur)]
+    cls["LARGE_DEPENDENT"] = cls["CLASS_DESC"].isin(set(yrs["CLASS_DESC"]))
+    for r in yrs.itertuples():
+        _log(f"{r.CLASS_DESC} {r.POLICY_YEAR}: large claims {r.SHARE:.2%} of claims, unusual for it (limit {r.LIMIT:.2%})")
     # 2026-12-15: credible = its own experience counts more than the complement (no "full" credibility any more)
     cls["STATUS"] = np.where(cls["CREDIBILITY_Z"] >= credmod.HIGH, "credible",
                              np.where(cls["DEPARTMENT"].map(dep["BENCHMARK"]).isna(),

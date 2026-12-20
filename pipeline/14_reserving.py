@@ -192,7 +192,7 @@ def large_part(full: pd.DataFrame, cur_year: int, cutoff) -> None:
         S.facts_dir / "fact_large_claims.csv", index=False, encoding="utf-8")
     chk.to_csv(S.facts_dir / "fact_large_claims_check.csv", index=False, encoding="utf-8")
     for r in chk[chk["OVER_LIMIT"] & chk["POLICY_YEAR"].between(cur_year - 4, cur_year)].itertuples():
-        _log(f"WARNING large claims are {r.SHARE:.0%} of {r.LINE} {r.POLICY_YEAR}: look before leaving them out")
+        _log(f"WARNING large claims are {r.SHARE:.2%} of {r.LINE} {r.POLICY_YEAR}, unusual for it (limit {r.LIMIT:.2%}): look before leaving them out")
     yr = part.groupby("POLICY_YEAR")[["LARGE_CLAIMS", "LARGE_SPREAD"]].sum() / 1e6
     _log("large claims recorded above the caps (charged back): " + ", ".join(
         f"{k} {v.LARGE_CLAIMS:,.1f}M ({v.LARGE_SPREAD:,.1f}M)" for k, v in yr.loc[cur_year - 4:cur_year].iterrows()))
