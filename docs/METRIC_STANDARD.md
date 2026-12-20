@@ -229,7 +229,7 @@ Real data: 58 of 58 pass. Tested by breaking the data four ways (levers, segment
 
 **Rounding removed** from stored facts in steps 06, 07 and 11. Largest change in any stored amount: 0.005 SAR. Kept: claim counts as whole numbers in step 05; GLM coefficients in its report; the join key in step 10.
 
-**Moved to `config.toml`:** `[business]` target and rates; `[credibility]`; `[safe_zone]`; `[levers]`; `[optimizer]`; `[forecast]`; `[report_tiers]`; `[variance]`; `[reconcile]`. Step 12 passes the ones the report needs to `dim_report_window`, and measures read them there. `LATEST_MATURE_YEAR` is now calculated from the current year. Same values as before, with one exception:
+**Moved to `config.toml`:** `[business]` target and rates; `[credibility]`; `[safe_zone]`; `[levers]`; `[optimizer]`; `[forecast]`; `[report_tiers]`; `[reconcile]` (`[variance]` was removed 2026-12-20: nothing read it). Step 12 passes the ones the report needs to `dim_report_window`, and measures read them there. `LATEST_MATURE_YEAR` is now calculated from the current year. Same values as before, with one exception:
 
 - **Lever target 85% → 95%**: one target in `[business]`, the value the optimizer and report already used (decision #1 still open). `gap_sar` total 65.5M → 29.6M, distribution lever 1.11M → 0.74M. Other levers: rounding only.
 

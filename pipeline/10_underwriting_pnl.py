@@ -23,7 +23,6 @@ BASE = str(S.facts_dir)
 if len(sys.argv) > 1:
     BASE = sys.argv[1]
 
-MATERIALITY = S.config["variance"]    # a variance is material if EITHER threshold is exceeded
 ID = ["segment_id", "sensitivity_case"]
 AMOUNTS = ["scenario_premium", "expected_claims", "expected_commission",
            "expected_admin_expense", "expected_total_expenses", "underwriting_profit",
@@ -106,20 +105,15 @@ def main():
     pnl_rows, br_rows = [], []
 
     for case, g in seg.groupby("sensitivity_case"):
-        port_prem0 = g["scenario_premium_0"].sum()
         groups = [("PORTFOLIO", g)] + list(g.groupby("segment_id"))
         for seg_id, h in groups:
             d0 = {c: h[f"{c}_0"].sum() for c in AMOUNTS}
             d1 = {c: h[f"{c}_1"].sum() for c in AMOUNTS}
             for order, line, v0, v1, is_ratio in statement_lines(d0, d1):
                 var = v1 - v0
-                if is_ratio:
-                    var_pct = np.nan
-                    material = abs(var) * 100 >= MATERIALITY["ratio_pts"]
-                else:
-                    var_pct = var / abs(v0) if v0 else np.nan
-                    material = (abs(var) >= MATERIALITY["share_of_premium"] * port_prem0
-                                or (not np.isnan(var_pct) and abs(var_pct) >= MATERIALITY["pct"]))
+                # 2026-12-20: no "material" flag (nothing read it; [variance] thresholds removed). If the P&L page
+                # needs one, its thresholds are a company setting for the manager (DSS_CONFIG), not typed here.
+                var_pct = np.nan if is_ratio else (var / abs(v0) if v0 else np.nan)
                 # favourable = profit goes up (lines are signed so that + helps profit)
                 fav = "Fav" if var > 0 else ("Unfav" if var < 0 else "-")
                 if line in ("Loss ratio", "Expense ratio", "Combined ratio"):
@@ -129,7 +123,7 @@ def main():
                 pnl_rows.append(dict(sensitivity_case=case, segment_id=seg_id, line_order=order,
                                      line_item=line, no_change=v0, recommended=v1, variance=var,
                                      variance_pct=var_pct, is_ratio=is_ratio,
-                                     direction=fav, is_material=bool(material)))
+                                     direction=fav))
             # bridge: computed per segment, summed for the portfolio
             steps = {}
             for _, s in h.iterrows():
@@ -162,11 +156,11 @@ def main():
         for _, r in p.iterrows():
             if r.is_ratio:
                 print(f"{r.line_item:28s}{r.no_change:>13.1%} {r.recommended:>13.1%} "
-                      f"{r.variance*100:>+10.1f}pt {'':>8s}  {r.direction}{' *' if r.is_material else ''}")
+                      f"{r.variance*100:>+10.1f}pt {'':>8s}  {r.direction}")
             else:
                 vp = "" if pd.isna(r.variance_pct) else f"{r.variance_pct:+.1%}"
                 print(f"{r.line_item:28s}{r.no_change:>14,.0f}{r.recommended:>14,.0f}"
-                      f"{r.variance:>+13,.0f}{vp:>9s}  {r.direction}{' *' if r.is_material else ''}")
+                      f"{r.variance:>+13,.0f}{vp:>9s}  {r.direction}")
         b = br[(br.sensitivity_case == case) & (br.segment_id == "PORTFOLIO")]
         print("  Bridge: " + "  ".join(f"{s}={a:+,.0f}" for s, a in zip(b.step, b.amount)))
 

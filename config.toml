@@ -286,12 +286,6 @@ cm_open_high = 0.50
 cm_open = 0.30
 high_severity_claim = 10000   # SAR: a "high-cost" claim
 
-[variance]
-# Underwriting P&L bridge: a variance is material if either threshold is exceeded
-pct = 0.05                    # share of the No-change line
-share_of_premium = 0.01       # share of No-change portfolio premium
-ratio_pts = 1.0               # points, for ratio lines
-
 [alerts_email]
 # Used ONLY when [results_db] is not set in config.local.toml. Otherwise the email rules and the
 # recipients come from the settings tables (pipeline/settings_db.py), edited without any code change.

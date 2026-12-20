@@ -70,7 +70,7 @@ The first scan was on 2026-10-22. File and line references below are from the 20
 | Credibility thresholds in 4 scripts | `[credibility]` |
 | Optimizer retention, constraints and price grid | `[optimizer]`, `[optimizer.sensitivity_cases]` |
 | Path to Profitability lever sizes in `06` | `[levers]`, plus per-department `[lines] levers` |
-| Materiality in `10_underwriting_pnl.py` | `[variance]` |
+| Materiality in `10_underwriting_pnl.py` | removed 2026-12-20 (nothing read the flag) |
 | Fixed GLM feature list | Rating factors from `pricing_features()` (data mapping) |
 
 ### 4.2 Company settings that are fixed values in `config.toml` (type 2)
@@ -87,7 +87,6 @@ manager sets it (`docs/MANAGER_DECISION_PACK.md`). Later they move to APEX, set 
 | `[levers]` | Repricing cap 50%, bonus-malus 15% capped at 5%, UW 15% × 50%, claims mgmt 5%, mix 10%, month-9 glide 0.60 | Future: formulas from data (§6) |
 | `[report_tiers]` | Reprice, bonus-malus, UW and claims-management wording cut-offs; SAR 10,000 high-cost claim | |
 | `[large_claims]` | Quantiles 0.995 / 0.99, floor 0.90, 5 claims above the cap, 5-year window | |
-| `[variance]` | 5%, 1%, 1 point | |
 | `[data] motor_classes` | Three class names | **Still to do:** classes from the data; config only as an optional filter |
 | `[calendar]` | Ramadan and Eid rules, Covid period 2020-03-15 to 2020-06-20 | Company setting by nature |
 | `[scenarios.presets]` | "Conservative" and "Growth" | Demo defaults, decision pack D8 |
@@ -181,7 +180,7 @@ three groups, plus the values that never go on the settings page (§7.4).
 | **Credibility** | `[credibility]` all values |
 | **Claims** | `[claims] basis`, `[prepare] ultimate_method`, `[large_claims]` (quantiles, windows, per-line overrides), `[lines] benchmark_loss_ratio`, `high_severity_claim` per department |
 | **Path to Profitability levers** (per department) | `[levers]` all values, `[lines] levers` |
-| **Report wording and thresholds** | `[report_tiers]`, `[variance]`, `[forecast] annual_growth_default`, `holidays` on/off |
+| **Report wording and thresholds** | `[report_tiers]`, `[forecast] annual_growth_default`, `holidays` on/off |
 | **Reporting period** | `[report] as_of_date`, `years`, `year_basis`, and the approval flags `year_basis_status`, `method_review_status` |
 | **Data mapping** | `[data] motor_classes` (optional filter), `[zones] default_office_city`, segment columns (code today, §4.3), vehicle and driver age bands and prior-policy gap (code today, `01_prepare_real.py:209–212`) |
 | **Calendar** | `[calendar] holidays`, `unusual_periods` |
