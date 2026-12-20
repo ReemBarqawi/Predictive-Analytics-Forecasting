@@ -1,5 +1,28 @@
 # Path to Profitability: design (2026-12-13)
 
+> **Dropped from the product (user, 2026-12-20).** The user deleted the Path to Profitability page. The product ends
+> at the Portfolio Plan: the user builds, tests, reviews and submits a plan there, and its gap to target is the number
+> the company tracks its own actions against, outside the report. Reason: the page depends on every company entering
+> and sizing actions in APEX (form, caps, templates, manager decisions), which is too much to build and support for all
+> companies, and an empty actions page looks broken.
+>
+> **Cleaned up the same day.** Model (open Desktop file, by XMLA): 112 measures deleted (folders 06 Repricing, 07
+> Bonus-Malus, 08 UW Controls, 09 Claims Mgmt, 10 and 16 Path to Profitability) and 16 calculated tables (`PTP Plan
+> Seg`, `PTP Cap Mode`, `PTP Layer`, `PTP Month`, `PTP View`, `PTP Bridge`, `PTP_Timeline`, `PTP Levers`, `Selected
+> Lever`, the five `Toggle ...` tables, `BM_ClaimTiers`, `UW_CostBuildUp`). Checked first: nothing else in the model
+> referenced them, no relationships, and no other page of the saved report used them. Full model backup before the
+> delete: `data/real/backups/ptp_removed_2026-12-20/model_tmdl`. Pipeline: step 28 removed (`run_all.py`,
+> `pipeline/28_path_to_profit.py`), the PTP caps (`settings.py`, `config.toml`, DSS_CONFIG rows 21 to 24 in
+> `sql/config/dss_config_load.sql`), `[portfolio_plan] quick_to / medium_to`, the `fact_ptp_actions.m` query copy and
+> the Deneb `lever_panel` spec. Kept because other pages use them: `fact_lever_allocation` (Portfolio Plan),
+> `WI Lever` (What-If), `Best Scenario Toggle` (Safe Zone), step 6 and the `[levers]` settings with the lever columns
+> of `dim_report_window` (typed in its Power Query). Still to do by hand: delete the `fact_ptp_actions` table in
+> Desktop (a Power Query table) and save; the repo copy of the model (`powerbi/model`, `powerbi/report`) still shows
+> the old objects until its next export. Worth keeping as an
+> idea: the month-by-month "when you will see it in the results" chart, which needs only the plan, the target and the
+> written-premium pattern, as a drill-through from Portfolio Plan. The rest of this file is kept as the record of the
+> design, in case action tracking returns as an add-on.
+
 Status: **design, not built.** It builds on the decisions of 2026-12-01 and 2026-12-02 (plan builder, levers netted, the
 company enters its own actions) and on the mockup boards in the claude.ai artifact
 `4YiFDeBss3vQouaduZURGD`, cut down on 2026-12-13 to two boards: 1 Portfolio Plan and 2 Path to Profitability. Figures here are illustrative.
@@ -175,8 +198,8 @@ What reads it (`portfolio_plan.py`):
 
 Only one page is built: the "Main" board of the canvas artifact `KwoATRhvynboyZ9ao8UwCY`. It has three blocks: the
 verdict, where the gap is, and what closes it. The bridge from today, the during-the-year chart (7b), data-check
-suggestions and plan vs actual are left out so the page stays simple. The canvas's "Logic" and "Rules" boards (R1 to
-R16) are the reference for how "What closes it" is worked out.
+suggestions and plan vs actual are left out so the page stays simple. How "What closes it" is worked out is in
+"Rules for What closes it" below (R1 to R21; the canvas's Logic and Rules boards were removed on 2026-12-20).
 
 | Block | Measures (folder `16 Path to Profitability`) |
 |---|---|
@@ -237,6 +260,58 @@ Checked 2026-12-20: with no actions every number is unchanged. On five sample ac
 run as a DAX query, matched entering −10.00% (with caps) and −30.00% (without caps) directly. Step 28 wrote the
 rows as designed. The live measures were not run on those rows: a refresh from outside Desktop does not reload the
 CSV tables; refresh `fact_ptp_actions` in Desktop once the company has entered actions.
+
+### Rules for What closes it (2026-12-20)
+
+Moved here from the canvas's Rules board, which is no longer kept. The same rules for every company: sizes come from
+the company's data or the company itself, never from the product.
+
+| # | Rule | Why |
+|---|---|---|
+| R1 | An action's size never comes from the gap. It comes from a data check or is typed by the company. | Otherwise the page always closes the gap and means nothing. |
+| R2 | One action changes one item (frequency, severity, volume or expense) for named segments, by one %, from one start month. | Every action stays measurable and can be tracked later. |
+| R3 | No price actions here. Price lives only in the Portfolio Plan. | Price would be counted twice. |
+| R4 | Actions apply after the price plan, in the company's priority order. Each one works on the amounts left by the actions above it; effects multiply. | No double counting between actions, or with price. |
+| R5 | The ratio is worked out once, from total amounts. Points from different actions are never added up. | Amounts add up; ratios do not. |
+| R6 | Delivers = the drop in the ratio when the action is added after the ones above it that are on. Still needed = ratio before it − target. | Changing the order changes how the total is split, never the total. |
+| R7 | Only sized actions count. "Not sized yet" is listed but cannot be switched on. | Shows the gap honestly while the company works on the size. |
+| R8 | A "Backed by data" size cannot be typed over. Changing it makes it a company assumption, with who and when. | Keeps the label true. |
+| R9 | The page says how much of what the actions close rests on company assumptions. | A manager sees how firm the answer is. |
+| R10 | A company assumption bigger than any change seen in that segment's own history is flagged "beyond what the data shows". It still counts. | The limit comes from the data, not from the product. |
+| R11 | Timing: an action counts only for business written after its start month, from the company's monthly written pattern. The verdict uses the plan-year result; the full-year effect sits beside it. | A June action cannot deliver a full year in the plan year. |
+| R12 | Volume actions (restrict, exit) remove premium, claims and commission together; admin stays fixed. On the loss ratio basis admin is not in the ratio. | An exit can raise the expense ratio; the page shows that. |
+| R13 | Two actions on the same item and segment multiply and are flagged "overlaps with #". | Stops two people claiming the same saving. |
+| R14 | Low, base and high each start from their own plan amounts; the action % is the same in each. | The verdict can say "reaches it in base and high, not in low". |
+| R15 | Lines without claims (Medical): claims actions are not offered and the line stays out of the ratio. | Nothing may error or count as zero. |
+| R16 | The page has no switches: an action is on or off where it is entered (APEX), and that saved set counts. **Under review:** the 2026-12-20 mockup shows a switch per action (user comment); not decided or built. | Everyone sees the same answer; plan vs actual later tracks the same actions. |
+| R17 | An action counts at most the company's cap for its item (DSS_CONFIG). The part above the cap is its own "Above the cap" line, never counted; the result without caps is shown beside the verdict. | One optimistic size cannot carry the verdict; the manager still sees what was entered. |
+| R18 | Actions are grouped as underwriting or claims actions, each with its total. The group follows the item: frequency and severity = claims; volume and expense = underwriting. | Each team sees its own share, with no extra field to keep. |
+| R19 | A price change that comes with an action (for example the premium discount for a higher deductible) goes into the Portfolio Plan as a What-If price for that segment. The action carries only its claim or cost effect. | Entered as an action alone, a deductible shows the saving but not the premium given up, so it is overstated. |
+| R20 | An action is sized on the business left after the plan's prices: "restrict new business −40%" means 40% of what remains after the price reaction. Help text where actions are entered says so. | The page applies actions after the price plan (R4). |
+| R21 | Actions are added on top of the plan; the plan's prices never include them (the optimizer does not read `fact_ptp_actions`). If a plan is ever re-priced to include an action, that plan must record which actions and sizes it includes, and the page counts only the others. | Otherwise the same saving is counted twice. |
+
+Adding actions on top of the plan is correct while R3, R19, R20 and R21 hold: the plan's prices are a decision
+already made, and nothing in them includes an action. Not re-pricing can only make the plan less efficient (a segment
+with a claims action could have taken a smaller increase for the same result), never wrong.
+
+**Worked example** (combined ratio, base case, target 95.00%, illustrative amounts in millions):
+
+| Step | Premium | Claims | Commission | Admin | Ratio | Still needed | Delivers |
+|---|---|---|---|---|---|---|---|
+| After price plan v3 | 100.00 | 68.00 | 12.00 | 16.40 | 96.40% | | |
+| A1 Raise the deductible: severity −3.00% on 15.00 of claims, from January (share 1.00) | 100.00 | 67.55 | 12.00 | 16.40 | 95.95% | 1.40 pts | 0.45 pts |
+| A2 Restrict new business: volume −40.00% on 5.00 of new business at 112.40%, from April (share 0.75) | 98.50 | 65.86 | 11.82 | 16.40 | 95.52% | 0.95 pts | 0.43 pts |
+| A3 Recovery follow-up: switched off | | | | | | | not counted |
+| A4 Survey fleets: not sized yet | | | | | | | not counted |
+| Gap left | | | | | 95.52% | 0.52 pts | 0.88 pts closed |
+
+With A2 first, A2 delivers 0.43 pts and A1 0.46 pts; the landing is still 95.52%. A2 delivers less than its size
+suggests because only 0.75 of the year's new business is written after April, and admin stays at 16.40 on less
+premium.
+
+**Defaults chosen for the manager to confirm:** order is the company's priority, not largest first (R4, R6); caps
+10.00% frequency, 10.00% severity, 50.00% volume, 20.00% expense (R17); oversized assumptions are flagged but still
+count (R10); the verdict uses the plan-year result with the full-year effect beside it (R11).
 
 ## 8. Build plan
 

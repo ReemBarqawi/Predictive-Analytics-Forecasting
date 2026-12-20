@@ -59,7 +59,6 @@ MODEL_STEPS = [
     (9, "09_profit_optimizer.py"),   # every book: motor and each other-lines department, each on its own
     (10, "10_underwriting_pnl.py"),
     (27, "27_scenarios.py"),         # What-If scenarios (presets + saved) for the Scenario slicer; checks them on step 9's grid
-    (28, "28_path_to_profit.py"),    # Path to Profitability (P2): the company's actions, checked, with their phase
     (12, "12_report_window.py"),
     (15, "15_official_alerts.py"),   # the alerts at the approved target: needs steps 5, 9, 11 and 12
     (26, "26_claim_patterns.py"),    # report only: calendar patterns in motor claims

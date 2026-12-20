@@ -53,7 +53,7 @@ class Settings:
     raw_dir: Path | None
     motor_classes: list[str]
     config: dict
-    # The company's own input files (saved What-Ifs, PTP actions, plan picks): the live output folder, shared by
+    # The company's own input files (saved What-Ifs, plan picks): the live output folder, shared by
     # both result bases (pipeline/bases.py), so a basis run reads the same inputs.
     input_root: Path | None = None
 
@@ -79,16 +79,8 @@ DSS_CONFIG = {
     "SENSITIVITY_LOW":           ("percent", "optimizer.sensitivity_cases", "low"),
     "SENSITIVITY_BASE":          ("percent", "optimizer.sensitivity_cases", "base"),
     "SENSITIVITY_HIGH":          ("percent", "optimizer.sensitivity_cases", "high"),
-    # UW-04 2026-12-20: Path to Profitability, the largest change ONE company action may count, per item, in percent
-    # (10 = an action counts at most -10.00% / +10.00%; 100 = no cap). Larger sizes are counted at the cap and the
-    # page shows the uncapped result beside it. Optional: with no row, config.toml [portfolio_plan.action_caps].
-    "PTP_CAP_FREQUENCY":         ("cap", "portfolio_plan.action_caps", "frequency"),
-    "PTP_CAP_SEVERITY":          ("cap", "portfolio_plan.action_caps", "severity"),
-    "PTP_CAP_VOLUME":            ("cap", "portfolio_plan.action_caps", "volume"),
-    "PTP_CAP_EXPENSE":           ("cap", "portfolio_plan.action_caps", "expense"),
 }
 COMPANY_ONLY = ("INCLUDE_COMMISSION", "INCLUDE_GENERAL_EXPENSES")   # all in or all out for the whole company
-OPTIONAL = ("PTP_CAP_FREQUENCY", "PTP_CAP_SEVERITY", "PTP_CAP_VOLUME", "PTP_CAP_EXPENSE")   # no row = config.toml
 
 
 def read_dss_config(path: Path):
@@ -127,13 +119,11 @@ def read_dss_config(path: Path):
             stop(f"{where} use 1 (on) or 0 (off).")
         if kind == "percent" and not 0 < v < 100:
             stop(f"{where} enter a percent above 0 and below 100 (5% = 5).")
-        if kind == "cap" and not 0 < v <= 100:
-            stop(f"{where} enter a percent above 0 and up to 100 (10% = 10; 100 = no cap).")
     company = df[df["CF_LOB"].isna()].set_index("CF_NAME")["CF_VALUE"]
-    missing = [n for n in DSS_CONFIG if n not in company.index and n not in OPTIONAL]
+    missing = [n for n in DSS_CONFIG if n not in company.index]
     if missing:
         stop(f"no company row (CF_LOB empty) for {', '.join(missing)}; sql/config/dss_config_load.sql adds them.")
-    values = {n: (None if n not in company.index or pd.isna(company[n]) else float(company[n])) for n in DSS_CONFIG}
+    values = {n: (None if pd.isna(company[n]) else float(company[n])) for n in DSS_CONFIG}
     # GENERAL_EXPENSE_RATE empty = 0 (user 2026-12-16): the combined basis is built on every run, so it must not
     # wait for a rate; with no rate it holds commission as the only expense.
     if not values["SENSITIVITY_LOW"] <= values["SENSITIVITY_BASE"] <= values["SENSITIVITY_HIGH"]:
@@ -148,8 +138,6 @@ def _apply_dss_config(cfg: dict, values: dict) -> dict:
     out = _merge(cfg, {})
     for name, (_, section, key) in DSS_CONFIG.items():
         v = values[name]
-        if name in OPTIONAL and v is None:   # no row: keep config.toml
-            continue
         if name == "INCLUDE_COMMISSION":
             v = "before_commission" if v == 1 else "after_commission"
         elif name == "INCLUDE_GENERAL_EXPENSES":

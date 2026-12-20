@@ -304,7 +304,7 @@ send_when = "if_any"          # "always" (also "No segment needs action now") | 
 subject   = "Management alerts: {act_now} to act on now · data to {cutoff}"
 
 [portfolio_plan]
-# Report pages P1 Portfolio Plan and P2 Path to Profitability (docs/PATH_TO_PROFITABILITY.md, pipeline/portfolio_plan.py).
+# Report page Portfolio Plan (docs/PATH_TO_PROFITABILITY.md, pipeline/portfolio_plan.py).
 # One price decision per segment: keep, optimal or whatif (a saved What-If plan). The company's decisions are in
 # <data>/portfolio_plan.csv (APEX later); add one with
 #   python pipeline/27_scenarios.py portfolio choose --scope "Central | Motor Private | All types" --decision whatif --key S24
@@ -312,21 +312,6 @@ subject   = "Management alerts: {act_now} to act on now · data to {cutoff}"
 default_decision = "keep"
 choices_file = "portfolio_plan.csv"
 approved_file = "portfolio_plan_approved.csv"
-# [DEMO DEFAULT 2026-12-13, manager to set] P2's during-the-year chart: an action is a quick win when it starts by
-# month quick_to of the plan year, medium term by month medium_to, long term after (decision D6).
-quick_to = 3
-medium_to = 6
-
-[portfolio_plan.action_caps]
-# [DEMO DEFAULT 2026-12-20, manager to set; UW-04] Path to Profitability: the largest change ONE company action may
-# count, in percent of the item it changes (10 = at most -10.00% or +10.00%; 100 = no cap). A larger size is counted
-# at the cap; the page shows the result without caps beside it. On oracle runs DSSCDE.DSS_CONFIG rows
-# PTP_CAP_FREQUENCY / _SEVERITY / _VOLUME / _EXPENSE replace these (sql/config/dss_config_load.sql).
-frequency = 10
-severity = 10
-volume = 50
-expense = 20
-
 [scenarios]
 # What-If saved scenarios (v2 P1-17, step 27). A scenario is one value for each What-If slider; picking it in the
 # report's Scenario slicer sets every page to it. Saved scenarios live in the results database (dbo.Scenarios,
