@@ -29,6 +29,15 @@ USING (
          'Normal customer reaction (base case): % of renewing customers lost when the price rises 10%. Management''s assumption.' FROM dual
   UNION ALL SELECT 9, 'SENSITIVITY_HIGH', 7.73,
          'Strong customer reaction (high case): % of renewing customers lost when the price rises 10%; also the limit for testing whether a price cut pays off. Management''s assumption.' FROM dual
+  -- UW-04 2026-12-20 (demo defaults, manager to set): Path to Profitability action caps, in percent; 100 = no cap
+  UNION ALL SELECT 21, 'PTP_CAP_FREQUENCY', 10,
+         'Path to Profitability: the largest change one company action on claim frequency may count, in percent (10 = at most -10%). A larger size is counted at the cap; the page shows the result without caps beside it. 100 = no cap.' FROM dual
+  UNION ALL SELECT 22, 'PTP_CAP_SEVERITY', 10,
+         'Path to Profitability: the largest change one company action on claim cost (severity) may count, in percent. 100 = no cap.' FROM dual
+  UNION ALL SELECT 23, 'PTP_CAP_VOLUME', 50,
+         'Path to Profitability: the largest volume change (restrict, exit, grow) one company action may count, in percent. 100 = no cap (a full exit).' FROM dual
+  UNION ALL SELECT 24, 'PTP_CAP_EXPENSE', 20,
+         'Path to Profitability: the largest change one company action on expenses may count, in percent. 100 = no cap.' FROM dual
 ) s
 ON (t.CF_KEY = s.k)
 WHEN MATCHED THEN UPDATE SET t.CF_NAME = s.n, t.CF_LOB = NULL, t.CF_VALUE = s.v, t.CF_DESC = s.d
@@ -37,7 +46,7 @@ WHEN NOT MATCHED THEN INSERT (CF_KEY, CF_NAME, CF_LOB, CF_VALUE, CF_DESC)
 
 COMMIT;
 
--- Check: 9 rows
+-- Check: 13 rows (9 settings + 4 action caps)
 SELECT CF_KEY, CF_NAME, CF_LOB, CF_VALUE, CF_DESC
 FROM   DSSCDE.DSS_CONFIG
 ORDER  BY CF_KEY;

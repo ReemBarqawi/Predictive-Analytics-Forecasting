@@ -317,6 +317,16 @@ medium_to = 6
 
 [scenarios]
 # What-If saved scenarios (v2 P1-17, step 27). A scenario is one value for each What-If slider; picking it in the
+[portfolio_plan.action_caps]
+# [DEMO DEFAULT 2026-12-20, manager to set; UW-04] Path to Profitability: the largest change ONE company action may
+# count, in percent of the item it changes (10 = at most -10.00% or +10.00%; 100 = no cap). A larger size is counted
+# at the cap; the page shows the result without caps beside it. On oracle runs DSSCDE.DSS_CONFIG rows
+# PTP_CAP_FREQUENCY / _SEVERITY / _VOLUME / _EXPENSE replace these (sql/config/dss_config_load.sql).
+frequency = 10
+severity = 10
+volume = 50
+expense = 20
+
 # report's Scenario slicer sets every page to it. Saved scenarios live in the results database (dbo.Scenarios,
 # pipeline/settings_db.py; later the product's Oracle schema, written by an APEX page). Without [results_db] they live
 # in <data>/scenarios_saved.csv. Add one from the command line:

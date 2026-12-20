@@ -171,6 +171,73 @@ What reads it (`portfolio_plan.py`):
 - Plan **PP** (Path to Profitability) is the **latest submitted** version; with none submitted, every segment keeps its price.
 - Without `[results_db]`, the old file `portfolio_plan.csv` is both draft and plan.
 
+## 7d. The minimal page (user, 2026-12-20)
+
+Only one page is built: the "Main" board of the canvas artifact `KwoATRhvynboyZ9ao8UwCY`. It has three blocks: the
+verdict, where the gap is, and what closes it. The bridge from today, the during-the-year chart (7b), data-check
+suggestions and plan vs actual are left out so the page stays simple. The canvas's "Logic" and "Rules" boards (R1 to
+R16) are the reference for how "What closes it" is worked out.
+
+| Block | Measures (folder `16 Path to Profitability`) |
+|---|---|
+| Header | `PTP Plan Version Text`, `PTP Draft Note` (blank when the draft matches) |
+| Verdict | `PTP Verdict Title`, `PTP Verdict Text`, `PTP Landing CR`, `PTP Reached Cases` |
+| Four numbers | `PTP No Action CR`, `PTP Price Plan CR`, `PTP Landing CR`, `PTP Target` |
+| Where the gap is | rows `fact_portfolio_plan` zone / class / type; `PTP Seg Price Change`, `PTP Seg CR`, `PTP Seg Gap Pts`; visual filter `PTP Seg Above Target` = 1 |
+| What closes it | rows `fact_ptp_actions` NAME, SCOPE, BASIS_LABEL, CHECK; `PTP Action Gap At Turn` (still needed), `PTP Action Delivers`; total `PTP Gap Left` |
+
+Logic fixed on 2026-12-20 (DAX only, open Desktop model; old expressions in
+`data/real/backups/ptp_minimal_2026-12-20/before.md`):
+
+1. **Volume.** ITEM `premium` means volume (restrict, exit, grow): premium, claims and commission change together;
+   admin stays fixed. `PTP Plan Seg` gained the column `PP Commission` (admin = `PP Expenses` − `PP Commission`).
+2. **Timing.** Without a month on the visual, `PTP CR` gives the plan-year result: factor = 1 + change × share of
+   the year's written premium after the start month (`PTP Month Weight`). On the year chart an action is fully on from
+   its month, as before. `PTP Full Effect CR` is the same as if every action ran the whole year.
+3. **Switched off.** Step 28 reads an `ON` column (yes by default; `--off` on `add`). An action switched off is listed
+   with BASIS_LABEL "Switched off" and SIZED false, so it counts in no measure. The page has no live switches and no
+   slicer on `fact_ptp_actions` (`PTP Action Effect` removes that filter).
+4. **Segments.** `PTP Seg ...` read the latest submitted plan (`PTP Plan Seg`), never the draft or live picks.
+   Over all segments `PTP Seg Gap Pts` adds up to the plan's gap; segments below target are negative.
+5. `PTP Reached Cases` returned blank instead of 0.
+
+Checked by DAX on 2026-12-20: with no actions every number is as before (102.36%, 7.36 pts short, nothing submitted
+yet). The segment gaps add up to 7.36 pts; the 20 segments above target add 12.75 pts and the rest take 5.39 off. A
+test with severity −3.00% from January and volume −10.00% from April on Central / Motor Private / Third Party gave
+100.02% from the measure's logic and by hand (April share 0.75).
+
+### UW-04 on the minimal page (2026-12-20)
+
+Task UW-04 ("read lever caps from DSS_CONFIG; combine levers in sequence instead of adding them; show the uncapped
+result with a target marker; group levers as underwriting actions vs claims actions") is done on this page, with
+**no new columns** (user 2026-12-20): `fact_ptp_actions` keeps its 19 columns and its query is unchanged.
+
+- **In sequence:** already the rule (R4 to R6): each action works on what the ones above it left; amounts multiply,
+  the ratio is worked out once.
+- **Caps from DSS_CONFIG:** rows `PTP_CAP_FREQUENCY`, `PTP_CAP_SEVERITY`, `PTP_CAP_VOLUME`, `PTP_CAP_EXPENSE`
+  (percent, 100 = no cap; `sql/config/dss_config_load.sql`, CF_KEY 21 to 24). Optional: with no row the values
+  in `config.toml [portfolio_plan.action_caps]` are used (demo defaults 10 / 10 / 50 / 20, manager to set).
+  Step 28 writes CHANGE = the size counted (at most the cap). A capped action gets a second set of rows:
+  BASIS_LABEL "Above the cap", SIZED false, CHANGE = the part above the cap, so (1 + counted) x (1 + above) =
+  1 + entered. Those rows never count.
+- **Uncapped result with a target marker:** `PTP Uncapped CR` adds the "Above the cap" rows back (hidden table
+  `PTP Cap Mode`, never on a slicer; `PTP CR` multiplies each action's rows per segment before timing).
+  `PTP Actions Capped`, `PTP Cap Note`, `PTP Action Delivers As Entered`. On the page: one bar with the landing at
+  the caps, the uncapped landing as a marker, and the target line.
+- **Groups:** from ITEM, no column: frequency and severity = Claims actions; premium (volume) and expense =
+  Underwriting actions (`PTP Action Group`). On the page: two table visuals, each with a visual filter on ITEM;
+  `PTP Action Delivers` gives each group's total. A company cannot move one action to the other group.
+- **Actions table fields:** PRIORITY, NAME, SCOPE (columns); `PTP Action Basis` (not the BASIS_LABEL column, so a
+  capped action stays one row), `PTP Action Gap At Turn`, `PTP Action Delivers`, `PTP Action Status`.
+  Below: `PTP Gap Left`, `PTP Actions Summary` (counted actions, points resting on assumptions: R9).
+- The ±90.00% limit in step 28 is gone; only a change below −100.00% is refused (a full exit is −100.00% volume).
+
+Checked 2026-12-20: with no actions every number is unchanged. On five sample actions (deductible −3.00%, volume
+−10.00% from April, frequency −30.00% capped at −10.00%, one switched off, one not sized) the new `PTP CR` logic,
+run as a DAX query, matched entering −10.00% (with caps) and −30.00% (without caps) directly. Step 28 wrote the
+rows as designed. The live measures were not run on those rows: a refresh from outside Desktop does not reload the
+CSV tables; refresh `fact_ptp_actions` in Desktop once the company has entered actions.
+
 ## 8. Build plan
 
 | Step | What | Where |
