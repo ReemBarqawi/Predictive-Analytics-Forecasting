@@ -9,8 +9,12 @@ Claims to ultimate for the lines other than motor, the same method as motor's re
     later ones (the part-quarter the extract runs into) are left to the "still to come" term
   - share expected to be recorded: each policy's premium is earned day by day over its cover; each accident
     quarter is recorded at 1 / its chain-ladder factor to ultimate (pipeline/development.py) from the department's
-    own triangle (sql/lines_claims_dev_*.sql), or the pooled other-lines triangle when a department has fewer than
-    MIN_TRIANGLE_CLAIMS reported claims; quarters after the valuation have nothing recorded yet. Only classes whose
+    own triangle (sql/lines_claims_dev_*.sql) blended with the pooled other-lines triangle by its signal over its
+    noise: share = pooled + Z x (own - pooled), Z = d^2 / (d^2 + se^2) at each accident quarter, se the own share's
+    standard error (accident quarters resampled, BOOT_REPS times), as the new-business relativity in step 07. A
+    steady department keeps its own pattern; a thin one, whose difference is mostly noise, takes the pooled one.
+    ([lines] dev_pattern = a number: the old switch, own triangle from that many reported claims.) Quarters after
+    the valuation have nothing recorded yet. Only classes whose
     triangle adds up to their claims in the extract (within RECONCILE_TOLERANCE) build the patterns; the others
     are developed with them. A share above 1 (incurred falling as case reserves are released) counts as 1. So "still to
     come" covers late reporting and cover not yet run
@@ -27,13 +31,37 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from development import reported_share, valuation_quarter
+from development import cdf, cumulative, reported_share, valuation_quarter
 from settings import S, current_year
 import credibility as cred
 import windows
 
 CAPE_COD_YEARS = 3              # method constants, as step 14
-MIN_TRIANGLE_CLAIMS = 200       # a department with fewer reported claims takes the pooled other-lines pattern
+BOOT_REPS = 200                 # method constant: resamples for the standard error of a department's pattern
+
+
+def dev_pattern() -> str | int:
+    """'credibility' (default): own blended with pooled by signal over noise; a number: the old claim-count switch."""
+    v = S.config.get("lines", {}).get("dev_pattern", "credibility")
+    return v if v == "credibility" else int(v)
+
+
+def _share_se(tri: pd.DataFrame, col: str, last_q: pd.Period) -> pd.Series:
+    """Standard error of a triangle's recorded share by accident quarter: accident quarters resampled (seed fixed)."""
+    aqs, cum, age = cumulative(tri, col, last_q)
+    rng = np.random.default_rng(0)
+    sims = np.array([1.0 / cdf(cum[i], age[i]) for i in
+                     (np.sort(rng.integers(0, len(age), len(age))) for _ in range(BOOT_REPS))])
+    return pd.Series(sims.std(axis=0, ddof=1)[age], index=aqs)
+
+
+def _blend(own: pd.Series, se: pd.Series, pooled: pd.Series) -> tuple[pd.Series, float]:
+    """pooled + Z x (own - pooled), Z = d^2 / (d^2 + se^2) per accident quarter; also the premium-free mean Z."""
+    own, se = own.reindex(pooled.index), se.reindex(pooled.index)
+    d = (own - pooled).fillna(0.0)
+    v = d * d + se.fillna(0.0) ** 2
+    z = (d * d / v.where(v > 0)).fillna(0.0)
+    return pooled + z * d, float(z.mean())
 RECONCILE_TOLERANCE = 0.10      # a class's triangle total must be within this of its claims in the extract
 TRIANGLES = {"COST": ("lines_claims_dev_incurred", "INCURRED_CHANGE"),
              "COUNT": ("lines_claims_dev_reported", "CLAIMS_REPORTED")}
@@ -67,8 +95,8 @@ def _reconciled(tri: pd.DataFrame, col: str, measure: str) -> set:
 
 def _shares(last_q: pd.Period) -> tuple[dict[str, dict[str, pd.Series]], dict[str, dict[str, str]]]:
     """Reported share by accident quarter, per measure and department, and where each came from. Only classes whose
-    triangle reconciles build a pattern; a department with fewer than MIN_TRIANGLE_CLAIMS reported claims in those
-    takes the pooled pattern of every reconciled class."""
+    triangle reconciles build a pattern; a department's own is blended with the pooled pattern of every reconciled
+    class by its signal over its noise (dev_pattern)."""
     out, source = {}, {}
     for measure, (name, col) in TRIANGLES.items():
         tri = pd.read_parquet(S.raw_dir / f"{name}.parquet")
@@ -78,12 +106,21 @@ def _shares(last_q: pd.Period) -> tuple[dict[str, dict[str, pd.Series]], dict[st
         n = count_tri[count_tri["CLASS_NO"].isin(ok)].groupby("DEPARTMENT")["CLAIMS_REPORTED"].sum()
         out[measure] = {"__pooled__": reported_share(good, col, last_q) if len(good) else None}
         source[measure] = {}
+        mode = dev_pattern()
+        pooled = out[measure]["__pooled__"]
         for dept in tri["DEPARTMENT"].unique():
-            if n.get(dept, 0) >= MIN_TRIANGLE_CLAIMS:
-                out[measure][dept] = reported_share(good[good["DEPARTMENT"] == dept], col, last_q)
+            own = good[good["DEPARTMENT"] == dept]
+            if mode == "credibility" and len(own) and pooled is not None:
+                share, z = _blend(reported_share(own, col, last_q), _share_se(own, col, last_q), pooled)
+                out[measure][dept] = share
+                source[measure][dept] = f"own triangle blended with the pooled one (mean Z {z:.2f})"
+                _log(f"{measure} pattern of {dept}: {n.get(dept, 0):,} reported claims, own triangle weighed "
+                     f"{z:.2%} on average against the pooled one")
+            elif mode != "credibility" and n.get(dept, 0) >= mode:
+                out[measure][dept] = reported_share(own, col, last_q)
                 source[measure][dept] = "the department's own triangle"
             else:
-                out[measure][dept] = out[measure]["__pooled__"]
+                out[measure][dept] = pooled
                 source[measure][dept] = "the pooled other-lines triangle"
     return out, source
 

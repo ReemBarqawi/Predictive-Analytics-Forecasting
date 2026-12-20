@@ -65,6 +65,7 @@ import basis_premium
 import timesfm_model
 import training_window
 import windows
+import credibility as cred
 
 warnings.filterwarnings("ignore")
 
@@ -120,7 +121,30 @@ TAIL_GRID = tuple(round(t, 2) for t in np.arange(0.02, 0.255, 0.01))   # tail sh
 # each group in the same segment and written month (so mix and development cannot make the difference), and
 # shrunk toward 1 (no difference) by how steady the yearly values are. Method constants.
 NB_REL_YEARS = 3
-NB_REL_MIN_RENEWAL_PREMIUM = 1e5        # a segment-month needs this much renewal premium to be a comparison
+NB_REL_MIN_RENEWAL_PREMIUM = 1e5        # [forecast] nb_rel_renewal_cells = a number: the old floor per segment-month
+
+
+def nb_rel_cells() -> str | float:
+    """'credibility' (default): every segment-month with renewals counts, its renewal loss ratio blended with its
+    segment's in the same year by Buhlmann-Straub (K from the renewal policies). A number: the old fixed floor of
+    renewal premium per segment-month, in the company's currency."""
+    v = S.config.get("forecast", {}).get("nb_rel_renewal_cells", "credibility")
+    return v if v == "credibility" else float(v)
+
+
+def _renewal_lr(p: pd.DataFrame, m: pd.DataFrame) -> pd.Series:
+    """Renewal loss ratio of every segment x month x year cell, blended toward the segment x year's by Z = R/(R + K).
+    K: the renewal policies are the observations, a cell the unit, its segment-year the group (credibility.py)."""
+    seg = premium_drivers.SEG
+    r = p[p["R_PREM"] > 0].assign(LR=lambda d: d["R_CL"] / d["R_PREM"])
+    k, _, _ = cred.k_from_periods(r.assign(ROW=np.arange(len(r))), unit=seg + ["W", "YEAR"], period="ROW", x="LR",
+                                  w="R_PREM", group=seg + ["YEAR"], relative=False)
+    g = p.groupby(seg + ["YEAR"])[["R_CL", "R_PREM"]].sum()
+    lr_grp = (g["R_CL"] / g["R_PREM"]).reindex(m.index.droplevel("W")).to_numpy()
+    z = (m["R_PREM"] / (m["R_PREM"] + k)) if np.isfinite(k) else pd.Series(0.0, index=m.index)
+    _log(f"new-business relativity: renewal loss ratio per segment-month by credibility, K = {k:,.0f} of renewal "
+         f"premium (median Z {z.median():.2f} over {len(m):,} segment-months)")
+    return z * (m["R_CL"] / m["R_PREM"]) + (1 - z) * lr_grp
 
 SERIES = ["EARNED_PREMIUM", "CLAIM_COUNT", "CLAIMS_COST"]    # shown on the page and scored
 MODELLED = ["WRITTEN_PREMIUM", "CLAIM_RATE", "COST_RATE"]     # what the models forecast
@@ -1177,8 +1201,13 @@ def nb_relativity(split) -> tuple[float, pd.DataFrame]:
     p = p.assign(YEAR=p["POLICY_EFFECTIVE_DATE"].dt.year, R_PREM=p["TOTAL_PREMIUM"] * s,
                  N_PREM=p["TOTAL_PREMIUM"] * (1 - s), R_CL=p["CLAIMS"] * s, N_CL=p["CLAIMS"] * (1 - s))
     m = p.groupby(premium_drivers.SEG + ["W", "YEAR"])[["R_PREM", "N_PREM", "R_CL", "N_CL"]].sum()
-    m = m[(m["R_PREM"] >= NB_REL_MIN_RENEWAL_PREMIUM) & (m["N_PREM"] > 0)]
-    m = m.assign(EXPECTED=m["R_CL"] / m["R_PREM"] * m["N_PREM"])
+    floor = nb_rel_cells()
+    if floor == "credibility":
+        m = m[(m["R_PREM"] > 0) & (m["N_PREM"] > 0)]
+        m = m.assign(EXPECTED=_renewal_lr(p, m) * m["N_PREM"])
+    else:
+        m = m[(m["R_PREM"] >= floor) & (m["N_PREM"] > 0)]
+        m = m.assign(EXPECTED=m["R_CL"] / m["R_PREM"] * m["N_PREM"])
     yearly = m.groupby("YEAR")[["N_CL", "EXPECTED", "N_PREM", "R_PREM"]].sum()
     yearly = yearly[yearly["EXPECTED"] > 0]
     if len(yearly) < 2:

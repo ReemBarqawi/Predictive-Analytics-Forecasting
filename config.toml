@@ -250,6 +250,9 @@ experience_years = 5          # policy years of experience, up to the current ye
 # low-confidence; with a benchmark the complement is the department blended with it.
 # benchmark_loss_ratio = { FGA = 0.55, Marine = 0.60 }
 benchmark_loss_ratio = {}
+# Claims pattern per department (lines_development.py): "credibility" = its own triangle blended with the pooled
+# other-lines one by its signal over its noise. A number = the old switch: own triangle from that many reported claims.
+dev_pattern = "credibility"
 # Path to Profitability lever sizes per department (plan F6). Empty = [levers] (set for motor: garage routing,
 # bonus-malus surcharges), flagged as such on the levers file. e.g. levers = { FGA = { uw_severity_reduction = 0.0 } }
 levers = {}
@@ -270,6 +273,10 @@ window_years = "auto"
 # (fact_forecast_holidays.csv). false = forecast without them.
 holidays = true
 annual_growth_default = 0.0   # default of the Forecast page's "What-if: adjust the forecast" slider; 0 = the model's own forecast
+# New business vs renewals (step 07): "credibility" = every segment-month with renewals counts, its renewal loss ratio
+# blended with its segment's by Buhlmann-Straub. A number = the old floor of renewal premium per segment-month
+# (company currency).
+nb_rel_renewal_cells = "credibility"
 
 [report_tiers]
 # Wording tiers of the lever pages' action columns
