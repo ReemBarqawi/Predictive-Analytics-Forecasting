@@ -179,7 +179,10 @@ risk_gamma = 0.5              # low-risk customers react more to price, high-ris
 # (1 = the same, as before; 0.5 = half as strong; 0 = new business volume does not move with price). No quote data.
 nb_price_reaction = 1.0
 target_margin = 0.05          # profit loading in the technical price
-tech_tolerance = 0.05         # may price up to this many points above the technical change
+# How far above the technical change a price may go (used by the "max_profit" selection rule only): "data" (2026-12-20)
+# = twice the segment's own standard error of its technical price, as decrease_headroom; a number = that many points
+# for every segment (was 0.05)
+tech_tolerance = "data"
 # floor_basis: "relative" = a floor is the share of the customers who would renew at no change that a
 # price keeps; "absolute" = share of the whole book. With a measured renewal of ~14%, absolute floors
 # can never be met, so "relative" until the manager sets floors on the real renewal rate.
@@ -205,7 +208,6 @@ floor_sensitivity = [0.89, 0.91, 0.94, 0.96]   # relative floors compared in fac
 # floor lets a price lose; the What-If range, -39%) and the cut past which no cut pays in the high case (-1% today).
 grid_step = 0.01
 min_profit_improvement = 0.0
-contraction_flag_threshold = 0.10
 min_segment_policies = 30     # only with [pricing] segment_credibility = "policies": smaller segments borrow a parent price
 
 [optimizer.sensitivity_cases]
@@ -315,8 +317,6 @@ approved_file = "portfolio_plan_approved.csv"
 quick_to = 3
 medium_to = 6
 
-[scenarios]
-# What-If saved scenarios (v2 P1-17, step 27). A scenario is one value for each What-If slider; picking it in the
 [portfolio_plan.action_caps]
 # [DEMO DEFAULT 2026-12-20, manager to set; UW-04] Path to Profitability: the largest change ONE company action may
 # count, in percent of the item it changes (10 = at most -10.00% or +10.00%; 100 = no cap). A larger size is counted
@@ -327,6 +327,8 @@ severity = 10
 volume = 50
 expense = 20
 
+[scenarios]
+# What-If saved scenarios (v2 P1-17, step 27). A scenario is one value for each What-If slider; picking it in the
 # report's Scenario slicer sets every page to it. Saved scenarios live in the results database (dbo.Scenarios,
 # pipeline/settings_db.py; later the product's Oracle schema, written by an APEX page). Without [results_db] they live
 # in <data>/scenarios_saved.csv. Add one from the command line:

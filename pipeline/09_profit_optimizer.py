@@ -105,7 +105,6 @@ ASSUMPTIONS = {
     "premium_change_min": None,       # 2026-12-14: price_limits (kept here: the run record is read by position)
     "premium_change_max": None,
     "min_profit_improvement": _o["min_profit_improvement"],
-    "contraction_flag_threshold": _o["contraction_flag_threshold"],
     # 2026-12-14 trial: [pricing] segment_credibility = "data" blends every segment's experience by credibility
     # measured from the data (credibility_blend), so no segment is too small to price itself
     "segment_credibility": _p.get("segment_credibility", "policies"),
@@ -630,7 +629,7 @@ def run_segment(g, seg_key, case, k, a):
     res = pd.DataFrame(rows)
     base = res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0]   # 0%-change, same retention basis
     tech_change = g["technical_premium"].sum() / g["base_premium"].sum() - 1
-    tech_cap = max(tech_change, 0.0) + a["tech_tolerance"]
+    tech_cap = max(tech_change, 0.0) + tech_tolerance(" | ".join(seg_key), tech_change, a)
 
     res["profit_change"] = res["underwriting_profit"] - base["underwriting_profit"]
     res["exposure_change_vs_base"] = res["retained_exposure"] / base["retained_exposure"] - 1
@@ -646,7 +645,6 @@ def run_segment(g, seg_key, case, k, a):
                           & res["pass_technical"] & res["pass_profit"])
     if a["selection_rule"] == "reach_target":   # the price aims at the target: only retention and range bind
         res["is_feasible"] = res["pass_retention"] & res["pass_range"]
-    res["contraction_flag"] = res["exposure_change_vs_base"] < -a["contraction_flag_threshold"]
     res["technical_change"] = tech_change
     for col, v in zip(SEG, seg_key):
         res[col] = v
@@ -718,7 +716,13 @@ def headroom(res, a, base=None):
     if h != "data":
         return h
     base = base if base is not None else res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0]
-    sid = str(res["segment_id"].iloc[0])
+    v = 2 * rel_se(str(res["segment_id"].iloc[0])) * base["loss_ratio"]
+    return v if np.isfinite(v) else np.inf
+
+
+def rel_se(sid: str) -> float:
+    """Relative standard error of a segment's priced loss ratio (so of its technical price): motor's from
+    credibility_blend, the other books' from their class's in step 21's fact_line_pricing.csv; nan when not measured."""
     rel = REL_SE.get(sid, np.nan)
     if not np.isfinite(rel):
         if "_lines" not in REL_SE:
@@ -728,8 +732,19 @@ def headroom(res, a, base=None):
                                 if "CREDIBLE_LR_SE" in lp else pd.Series(dtype=float))
         parts = sid.split(" | ")
         rel = REL_SE["_lines"].get(parts[1], np.nan) if len(parts) == 3 else np.nan
-    v = 2 * rel * base["loss_ratio"]
-    return v if np.isfinite(v) else np.inf
+    return float(rel)
+
+
+def tech_tolerance(seg_id: str, tech_change: float, a) -> float:
+    """How far above the technical change a price may go. A number: that many points for every segment. "data"
+    (2026-12-20): twice the segment's own standard error of its technical price, in points of premium change
+    ((1 + technical change) x its relative standard error), the same measure as the decrease allowance; a segment
+    whose error is not measured gets none (it cannot show the technical price may be higher than estimated)."""
+    t = a["tech_tolerance"]
+    if t != "data":
+        return t
+    v = 2 * rel_se(seg_id) * (1 + tech_change)
+    return v if np.isfinite(v) else 0.0
 
 
 def grow_ok(res, pc, a=None):
@@ -1178,7 +1193,7 @@ def main():
                   "loss_ratio", "expense_ratio", "combined_ratio",
                   "nochange_premium", "nochange_claims", "nochange_expenses",
                   "nochange_profit", "nochange_combined_ratio", "nochange_retained_exposure",
-                  "contraction_flag", "selection_note", "binding_constraint",
+                  "selection_note", "binding_constraint",
                   "credibility_level", "decision_source", "portfolio_floor_breached", "remaining_profitability_gap_pts",
                   "model_version", "optimization_date",
                   # E4 parts (2026-11-12), last: Power BI reads this file by position
@@ -1243,8 +1258,7 @@ def main():
               f"change={s['profit_change'].sum():+,.0f}")
         print(f"       median change={s['optimal_premium_change'].median():+.0%}  "
               f"portfolio retention={port_retention(s):.1%}  "
-              f"floor breached={bool(s['portfolio_floor_breached'].any())}  "
-              f"contraction flags={int(s['contraction_flag'].sum())}")
+              f"floor breached={bool(s['portfolio_floor_breached'].any())}")
         counts = s["binding_constraint"].value_counts()
         print("       binding: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
         prem = s.groupby("credibility_level")["nochange_premium"].sum() / p0

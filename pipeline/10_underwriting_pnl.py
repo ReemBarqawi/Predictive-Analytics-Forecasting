@@ -35,7 +35,7 @@ def load():
     nochg = res[np.isclose(res["premium_change"], 0.0)][ID + ["premium_change"] + AMOUNTS]
     # fact_optimal_scenarios drops the commission/admin split, so take the full row
     # from fact_scenario_results at the selected premium change.
-    sel = opt[ID + ["optimal_premium_change", "contraction_flag", "selection_note"]].copy()
+    sel = opt[ID + ["optimal_premium_change", "selection_note"]].copy()
     sel["k"] = sel["optimal_premium_change"].round(4)
     res["k"] = res["premium_change"].round(4)
     rec = sel.merge(res[ID + ["k"] + AMOUNTS], on=ID + ["k"], how="left", validate="1:1")
