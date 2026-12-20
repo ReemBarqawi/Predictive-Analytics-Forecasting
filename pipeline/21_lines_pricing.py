@@ -42,6 +42,7 @@ from large_claims import above, cfg as large_cfg, claim_list, line_caps, share_c
 from lines_development import develop
 import recoveries
 import credibility as credmod
+import windows
 from settings import S, current_year, commission_expense, admin_rate, safe_zone_status
 
 # Premium and claims are both gross of reinsurance (plan F2); the cost of reinsurance is not in the expenses, so the
@@ -241,7 +242,14 @@ def main() -> None:
     k_dep = credmod.k_from_periods(dh, ["DEPARTMENT"], "POLICY_YEAR", "CLR", "PREMIUM_USED")[0]
     _log(credmod.describe_by("class credibility", k_cls, "SAR of premium") + "; "
          + credmod.describe("department credibility", k_dep, "SAR of premium"))
-    exp = exp[exp["POLICY_YEAR"].between(first, cur)].copy()
+    # experience years per department: [lines] experience_years unless its own history clearly says otherwise
+    n_dep = windows.by_group(dh, "DEPARTMENT", "POLICY_YEAR", "CLR", "PREMIUM_USED", cfg["years"], _log, "experience years")
+    start = lambda d: cur + 1 - d["DEPARTMENT"].map(n_dep).fillna(cfg["years"]).astype(int)
+    first = cur + 1 - max(n_dep.values(), default=cfg["years"])                 # the earliest, for the texts
+    # one window per department (user 2026-12-20): step 22's forecast reads it, so price and forecast use the same years
+    pd.DataFrame({"DEPARTMENT": list(n_dep), "EXPERIENCE_YEARS": list(n_dep.values()), "DEFAULT_YEARS": cfg["years"]}
+                 ).to_csv(S.facts_dir / "fact_line_experience_years.csv", index=False, encoding="utf-8")
+    exp = exp[(exp["POLICY_YEAR"] >= start(exp)) & (exp["POLICY_YEAR"] <= cur)].copy()
     codes = q.groupby(CLASS)["CLASS_NO"].first().reset_index()        # the warehouse's class code
     exp = exp.merge(codes, on=CLASS, how="left")
     exp[[c for c in exp.columns if c not in ("IBNR", "ULTIMATE", "CAPPED_SHARE")] + ["IBNR", "ULTIMATE"]].to_csv(
@@ -285,7 +293,7 @@ def main() -> None:
     cls["TARGET_COMBINED_RATIO"] = cfg["target"]
     cls["INDICATED_CHANGE"] = cls["COMBINED_RATIO"] / cfg["target"] - 1
     # the part of the experience above the caps: over warn_share, the change rests on a few claims
-    big = used[used["POLICY_YEAR"].between(first, cur)].groupby(CLASS)["EXCESS"].sum()
+    big = used[(used["POLICY_YEAR"] >= start(used)) & (used["POLICY_YEAR"] <= cur)].groupby(CLASS)["EXCESS"].sum()
     cls["LARGE_SHARE"] = (big.reindex(pd.MultiIndex.from_frame(cls[CLASS])).fillna(0.0).to_numpy()
                           / cls["INCURRED"].where(cls["INCURRED"] > 0))
     cls["LARGE_DEPENDENT"] = cls["LARGE_SHARE"] > large_cfg()["warn_share"]

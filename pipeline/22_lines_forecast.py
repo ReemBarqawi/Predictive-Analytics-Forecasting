@@ -126,6 +126,21 @@ def credibility_k(y: pd.DataFrame, origin: int) -> tuple[pd.Series, float]:
     return _K_CACHE[key]
 
 
+_N_CACHE: dict = {}
+
+
+def experience_years(y: pd.DataFrame, origin: int, years: int) -> dict:
+    """2026-12-20 (user: one window per department): the experience years step 21 chose for each department's price
+    ([lines] experience_years unless its own history clearly says otherwise, pipeline/windows.py), so the forecast
+    and the price rest on the same years. Every origin of the backtest uses it too. A department step 21 did not
+    price keeps [lines] experience_years."""
+    if "n" not in _N_CACHE:
+        path = S.facts_dir / "fact_line_experience_years.csv"
+        _N_CACHE["n"] = (pd.read_csv(path).set_index("DEPARTMENT")["EXPERIENCE_YEARS"].astype(int).to_dict()
+                         if path.exists() else {})
+    return {d: _N_CACHE["n"].get(d, years) for d in y["DEPARTMENT"].unique()}
+
+
 CRED_MODES = ("own record", "measured credibility", "department")
 
 
@@ -134,7 +149,9 @@ def loss_ratios(y: pd.DataFrame, origin: int, years: int, bench: dict, mode: dic
     [origin - years + 1, origin], toward its department (and the department toward its benchmark, if set).
     `mode` per department (choose_credibility): "own record" Z = 1, "department" Z = 0, else the measured K."""
     k_cls, k_dep = credibility_k(y, origin)
-    w = y[y["YEAR"].between(origin - years + 1, origin)]
+    n_dep = experience_years(y, origin, years)
+    first = origin + 1 - y["DEPARTMENT"].map(n_dep).fillna(years).astype(int)
+    w = y[(y["YEAR"] >= first) & (y["YEAR"] <= origin)]
     cls = w.groupby(CLASS)[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum()
     dep = w.groupby("DEPARTMENT")[["PREMIUM", "CLAIMS", "COUNT", "CLAIM_COUNT", "LARGE"]].sum()
     d_lr = dep["CLAIMS"] / dep["PREMIUM"].where(dep["PREMIUM"] > 0)
@@ -381,6 +398,7 @@ def main() -> None:
 
     # Choice per class (12-month mean error), then the live forecast from the last usable year
     rates_now = loss_ratios(y, cur, years, bench, mode)
+    _log("experience years now: " + ", ".join(f"{d} {n}" for d, n in experience_years(y, cur, years).items()))
     _log(credmod.describe_by("class credibility", credibility_k(y, cur)[0], "SAR of premium"))
     first_month = pd.Period(f"{cur + 1}-01", "M")
     months = pd.period_range(first_month, periods=max(HORIZONS), freq="M")

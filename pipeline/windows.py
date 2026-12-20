@@ -79,6 +79,19 @@ def choose(values, weights=None, fixed: int | None = None, min_n: int = 1) -> tu
     return n, tab
 
 
+def by_group(df: pd.DataFrame, group: str, period: str, value: str, weight: str, default: int,
+             log=None, what: str = "window") -> dict:
+    """choose() for each group (e.g. department): its own yearly figures, oldest first, `default` as the default.
+    Returns {group: n}; logs each choice when `log` is given."""
+    out = {}
+    for g, d in df.groupby(group):
+        d = d.sort_values(period)
+        out[g], tab = choose(d[value].to_numpy(), d[weight].to_numpy(), fixed=default)
+        if log:
+            log(describe(f"{what}, {g}", out[g], tab))
+    return out
+
+
 def describe(what: str, n: int, tab: pd.DataFrame, unit: str = "years") -> str:
     if tab.empty:
         return f"{what}: {n} {unit}" + (" (default; too little history to test)" if mode() == "data" else " (fixed)")
