@@ -54,18 +54,6 @@ relationship AutoDetected_0d2d99d6-16df-4ba3-be36-d0f008de4bbf
 	fromColumn: fact_earned_premium.ZONE
 	toColumn: dim_zone_summary.ZONE
 
-relationship AutoDetected_87eff29a-a68e-4d1b-a641-bccc3bb9f12b
-	fromColumn: fact_lever_allocation.ZONE
-	toColumn: dim_zone_summary.ZONE
-
-relationship AutoDetected_9d30eab4-7d52-4b62-8da4-59dc2d2eab05
-	fromColumn: fact_lever_allocation.CLASS_DESC
-	toColumn: dim_business_class.CLASS_DESC
-
-relationship AutoDetected_a64f7a09-cae2-4748-8de2-be2ff6d3e3fb
-	fromColumn: fact_lever_allocation.POLICY_TYPE_DESC
-	toColumn: dim_product.POLICY_TYPE_DESC
-
 relationship AutoDetected_01199ac9-cee0-4302-806b-cbdb3c0de5cb
 	fromColumn: fact_optimal_scenarios.ZONE
 	toColumn: dim_zone_summary.ZONE
@@ -157,10 +145,6 @@ relationship AutoDetected_0f6c8391-0df9-47b4-b615-ce322ffbf85b
 relationship AutoDetected_c6441fda-9b1f-4634-bfaa-2f3a6853eb8c
 	fromColumn: fact_decrease_check.POLICY_TYPE_DESC
 	toColumn: dim_product.POLICY_TYPE_DESC
-
-relationship AutoDetected_629c1d69-d209-4be8-a95a-d326e6223960
-	fromColumn: fact_lever_allocation.BOOK
-	toColumn: fact_decrease_verdict.BOOK
 
 relationship AutoDetected_4e79abb5-71ad-41b2-a0ba-5fe224f0be91
 	fromColumn: fact_optimal_scenarios.BOOK

@@ -292,20 +292,7 @@ table 'measures table'
 		displayFolder: 06 Repricing
 		lineageTag: d90a3b44-aef5-4ce9-82e5-9bd39237f9cc
 
-	measure 'What We Charge' = SUM(fact_lever_allocation[baseline_earned_premium])
-		formatString: "⃁"\ #,0;#,0\ -"⃁";"⃁"\ #,0
-		isHidden
-		displayFolder: 99 Kept for bookmarks
-		lineageTag: 3e8d7330-20c8-4b9b-8f93-a0c4412110f3
-
 		annotation PBI_FormatHint = {"currencyCulture":"ar-SA"}
-
-	/// Claims + commission + admin of the lever table's segments (combined ratio x premium; audit #4).
-	measure 'What It Costs Us' = SUMX ( fact_lever_allocation, fact_lever_allocation[baseline_cr] * fact_lever_allocation[baseline_earned_premium] )
-		formatString: "⃁"\ #,0;#,0\ -"⃁";"⃁"\ #,0
-		isHidden
-		displayFolder: 99 Kept for bookmarks
-		lineageTag: e49cf73b-f406-4bb0-a88e-dbf735305335
 
 		annotation PBI_FormatHint = {"currencyCulture":"ar-SA"}
 
@@ -322,12 +309,6 @@ table 'measures table'
 		formatString: 0.00%;-0.00%;0.00%
 		displayFolder: 06 Repricing
 		lineageTag: 9b86524d-98bc-4755-a2d9-b9acfea7feda
-
-	measure 'We Recover SAR' = SUM(fact_lever_allocation[lever_repricing_sar])
-		formatString: "⃁"\ #,0;#,0\ -"⃁";"⃁"\ #,0
-		isHidden
-		displayFolder: 99 Kept for bookmarks
-		lineageTag: 46c7fc32-7ddc-4a11-8117-96b883426296
 
 	/// Risk-Based page text for the current year (each line at its own year: the lever table, step 06). Under-priced = premium below claims + commission + admin; the amount is one year's extra premium to break even, capped at REPRICE_CAP (audit #5, 2026-12-06: it said 'across the 2008-2025 book, all policy years').
 	measure 'Inaction Cost Label' =
@@ -407,12 +388,6 @@ table 'measures table'
 		displayFolder: 07 Bonus-Malus
 		lineageTag: f76dc2ed-2e70-46aa-8595-cf46c3c6ba82
 
-	measure 'BM Segment Frequency' = AVERAGE(fact_lever_allocation[baseline_frequency])
-		formatString: 0.00
-		isHidden
-		displayFolder: 99 Kept for bookmarks
-		lineageTag: e773dfe2-bf94-434d-958a-89c745c13c0e
-
 	measure 'BM Portfolio Avg Frequency' =
 			CALCULATE(
 				DIVIDE(
@@ -430,12 +405,6 @@ table 'measures table'
 		formatString: +0.00;-0.00;0.00
 		displayFolder: 07 Bonus-Malus
 		lineageTag: ecc13a77-828c-41a4-a08b-99a31a59501c
-
-	measure 'BM We Recover SAR' = SUM(fact_lever_allocation[lever_bonusmalus_sar])
-		formatString: #,##0
-		isHidden
-		displayFolder: 99 Kept for bookmarks
-		lineageTag: d8dac434-cb79-44be-9241-ccd1f10beb32
 
 	measure 'BM Claims This Segment' = SUM(fact_lever_allocation[baseline_claim_count])
 		formatString: #,##0
@@ -640,12 +609,6 @@ table 'measures table'
 		lineageTag: 5b88fcd5-f41b-484c-abaa-d8f274f4a971
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
-
-	measure 'UW We Recover SAR' = SUM(fact_lever_allocation[lever_uw_controls_sar])
-		formatString: #,##0
-		isHidden
-		displayFolder: 99 Kept for bookmarks
-		lineageTag: dd5a7bd8-e75d-48da-bd4a-5b0e56f0774c
 
 	measure 'UW Claims In Segment' = SUM(fact_lever_allocation[baseline_claim_count])
 		formatString: #,##0
@@ -2849,8 +2812,8 @@ table 'measures table'
 		displayFolder: 03 Forecast\Plan
 		lineageTag: 9dcda47e-5673-4fe7-8083-2b0f91a5ee25
 
-	/// TRUE when the selection has lever data (fact_lever_allocation: Repricing, Bonus-Malus, UW Controls, Path to Profitability). Since plan F6 every line has it (each other-lines department at its own year); a class without a usable recent year has none and its lever measures stay blank.
-	measure 'Has Motor Model Data' = NOT ISEMPTY ( fact_lever_allocation )
+	/// TRUE when the selection has priced segments (fact_optimal_scenarios, every book). A class without a usable recent year has none and its pricing measures stay blank. 2026-12-21: reads the optimizer's table (was fact_lever_allocation, removed; same 86 segments).
+	measure 'Has Motor Model Data' = NOT ISEMPTY ( fact_optimal_scenarios )
 		displayFolder: Scope
 		lineageTag: ad4f5236-ae9f-43d6-99a1-9c22280dc26a
 
@@ -2888,8 +2851,8 @@ table 'measures table'
 		displayFolder: 01 Base Measures\Today
 		lineageTag: 1343f3b0-20ed-4ec7-8d87-ab17a360a12d
 
-	/// TRUE when the selection holds motor segments (motor's book in the lever table). Motor-only figures (its trend factor) follow it.
-	measure 'Selection Has Motor' = NOT ISEMPTY ( CALCULATETABLE ( fact_lever_allocation, fact_lever_allocation[BOOK] = "Motor" ) )
+	/// TRUE when the selection holds motor segments (motor's book in fact_optimal_scenarios). Motor-only figures (its trend factor) follow it. 2026-12-21: was the lever table (removed).
+	measure 'Selection Has Motor' = NOT ISEMPTY ( CALCULATETABLE ( fact_optimal_scenarios, fact_optimal_scenarios[BOOK] = "Motor" ) )
 		displayFolder: Scope
 		lineageTag: de40f7e7-696f-4aa5-b7fe-08366fc859b4
 
@@ -3205,8 +3168,8 @@ table 'measures table'
 		displayFolder: 04 What-If
 		lineageTag: c7ac5e6e-328e-43e3-842f-68dc21ca2bf8
 
-	/// Slicer filter for the pricing pages (Optimal Price, What-If, Risk-Based, Bonus-Malus, UW, Path to Profitability): 1 when the Zone / Class / Policy Type item has a priced segment under the page's other filters (a drill-through, the other slicers), else blank. Put it on each slicer's "Filters on this visual" as "is 1", so a slicer lists only the items that lead to a segment.
-	measure 'Slicer Has Priced Segment' = IF ( NOT ISEMPTY ( fact_lever_allocation ), 1 )
+	/// Slicer filter for the pricing pages (Optimal Price, What-If): 1 when the Zone / Class / Policy Type item has a priced segment (fact_optimal_scenarios) under the page's other filters (a drill-through, the other slicers), else blank. Put it on each slicer's "Filters on this visual" as "is 1", so a slicer lists only the items that lead to a segment. 2026-12-21: was the lever table (removed).
+	measure 'Slicer Has Priced Segment' = IF ( NOT ISEMPTY ( fact_optimal_scenarios ), 1 )
 		formatString: 0
 		displayFolder: Scope
 		lineageTag: 1599abaf-9930-49e0-bc89-d40a6ad80f26

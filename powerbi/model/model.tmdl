@@ -24,7 +24,7 @@ queryGroup 'Query Errors - 10/28/2026 9:29:22 AM'
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_policy_pricing","fact_earned_premium","fact_claim","dim_zone_summary","dim_metric","fact_lever_allocation","fact_forecast_seasonal","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_trend_factor","fact_forecast_premium_method","fact_forecast_claims_method","fact_line_forecast_method","fact_claim_patterns","fact_line_error","fact_forecast_holidays","dim_scenario","DataFile","dim_scenario_segment","fact_decrease_check","fact_decrease_verdict"]
+annotation PBI_QueryOrder = ["dim_zone","dim_business_class","dim_product","fact_segment_performance","fact_safe_zone","fact_policy_pricing","fact_earned_premium","fact_claim","dim_zone_summary","dim_metric","fact_forecast_seasonal","Chart View","fact_optimal_scenarios","fact_scenario_results","fact_optimizer_run","DataFolder","fact_alert_basis","Errors in fact_claim","Errors in fact_claim (2)","fact_forecast_validation","dim_report_window","fact_forecast_known","fact_forecast_total_miss","fact_line_pricing","fact_trend_factor","fact_forecast_premium_method","fact_forecast_claims_method","fact_line_forecast_method","fact_claim_patterns","fact_line_error","fact_forecast_holidays","dim_scenario","DataFile","dim_scenario_segment","fact_decrease_check","fact_decrease_verdict"]
 
 annotation PBI_ProTooling = ["TMDLView_Desktop","DaxQueryView_Desktop","MCP-PBIModeling"]
 
@@ -47,7 +47,6 @@ ref table 'Toggle UW Controls'
 ref table 'Toggle Claims Mgmt'
 ref table 'Toggle Mix Shift'
 ref table 'Selected Lever'
-ref table fact_lever_allocation
 ref table PTP_Timeline
 ref table BM_ClaimTiers
 ref table UW_CostBuildUp

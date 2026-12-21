@@ -69,7 +69,7 @@ The first scan was on 2026-10-22. File and line references below are from the 20
 | `ADMIN_RATE`, `RISK_MARGIN` repeated in scripts | `[business]`, read by every step (`admin_rate()`) |
 | Credibility thresholds in 4 scripts | `[credibility]` |
 | Optimizer retention, constraints and price grid | `[optimizer]`, `[optimizer.sensitivity_cases]` |
-| Path to Profitability lever sizes in `06` | `[levers]`, plus per-department `[lines] levers` |
+| Path to Profitability lever sizes in `06` | Removed 2026-12-21 with step 06 (the page was dropped; nothing else read them) |
 | Materiality in `10_underwriting_pnl.py` | removed 2026-12-20 (nothing read the flag) |
 | Fixed GLM feature list | Rating factors from `pricing_features()` (data mapping) |
 
@@ -84,7 +84,7 @@ manager sets it (`docs/MANAGER_DECISION_PACK.md`). Later they move to APEX, set 
 | `[credibility]` | 30/10 claims, 300/50 policies, 1082 full standard, reliability 0.70/0.30 | Design for one data-driven score: `docs/CREDIBILITY.md` |
 | `[safe_zone]` | Removed 2026-12-13 | **Done:** SAFE_ZONE_STATUS follows the target (Green up to target, Yellow up to 100%, Red above; `settings.safe_zone_status`) |
 | `[optimizer]` | Renewal fallback = company measured rate (2026-12-14, was 0.90), reaction cases 2.96 / 4.90 / 7.73 % of renewers lost at +10% (2026-12-14, were slopes 3/5/8 at an assumed 90% renewal; reference renewal removed), new-business reaction 1.0, floors 0.89/0.94, grid limits from the data (2026-12-14: top = retention floor in the low case, bottom = deeper of the win-back cut and the cut past which no cut pays in the high case; only the 1% step is set), decrease headroom 0.05, decrease check up to the high case (SENSITIVITY_HIGH) | Price reaction is the largest assumption (no quote data) |
-| `[levers]` | Repricing cap 50%, bonus-malus 15% capped at 5%, UW 15% × 50%, claims mgmt 5%, mix 10%, month-9 glide 0.60 | Future: formulas from data (§6) |
+| `[levers]` | Removed 2026-12-21 with step 06 and `fact_lever_allocation` | |
 | `[report_tiers]` | Reprice, bonus-malus, UW and claims-management wording cut-offs; SAR 10,000 high-cost claim | |
 | `[large_claims]` | Quantiles 0.995 / 0.99, floor 0.90, 5 claims above the cap, 5-year window | |
 | `[data] motor_classes` | Three class names | **Still to do:** classes from the data; config only as an optional filter |
@@ -144,7 +144,9 @@ Not assumptions: the other decimals in `measures table.tmdl` are CSS sizes, comp
 
 ## 6. Path to Profitability (future)
 
-> The current design (2026-12-13) is in `docs/PATH_TO_PROFITABILITY.md`. It replaces the lever sizes below.
+> **2026-12-21: removed.** Path to Profitability was dropped (2026-12-20) and the lever sizes went with step 06,
+> `fact_lever_allocation`, `[levers]`, `[lines] levers` and the three lever columns of `dim_report_window`. Kept below
+> as the record of what they were.
 
 Path to Profitability is a **future step** (`docs/TASK_PLAN.md`, Future). Its lever sizes are now
 company settings in `config.toml [levers]` (per department in `[lines] levers`), but they are still
@@ -179,7 +181,6 @@ three groups, plus the values that never go on the settings page (§7.4).
 | **Customer reaction and renewals** (per department) | `sensitivity_cases` low / base / high (2026-12-14: `baseline_renewal` removed, the company's measured rate is the fallback), `risk_gamma`, `nb_price_reaction`, `floor_basis`, `retention_floor`, `portfolio_retention_floor`, `floor_sensitivity`, `renewal_premium_basis`, `nochange_basis`, `min_segment_policies` (2026-12-15: only with `[pricing] segment_credibility = "policies"`; the default "data" weighs each segment by credibility measured from the data) |
 | **Credibility** | `[credibility]` all values |
 | **Claims** | `[claims] basis`, `[prepare] ultimate_method`, `[large_claims]` (quantiles, windows, per-line overrides), `[lines] benchmark_loss_ratio`, `high_severity_claim` per department |
-| **Path to Profitability levers** (per department) | `[levers]` all values, `[lines] levers` |
 | **Report wording and thresholds** | `[report_tiers]`, `[forecast] annual_growth_default`, `holidays` on/off |
 | **Reporting period** | `[report] as_of_date`, `years`, `year_basis`, and the approval flags `year_basis_status`, `method_review_status` |
 | **Data mapping** | `[data] motor_classes` (optional filter), `[zones] default_office_city`, segment columns (code today, §4.3), vehicle and driver age bands and prior-policy gap (code today, `01_prepare_real.py:209–212`) |

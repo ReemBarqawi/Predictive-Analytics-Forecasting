@@ -55,7 +55,6 @@ MODEL_STEPS = [
     (22, "22_lines_forecast.py"),    # other lines: forecast per class for the Forecast page
     (24, "24_lines_pricing_book.py"),  # other lines: pricing book (motor's contract) for step 9
     (25, "25_lines_alerts.py"),      # other lines: alert inputs in motor's layout (step 15, Management Alerts)
-    (6, "06_lever_allocation.py"),   # levers for every line (reads step 21's segment results)
     (9, "09_profit_optimizer.py"),   # every book: motor and each other-lines department, each on its own
     (10, "10_underwriting_pnl.py"),
     (27, "27_scenarios.py"),         # What-If scenarios (presets + saved) for the Scenario slicer; checks them on step 9's grid

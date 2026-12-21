@@ -14,10 +14,12 @@
 > delete: `data/real/backups/ptp_removed_2026-12-20/model_tmdl`. Pipeline: step 28 removed (`run_all.py`,
 > `pipeline/28_path_to_profit.py`), the PTP caps (`settings.py`, `config.toml`, DSS_CONFIG rows 21 to 24 in
 > `sql/config/dss_config_load.sql`), `[portfolio_plan] quick_to / medium_to`, the `fact_ptp_actions.m` query copy and
-> the Deneb `lever_panel` spec. Kept because other pages use them: `fact_lever_allocation` (Portfolio Plan),
-> `WI Lever` (What-If), `Best Scenario Toggle` (Safe Zone), step 6 and the `[levers]` settings with the lever columns
-> of `dim_report_window` (typed in its Power Query). Still to do by hand: delete the `fact_ptp_actions` table in
-> Desktop (a Power Query table) and save; the repo copy of the model (`powerbi/model`, `powerbi/report`) still shows
+> the Deneb `lever_panel` spec. Kept because other pages use them: `WI Lever` (What-If) and `Best Scenario Toggle`
+> (Safe Zone). 2026-12-21: `fact_lever_allocation`, step 6, `[levers]` / `[lines] levers` and the lever columns of
+> `dim_report_window` removed too; the three scope measures that read the lever table (Has Motor Model Data,
+> Selection Has Motor, Slicer Has Priced Segment) now read `fact_optimal_scenarios` (same 86 segments, checked on
+> every zone x class x product: identical). The user deleted the `fact_ptp_actions` table in Desktop and
+> saved the model (2026-12-20). The repo copy of the model (`powerbi/model`, `powerbi/report`) still shows
 > the old objects until its next export. Worth keeping as an
 > idea: the month-by-month "when you will see it in the results" chart, which needs only the plan, the target and the
 > written-premium pattern, as a drill-through from Portfolio Plan. The rest of this file is kept as the record of the

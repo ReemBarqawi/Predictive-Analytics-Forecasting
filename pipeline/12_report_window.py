@@ -80,9 +80,6 @@ out = pd.DataFrame([{
     "FULL_STANDARD_CLAIMS": None,
     "RELIABILITY_HIGH": cred.HIGH,
     "RELIABILITY_LOW": cred.HIGH,
-    "REPRICE_CAP": S.config["levers"]["reprice_cap"],
-    "UW_SEVERITY_REDUCTION": S.config["levers"]["uw_severity_reduction"],
-    "GLIDE_UW_SHARE_MONTH_9": S.config["levers"]["glide_uw_share_month_9"],
     "ANNUAL_GROWTH_DEFAULT": S.config["forecast"]["annual_growth_default"],
     **{key.upper(): value for key, value in S.config["report_tiers"].items()},
     # P1-12 (added last): the date the report describes and the complete months of the current year it holds;
@@ -113,7 +110,7 @@ policies = pd.concat(in_window(chunk) for chunk in pd.read_csv(
 claims_all = pd.read_csv(S.facts_dir / "fact_claim.csv", **text)
 claims_report = in_window(claims_all)
 if year_basis() == "written_year":
-    # The claim-detail cards sit beside the current-year levers: same policies.
+    # The claim-detail cards show the current year's policies.
     policies = policies[policies["POLICY_YEAR"] == str(current)]
     claims_report = claims_report[claims_report["POLICY_YEAR"] == str(current)]
 # UW Controls' "high-cost" claim, carried on every claim row so each line is judged on its own size (plan F6)

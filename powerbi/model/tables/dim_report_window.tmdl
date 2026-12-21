@@ -113,24 +113,6 @@ table dim_report_window
 		summarizeBy: none
 		sourceColumn: RELIABILITY_LOW
 
-	column REPRICE_CAP
-		dataType: double
-		lineageTag: c3aee55c-bf0c-4b8e-86b7-8d7876f2cfeb
-		summarizeBy: none
-		sourceColumn: REPRICE_CAP
-
-	column UW_SEVERITY_REDUCTION
-		dataType: double
-		lineageTag: 362198d5-a2f7-4dc2-ab13-bde9e4e50083
-		summarizeBy: none
-		sourceColumn: UW_SEVERITY_REDUCTION
-
-	column GLIDE_UW_SHARE_MONTH_9
-		dataType: double
-		lineageTag: 2ff813e7-6a3f-4667-b3b2-bb20acbf37f1
-		summarizeBy: none
-		sourceColumn: GLIDE_UW_SHARE_MONTH_9
-
 	column ANNUAL_GROWTH_DEFAULT
 		dataType: double
 		lineageTag: 5f53ee12-5c2c-4f50-9251-b92b34bd25a1
@@ -267,7 +249,7 @@ table dim_report_window
 				let
 				    Source = Csv.Document(DataFile("03_dims\dim_report_window.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
 				    #"Promoted Headers" = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
-				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"DATA_CUTOFF", type date}, {"CURRENT_YEAR", Int64.Type}, {"FIRST_YEAR", Int64.Type}, {"REPORT_YEARS", Int64.Type}, {"HISTORY_FIRST_YEAR", Int64.Type}, {"HISTORY_LAST_YEAR", Int64.Type}, {"FORECAST_YEAR", Int64.Type}, {"FORECAST_ACTUAL_MONTHS", Int64.Type}, {"YEAR_BASIS", type text}, {"YEAR_BASIS_STATUS", type text}, {"METHOD_REVIEW_STATUS", type text}, {"EXPECTED_CLAIMS", type text}, {"TREND_FACTOR", type number}, {"TARGET_COMBINED_RATIO", type number}, {"FULL_STANDARD_CLAIMS", type number}, {"RELIABILITY_HIGH", type number}, {"RELIABILITY_LOW", type number}, {"REPRICE_CAP", type number}, {"UW_SEVERITY_REDUCTION", type number}, {"GLIDE_UW_SHARE_MONTH_9", type number}, {"ANNUAL_GROWTH_DEFAULT", type number}, {"REPRICE_URGENT", type number}, {"REPRICE_RENEWAL", type number}, {"REPRICE_OVER", type number}, {"BM_URGENT", type number}, {"BM_RENEWAL", type number}, {"BM_REWARD", type number}, {"UW_MANDATORY", type number}, {"UW_PREFERRED", type number}, {"UW_LOW", type number}, {"CM_IBNR_HIGH", type number}, {"CM_IBNR", type number}, {"CM_OPEN_HIGH", type number}, {"CM_OPEN", type number}, {"HIGH_SEVERITY_CLAIM", type number}}, "en-US")
+				    #"Changed Type" = Table.TransformColumnTypes(#"Promoted Headers",{{"DATA_CUTOFF", type date}, {"CURRENT_YEAR", Int64.Type}, {"FIRST_YEAR", Int64.Type}, {"REPORT_YEARS", Int64.Type}, {"HISTORY_FIRST_YEAR", Int64.Type}, {"HISTORY_LAST_YEAR", Int64.Type}, {"FORECAST_YEAR", Int64.Type}, {"FORECAST_ACTUAL_MONTHS", Int64.Type}, {"YEAR_BASIS", type text}, {"YEAR_BASIS_STATUS", type text}, {"METHOD_REVIEW_STATUS", type text}, {"EXPECTED_CLAIMS", type text}, {"TREND_FACTOR", type number}, {"TARGET_COMBINED_RATIO", type number}, {"FULL_STANDARD_CLAIMS", type number}, {"RELIABILITY_HIGH", type number}, {"RELIABILITY_LOW", type number}, {"ANNUAL_GROWTH_DEFAULT", type number}, {"REPRICE_URGENT", type number}, {"REPRICE_RENEWAL", type number}, {"REPRICE_OVER", type number}, {"BM_URGENT", type number}, {"BM_RENEWAL", type number}, {"BM_REWARD", type number}, {"UW_MANDATORY", type number}, {"UW_PREFERRED", type number}, {"UW_LOW", type number}, {"CM_IBNR_HIGH", type number}, {"CM_IBNR", type number}, {"CM_OPEN_HIGH", type number}, {"CM_OPEN", type number}, {"HIGH_SEVERITY_CLAIM", type number}}, "en-US")
 				in
 				    #"Changed Type"
 

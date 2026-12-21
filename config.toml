@@ -144,7 +144,7 @@ premium_basis = "after_commission"
 include_admin = false
 admin_expense_rate = 0.10     # admin expense as share of premium (used only when include_admin = true)
 risk_margin_rate   = 0.05     # prudence loading on expected claims (break-even)
-target_combined_ratio = 0.95  # [decision 1] the one target: levers, optimizer, and the report's default
+target_combined_ratio = 0.95  # [decision 1] the one target: optimizer and the report's default
 
 [credibility]
 # 2026-12-15: every credibility weight is measured from the data (pipeline/credibility.py, Buhlmann-Straub; the other
@@ -157,16 +157,8 @@ target_combined_ratio = 0.95  # [decision 1] the one target: levers, optimizer, 
 # [safe_zone] removed 2026-12-13: SAFE_ZONE_STATUS follows the target (Green up to target_combined_ratio, Yellow up
 # to 100% break-even, Red above): pipeline/settings.py safe_zone_status.
 
-[levers]
-# [ASSUMPTIONS] Path to Profitability sizes, share of premium or claims each lever can recover
-reprice_cap = 0.50            # largest repricing lever
-bonus_malus_share = 0.15      # share of claim frequency recoverable by surcharges
-bonus_malus_cap = 0.05
-uw_severity_reduction = 0.15  # preferred garages: reduction in repair cost
-uw_realisation = 0.50         # share of it realised
-claims_mgmt_recovery = 0.05   # share of claims recoverable by faster settlement
-mix_share_of_gap = 0.10       # share of a Loss segment's gap closed by mix shift
-glide_uw_share_month_9 = 0.60 # share of the UW lever reached by month 9 of the timeline
+# [levers] removed 2026-12-21 with step 06 (fact_lever_allocation): the Path to Profitability page was dropped and
+# nothing else read the lever sizes. The What-If slider (WI Lever) is a different thing and stays.
 
 [optimizer]
 # Renewal at an unchanged price is measured per segment by step 17 (the same car insured again, chassis link;
@@ -253,9 +245,6 @@ benchmark_loss_ratio = {}
 # Claims pattern per department (lines_development.py): "credibility" = its own triangle blended with the pooled
 # other-lines one by its signal over its noise. A number = the old switch: own triangle from that many reported claims.
 dev_pattern = "credibility"
-# Path to Profitability lever sizes per department (plan F6). Empty = [levers] (set for motor: garage routing,
-# bonus-malus surcharges), flagged as such on the levers file. e.g. levers = { FGA = { uw_severity_reduction = 0.0 } }
-levers = {}
 # A "high-cost" claim (SAR) per department for UW Controls. Empty = the size above which the same share of the
 # department's claims lies as motor's claims above [report_tiers] high_severity_claim
 high_severity_claim = {}

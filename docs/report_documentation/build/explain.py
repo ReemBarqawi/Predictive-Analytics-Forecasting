@@ -294,7 +294,7 @@ E = {
  "Header text 'Current year: 2024 | Predicting year: 2025'.",
  "None."),
 "Selection Has Motor": (
- "NOT ISEMPTY of fact_lever_allocation rows with BOOK = 'Motor' in the current filter context.",
+ "NOT ISEMPTY of fact_optimal_scenarios rows with BOOK = 'Motor' in the current filter context.",
  "TRUE when the selection contains motor segments.",
  "Boolean."),
 "Show Expenses": (

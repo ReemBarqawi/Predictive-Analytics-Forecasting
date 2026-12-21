@@ -167,7 +167,7 @@ STEP = {
  'fact_alert_basis.csv': 'step 11 (11_build_alerts.py)', 'fact_line_alert_basis.csv': 'step 25 (per query comment)',
  'fact_earned_premium.csv': 'step 01 (01_prepare_real.py)', 'fact_segment_performance_by_year.csv': 'step 05 (05_segment_performance_by_year.py)',
  'fact_line_segment_performance_by_year.csv': None, 'fact_claims_large.csv': 'steps 14 / 21 (per query comment)', 'fact_line_claims_large.csv': 'steps 14 / 21 (per query comment)',
- 'fact_lever_allocation.csv': 'step 06 (06_lever_allocation.py)', 'fact_optimal_scenarios.csv': 'step 09 (09_profit_optimizer.py)',
+ 'fact_optimal_scenarios.csv': 'step 09 (09_profit_optimizer.py)',
  'fact_scenario_results.csv': 'step 09 (09_profit_optimizer.py); updated by step 27', 'fact_line_pricing.csv': 'step 21 (21_lines_pricing.py)',
  'dim_report_window.csv': 'step 12 (12_report_window.py)', 'dim_scenario.csv': 'step 27 (27_scenarios.py)', 'dim_scenario_segment.csv': 'step 27 (27_scenarios.py)',
  'dim_metric.csv': 'step 08 (08_forecast_kpi_cards.py)', 'dim_zone.csv': 'step 01 (01_prepare_real.py)', 'dim_product.csv': 'step 01 (01_prepare_real.py)',
@@ -505,7 +505,7 @@ for r in sorted(rel_used, key=lambda r: (not r['page'], r['tt'], r['ft'])):
                      '<span class="ok">Yes</span>' if r['page'] else '<span class="sub">No</span>'])
 def rel_svg():
     dims = ['dim_zone_summary', 'dim_business_class', 'dim_product', 'dim_policy_year', 'dim_case', 'dim_scenario']
-    facts = ['fact_alert_basis', 'fact_segment_performance', 'fact_earned_premium', 'fact_lever_allocation', 'fact_optimal_scenarios', 'fact_scenario_results', 'fact_line_pricing', 'dim_scenario_segment']
+    facts = ['fact_alert_basis', 'fact_segment_performance', 'fact_earned_premium', 'fact_optimal_scenarios', 'fact_scenario_results', 'fact_line_pricing', 'dim_scenario_segment']
     W, H = 1010, 420; dx = {d: 20 + i * 165 for i, d in enumerate(dims)}; fx = {f: 8 + i * 125 for i, f in enumerate(facts)}
     o = [f'<svg viewBox="0 0 {W} {H}" class="rel" xmlns="http://www.w3.org/2000/svg"><defs><marker id="ar2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2878B5"/></marker></defs>']
     o.append('<text x="10" y="18" class="lh">DIMENSION TABLES (one side)</text><text x="10" y="374" class="lh">FACT / DETAIL TABLES (many side) · line colour = dimension</text>')

@@ -122,12 +122,6 @@ segment_rows = by_year[by_year["ZONE"] == UNSPECIFIED]
 check_true("zones", f"Segment rows with no zone (\"{UNSPECIFIED}\"): count only", True,
            f"{len(segment_rows):,} motor segment rows, premium SAR {segment_rows['EARNED_PREMIUM'].sum():,.0f}")
 
-# ---- levers: same book as segment results
-levers_all = pd.read_csv(F / "fact_lever_allocation.csv")
-levers = (levers_all[levers_all["BOOK"] == "Motor"] if "BOOK" in levers_all else levers_all).set_index(SEG)
-check_segments("levers", "Premium", levers["baseline_earned_premium"], now["EARNED_PREMIUM"])
-check_segments("levers", "Claims", levers["baseline_ultimate_claims"], now["ULTIMATE_CLAIMS"])
-
 # ---- optimizer: its today book = segment results
 renewal = company_renewal_rate()       # 2026-12-14: the fallback step 09 uses (was the typed baseline_renewal)
 rates_path = F / "fact_renewal_rates.csv"
@@ -423,17 +417,9 @@ if (F / "fact_line_quality.csv").exists():
         check("other lines forecast", "Credibility-method claims = premium x loss ratio",
               cr["CLAIMS_12M"].sum(), (cr["PREMIUM_12M"] * cr["LOSS_RATIO"]).sum())
 
-# ---- other lines on the alert and lever pages (plan F6): each class at its own year (the report's Today Year)
+# ---- other lines on the alert pages (plan F6): claim detail and alert inputs
 lseg_path = F / "fact_line_segment_performance_by_year.csv"
-if lseg_path.exists() and "BOOK" in levers_all:
-    ls = pd.read_csv(lseg_path)
-    ls = ls[ls["POLICY_YEAR"].between(current - 1, current) & (ls["EARNED_PREMIUM"] > 0)]
-    ls = ls[ls["POLICY_YEAR"] == ls.groupby("CLASS_DESC")["POLICY_YEAR"].transform("max")]
-    lv = levers_all[levers_all["BOOK"] != "Motor"].set_index(SEG)
-    check_segments("other lines levers", "Premium = their segment results at each class's year",
-                   lv["baseline_earned_premium"], ls.groupby(SEG)["EARNED_PREMIUM"].sum())
-    check_segments("other lines levers", "Claims = their segment results at each class's year",
-                   lv["baseline_ultimate_claims"], ls.groupby(SEG)["ULTIMATE_CLAIMS"].sum())
+if lseg_path.exists():
     lcr, lpr = F / "fact_line_claim_report.csv", F / "fact_line_policy_report.csv"
     if lcr.exists() and lpr.exists():
         lc = pd.read_csv(lcr)
