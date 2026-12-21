@@ -285,13 +285,8 @@ def fit_severity_model(sev: pd.DataFrame) -> dict:
 def save_coefficients(bundle: dict, out_path: Path) -> pd.DataFrame:
     """Save a readable coefficient table with multipliers and significance stars."""
     result = bundle["result"]
-    df = pd.DataFrame({
-        "coefficient": result.params,
-        "std_error":   result.bse,
-        "z":           result.tvalues,
-        "p_value":     result.pvalues,
-        "multiplier":  np.exp(result.params),
-    })
+    df = glm_encoder.inference(result, bundle["encoder_meta"])     # z and p of the shrunk model (item 4, finding 2)
+    df["multiplier"] = np.exp(df["coefficient"])
     df["signif"] = df["p_value"].apply(
         lambda p: "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else ""
     )
@@ -376,8 +371,8 @@ def write_comparison_report(freq_bundle: dict, sev_bundle: dict) -> None:
     report_path = OUTPUTS_DIR / "glm_refit_report.md"
 
     fr, sr = freq_bundle["result"], sev_bundle["result"]
-    n_freq_sig = int((fr.pvalues < 0.05).sum())
-    n_sev_sig = int((sr.pvalues < 0.05).sum())
+    n_freq_sig = int((glm_encoder.inference(fr, freq_bundle["encoder_meta"])["p_value"] < 0.05).sum())
+    n_sev_sig = int((glm_encoder.inference(sr, sev_bundle["encoder_meta"])["p_value"] < 0.05).sum())
 
     with open(report_path, "w", encoding="utf-8") as f:
         f.write("# GLM refit — v3 report (Phase 1)\n\n")

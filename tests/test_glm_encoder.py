@@ -100,5 +100,35 @@ class Encoder(unittest.TestCase):
         self.assertTrue((scored.to_numpy() >= 0).all())
 
 
+class Shrinkage(unittest.TestCase):
+    """Item 4 findings 1 and 2 (2026-12-21): the 12-17 severity source factor, Brokers measured at z = -9.2 next to
+    an imprecise Agent level, was shrunk to x1.00 and its table still showed z = -9.2."""
+    def _shrunk(self, beta, se):
+        import types
+        idx = ["const"] + list(beta)
+        res = types.SimpleNamespace(params=pd.Series([0.0] + list(beta.values()), index=idx),
+                                    bse=pd.Series([0.01] + list(se.values()), index=idx))
+        meta = {"levels": "data", "category_maps": {"SOURCE": {}}}
+        X = pd.DataFrame([[1.0] + [0.0] * len(beta)], columns=idx)
+        E.shrink(res, meta, X, [1.0])
+        return res, meta
+
+    def test_a_precise_level_keeps_its_effect_next_to_an_imprecise_one(self):
+        res, _ = self._shrunk({"SOURCE_Brokers": -0.0916, "SOURCE_Agent": -0.145},
+                              {"SOURCE_Brokers": 0.0099, "SOURCE_Agent": 0.248})
+        self.assertGreater(res.params["SOURCE_Brokers"] / -0.0916, 0.95)
+        self.assertLess(abs(res.params["SOURCE_Agent"]), 0.145 * 0.2)
+
+    def test_noise_alone_is_shrunk_to_nothing(self):
+        res, _ = self._shrunk({"SOURCE_A": 0.01, "SOURCE_B": -0.01}, {"SOURCE_A": 0.05, "SOURCE_B": 0.05})
+        self.assertEqual(float(res.params["SOURCE_A"]), 0.0)
+
+    def test_table_z_is_of_the_shrunk_coefficient(self):
+        res, meta = self._shrunk({"SOURCE_A": 0.01, "SOURCE_B": -0.01}, {"SOURCE_A": 0.05, "SOURCE_B": 0.05})
+        t = E.inference(res, meta)
+        self.assertEqual(t.loc["SOURCE_A", "z"], 0.0)
+        self.assertEqual(t.loc["SOURCE_A", "p_value"], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

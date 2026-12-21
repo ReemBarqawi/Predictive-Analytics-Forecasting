@@ -135,10 +135,14 @@ def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHO
 def shrink(result, meta: dict, X_const: pd.DataFrame, y, offset=None) -> dict:
     """2026-12-17 trial ([pricing] glm_levels = "data"): each fitted factor is weighed by how well the data measures
     it, the credibility rule inside the GLM (empirical Bayes). Per factor (and per interaction pair) the spread of
-    its true level effects is tau2 = mean(coefficient^2) - mean(standard error^2), floored at 0; each level keeps
-    Z = tau2 / (tau2 + its standard error^2) of its coefficient, the rest goes to the reference level. A factor with
-    one column takes the tau2 of all main-effect columns together. The intercept is then reset so the fitted total
-    equals the observed total (the GLM's own balance). Changes result.params in place; returns what it did."""
+    its true level effects tau2 is the Paule-Mandel estimate: the value at which sum(coefficient^2 / (tau2 + SE^2))
+    equals the number of levels, 0 when even tau2 = 0 gives less (2026-12-21, item 4 finding 1: was the plain
+    mean(coefficient^2) - mean(SE^2), which let one imprecise rare level, e.g. severity source "Agent" with SE 0.25,
+    zero a factor whose other level was measured at z = -9). Each level is weighed by its own precision, so a
+    well-measured level keeps its effect. Each level keeps Z = tau2 / (tau2 + its SE^2) of its coefficient, the rest
+    goes to the reference level. A factor with one column takes the tau2 of all main-effect columns together. The
+    intercept is then reset so the fitted total equals the observed total (the GLM's own balance). Changes
+    result.params in place; stores each column's Z in meta["shrinkage_z"] (for inference()); returns what it did."""
     if meta.get("levels") != "data":
         return {}
     b, se = result.params.copy(), result.bse
@@ -150,21 +154,49 @@ def shrink(result, meta: dict, X_const: pd.DataFrame, y, offset=None) -> dict:
         groups.setdefault(key, []).append(c)
 
     def tau2(cs):
-        return max(float(np.mean(b[cs] ** 2) - np.mean(se[cs] ** 2)), 0.0)
+        ok = [c for c in cs if np.isfinite(b[c]) and np.isfinite(se[c]) and se[c] > 0]
+        beta2, s2 = b[ok].to_numpy() ** 2, se[ok].to_numpy() ** 2
+        k = len(ok)
+        excess = lambda t: float(np.sum(beta2 / (t + s2)) - k)     # falls as tau2 rises
+        if k == 0 or excess(0.0) <= 0:
+            return 0.0
+        lo, hi = 0.0, float(beta2.sum()) / k                         # excess(hi) <= 0
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if excess(mid) > 0 else (lo, mid)
+            if hi - lo <= 1e-12 * max(hi, 1e-12):
+                break
+        return 0.5 * (lo + hi)
 
     main = [c for c in cols if SEP not in c]
     pooled = tau2(main) if main else 0.0
-    info = {}
+    info, zs = {}, {}
     for g, cs in groups.items():
         t = tau2(cs) if len(cs) > 1 else pooled
-        z = t / (t + se[cs] ** 2)
-        b[cs] = b[cs] * z.fillna(0.0)
+        z = (t / (t + se[cs] ** 2)).fillna(0.0)
+        b[cs] = b[cs] * z
+        zs.update(z.to_dict())
         info[g] = {"tau2": t, "mean_z": float(z.mean())}
     eta = X_const[b.index].to_numpy() @ b.to_numpy() + (0 if offset is None else np.asarray(offset))
     b["const"] += np.log(float(np.sum(y)) / float(np.exp(eta).sum()))
     result.params = b
     meta["shrinkage"] = info
+    meta["shrinkage_z"] = zs
     return info
+
+
+def inference(result, meta: dict) -> pd.DataFrame:
+    """Coefficient, standard error, z and p of the model as it prices (item 4 finding 2, 2026-12-21: the tables
+    showed the unshrunk fit's z and p next to the shrunk coefficient). After shrink() a level's estimate is
+    Z x coefficient with standard error sqrt(Z) x SE (the normal-normal posterior), so its z is sqrt(Z) x the
+    unshrunk z; a level shrunk to nothing has z 0 and p 1. The intercept, and every column of a model fitted
+    without shrinkage, keep the fit's own figures."""
+    from scipy.stats import norm
+    coef, se = result.params.astype(float), result.bse.astype(float)
+    z_of = pd.Series(meta.get("shrinkage_z", {}), dtype=float).reindex(coef.index).fillna(1.0)
+    se = se * np.sqrt(z_of)
+    z = (coef / se.where(se > 0)).fillna(0.0)
+    return pd.DataFrame({"coefficient": coef, "std_error": se, "z": z, "p_value": 2 * norm.sf(z.abs())})
 
 
 def transform(df: pd.DataFrame, meta: dict) -> pd.DataFrame:
