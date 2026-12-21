@@ -10,8 +10,9 @@ Outputs:
                           months by accident date, the model's expected cost on the same premium,
                           credibility Z and the trend noise band. No target and no severity:
                           Power BI decides the alerts in DAX from [Target CR].
-    fact_alerts.csv       portfolio-level checks that do not depend on the target
-                          (claims settlement speed, forecast model bias).
+    (fact_alerts.csv, the portfolio checks of claims settlement speed and forecast model bias, removed 2026-12-21:
+    nothing read it, the paid triangle's payment dates are not settlement dates, and the forecast's bias is checked
+    at 2 SE by step 07's validation.)
 
 Usage:
     python pipeline/11_build_alerts.py
@@ -19,7 +20,6 @@ Usage:
 """
 
 import argparse
-from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -44,18 +44,6 @@ WINDOW_MONTHS = 12
 # 2026-12-20 trial of 2 SE of the monthly spread: a thin line (Marine) swings so much month to month that months at
 # 29-69% of normal passed as complete; late reporting is a lag, not noise, so a noise test is the wrong tool.
 LATE_REPORTING_TOLERANCE = 0.30
-
-CONFIG = {
-    # Portfolio checks
-    "settlement_dev_month_check": "12-24",
-    "settlement_deviation_threshold": 0.01,
-    "model_bias_threshold": 0.15,
-    "model_bias_horizon": "12_months",
-
-    "max_alerts": 12,
-    "detected_date": date.today().isoformat(),
-}
-
 
 # ---------------------------------------------------------------------
 # SEGMENT ALERT BASIS
@@ -253,127 +241,6 @@ def alert_basis(ep: pd.DataFrame, pp: pd.DataFrame, fc: pd.DataFrame) -> pd.Data
 
 
 # ---------------------------------------------------------------------
-# PORTFOLIO CHECKS
-# ---------------------------------------------------------------------
-
-def clean_text(text: str) -> str:
-    """Cleans text and guarantees a single sentence ending with a period."""
-    text = " ".join(str(text).split())
-    if not text.endswith("."):
-        text += "."
-    return text
-
-
-def make_alert(rule_id: str, severity: str, title: str, issue: str, impact: str, action: str,
-               category: str, metric_name: str, metric_value: float, requires_action: bool) -> dict:
-    """Creates the standard portfolio alert structure."""
-    return {
-        "alert_rule_id": rule_id,
-        "severity": severity,
-        "title": clean_text(title),
-        "issue": clean_text(issue),
-        "impact": clean_text(impact),
-        "action": clean_text(action),
-        "zone": "Portfolio",
-        "class_desc": "All",
-        "policy_type_desc": "All",
-        "category": category,
-        "metric_name": metric_name,
-        "metric_value": metric_value,
-        "requires_action": requires_action,
-    }
-
-
-def rule_settlement_speed(dev_factors: pd.DataFrame, cfg: dict) -> list:
-    """Claims taking longer to settle than expected."""
-    row = dev_factors[dev_factors["transition"] == cfg["settlement_dev_month_check"]]
-    if row.empty:
-        return []
-
-    deviation = row.iloc[0]["factor"] - 1.0
-    if deviation <= cfg["settlement_deviation_threshold"]:
-        return []
-
-    transition = cfg["settlement_dev_month_check"]
-    return [make_alert(
-        rule_id="settlement_speed",
-        severity="info",
-        title="Portfolio — Claims settling slower than expected",
-        issue=(f"Claims at the {transition} month mark are settling {deviation:.1%} "
-               f"slower than the historical pattern"),
-        impact="Slower closure increases uncertainty in claims reserves",
-        action="Review the open claims pipeline with the claims team",
-        category="reserving",
-        metric_name="dev_factor_deviation",
-        metric_value=deviation,
-        requires_action=False,
-    )]
-
-
-def rule_model_bias(perf: pd.DataFrame, cfg: dict) -> list:
-    """Forecast model consistently over- or under-predicting."""
-    glm = perf[(perf["model"] == "glm") & (perf["horizon_label"] == cfg["model_bias_horizon"])]
-    if glm.empty or glm["actual"].sum() == 0:
-        return []
-
-    bias = glm["signed_error"].sum() / glm["actual"].sum()
-    if abs(bias) <= cfg["model_bias_threshold"]:
-        return []
-
-    if bias < 0:
-        issue = f"The forecast model has under-estimated claim costs by {abs(bias):.0%} over the past year"
-        impact = "Actual claims may exceed the forecast used in pricing and planning"
-        action = "Build an appropriate buffer into pricing decisions"
-    else:
-        issue = f"The forecast model has over-estimated claim costs by {abs(bias):.0%} over the past year"
-        impact = "Pricing decisions may be based on higher expected claims than observed"
-        action = "Validate model results before using them to reduce rates"
-
-    return [make_alert(
-        rule_id="model_bias",
-        severity="warning",
-        title="Forecast model shows material bias",
-        issue=issue, impact=impact, action=action,
-        category="model",
-        metric_name="forecast_bias",
-        metric_value=bias,
-        requires_action=False,
-    )]
-
-
-ALERT_RULES = [
-    {"id": "settlement_speed", "fn": rule_settlement_speed, "needs": "fact_dev_factors_paid.csv"},
-    {"id": "model_bias", "fn": rule_model_bias, "needs": "fact_model_performance.csv"},
-]
-
-SEVERITY_RANK = {"critical": 1, "warning": 2, "info": 3}
-
-OUTPUT_COLUMNS = [
-    "ALERT_ID", "SEVERITY", "SEVERITY_RANK", "TITLE", "ISSUE", "IMPACT", "ACTION",
-    "ZONE", "CLASS_DESC", "POLICY_TYPE_DESC", "SEGMENT_LABEL", "CATEGORY",
-    "METRIC_NAME", "METRIC_VALUE", "REQUIRES_ACTION", "DETECTED_DATE", "ALERT_RULE_ID",
-]
-
-
-def write_alerts(alerts: list, out_path: Path, cfg: dict) -> None:
-    if not alerts:
-        pd.DataFrame(columns=OUTPUT_COLUMNS).to_csv(out_path, index=False, encoding="utf-8")
-        print(f"  0 portfolio alerts written to {out_path}")
-        return
-
-    df = pd.DataFrame(alerts)
-    df["severity_rank"] = df["severity"].map(SEVERITY_RANK).fillna(9)
-    df["abs_metric"] = df["metric_value"].abs()
-    df = df.sort_values(["severity_rank", "abs_metric"], ascending=[True, False]).head(cfg["max_alerts"])
-    df.columns = [c.upper() for c in df.columns]
-    df["ALERT_ID"] = range(1, len(df) + 1)
-    df["SEGMENT_LABEL"] = "Portfolio"
-    df["DETECTED_DATE"] = cfg["detected_date"]
-    df[OUTPUT_COLUMNS].to_csv(out_path, index=False, encoding="utf-8")
-    print(f"  {len(df)} portfolio alerts written to {out_path}")
-
-
-# ---------------------------------------------------------------------
 # MAIN
 # ---------------------------------------------------------------------
 
@@ -397,17 +264,6 @@ def main():
     expected["RELIABLE_LR"] = (basis.CRED_Z * basis.CLAIMS_L12 / basis.EP_L12.replace(0, np.nan)
                                + (1 - basis.CRED_Z) * basis.CLASS_LR_L12)
     expected.to_csv(facts / "fact_expected_claims.csv", index=False, encoding="utf-8")
-
-    alerts = []
-    for rule in ALERT_RULES:
-        path = facts / rule["needs"]
-        if not path.exists():
-            print(f"  SKIP rule '{rule['id']}': {rule['needs']} not found")
-            continue
-        result = rule["fn"](pd.read_csv(path, encoding="utf-8"), CONFIG)
-        print(f"  Rule '{rule['id']}': {len(result)} alerts")
-        alerts.extend(result)
-    write_alerts(alerts, facts / "fact_alerts.csv", CONFIG)
 
     print("\n" + "=" * 60)
     print("Done.")

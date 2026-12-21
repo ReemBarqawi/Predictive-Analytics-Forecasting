@@ -238,7 +238,7 @@ REPORT_ZONE_FILES = [
     "fact_segment_performance_by_year.csv", "fact_line_segment_performance_by_year.csv",
     "fact_claims_large.csv", "fact_line_claims_large.csv", "fact_safe_zone.csv",
     "fact_policy_pricing_report.csv", "fact_line_policy_report.csv", "fact_earned_premium.csv",
-    "fact_alerts.csv", "fact_optimal_scenarios.csv", "fact_scenario_results.csv",
+    "fact_optimal_scenarios.csv", "fact_scenario_results.csv",
     "fact_alert_basis.csv", "fact_line_alert_basis.csv",
     "fact_claim_report.csv", "fact_line_claim_report.csv"]
 

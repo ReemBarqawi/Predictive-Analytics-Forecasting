@@ -77,7 +77,7 @@ STEPS = {
     "oracle": [(0, "00_extract_oracle.py"), (23, "23_validate_extract.py"), (1, "01_prepare_real.py")] + MODEL_STEPS,
 }
 KEY_TABLES = ["fact_policy", "fact_claim", "fact_earned_premium", "fact_segment_performance",
-              "fact_optimal_scenarios", "fact_alerts", "fact_alerts_official"]
+              "fact_optimal_scenarios", "fact_alerts_official"]
 
 
 def git_commit() -> str:

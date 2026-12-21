@@ -210,8 +210,12 @@ Until `docs/TARGET_CR.md` is built, the target is the existing `[Target Combined
 
 ## 10. What was built (2026-10-26)
 
-**Python:** `pipeline/11_build_alerts.py` writes `fact_alert_basis.csv` (§6) and keeps the two
-portfolio checks in `fact_alerts.csv`. The old policy-year segment rules are gone.
+**Python:** `pipeline/11_build_alerts.py` writes `fact_alert_basis.csv` (§6). The old policy-year segment rules are gone.
+2026-12-21: the two portfolio checks (`fact_alerts.csv`: claims settlement speed, forecast model bias) are removed too.
+No table or page read them; settlement speed read the paid triangle, whose payment dates are not settlement dates
+(from 2014 nearly all paid sits on one calendar diagonal), and both compared with typed thresholds (1%, 15%) on
+mismatched labels, so they never fired. Forecast bias is checked at 2 SE by step 07's validation, claims development
+by step 07's lookback and step 14's warnings.
 
 **Power BI:** table `fact_alert_basis`, related many-to-one to `dim_zone_summary`, `dim_business_class`
 and `dim_product`. Measures in `measures table` → `12 Management Alerts`: `Alert Target CR` (the one
