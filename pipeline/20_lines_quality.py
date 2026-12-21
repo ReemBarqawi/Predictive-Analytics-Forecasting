@@ -40,7 +40,11 @@ import pandas as pd
 
 from settings import S, current_year, premium_after_commission
 
-# Method constants
+# Method constants. INCOMPLETE_DROP and UNMATCHED_LIMIT were kept fixed after a 2026-12-21 trial of 2 SE (the
+# unmatched share against the department's other years, exact binomial; the fall against the class's own year-to-year
+# spread): with a handful of claims per class-year the test cannot see a real gap, and it kept FGA Engineering 2024
+# (3 of 8 claims without a policy) although that year is known to be incomplete. MAX_RATIO and EXTREME_DECADES catch
+# typing and unit errors (orders of magnitude), not noise.
 MAX_TERM_DAYS = 2 * 366
 MAX_RATIO = 100            # gross premium vs total premium
 EXTREME_DECADES = 4        # flagged for checking (kept): over 10,000 x its class's median

@@ -23,7 +23,11 @@ import pandas as pd
 
 from settings import S, current_year
 
-# Method constants: how big a change must be to be reported
+# Method constants: how big a change must be to be reported (a size worth a reader's attention, not a test of noise).
+# Kept fixed after a 2026-12-21 trial of 2 SE per series (robust: median and MAD, leave-one-out): it found new real
+# issues (monthly gaps Dec 2022 - Apr 2023, premium -42% in 2024) but missed the +82%, +89% and +76% growth of 2014,
+# 2016 and 2022, because the wild 2009-2011 years widen every limit, and flagged 0-1 point moves in tiny groups.
+# Report only: nothing else reads these findings.
 GAP_SHARE = 0.25
 JUMP_SHARE = 0.35
 CHANNEL_PTS = 20
