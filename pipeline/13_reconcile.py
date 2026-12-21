@@ -145,11 +145,10 @@ def class_factor(index, book, col):
 
 
 renewal = renewal * class_factor(now.index, "Motor", "REN_FACTOR")
-# 2026-12-15: with [pricing] segment_credibility = "data", step 09 prices each segment on its credibility-blended loss
-# ratio (fact_segment_credibility.csv), each class x policy type keeping its total; the check expects the same
+# Step 09 prices each segment on its credibility-blended loss ratio (fact_segment_credibility.csv), each class x
+# policy type keeping its total; the check expects the same (always since 2026-12-21: the "policies" rule is gone)
 cred_path = F / "fact_segment_credibility.csv"
-cred = (pd.read_csv(cred_path).set_index(SEG) if S.config.get("pricing", {}).get("segment_credibility") == "data"
-        and cred_path.exists() else None)
+cred = pd.read_csv(cred_path).set_index(SEG) if cred_path.exists() else None
 
 
 def cred_factor(index):

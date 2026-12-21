@@ -28,9 +28,9 @@ and new business (fact_new_business.csv / fact_line_new_business.csv), so adding
 prices. Outputs carry BOOK; fact_optimizer_books.csv has one row per book.
 
 Changes in v0.3
-  E. Credibility fallback: segments under min_segment_policies are no longer skipped. They
-     take the price chosen for ZONE x CLASS, else CLASS, and keep their own premium, claims
-     and retention at that price. New columns: credibility_level, decision_source.
+  E. Credibility fallback (removed 2026-12-21): small segments used to borrow a parent group's price under
+     min_segment_policies. Every segment now prices itself on its credibility-blended experience
+     (credibility_blend); credibility_level = "segment", decision_source = its own id.
   F. Floor sensitivity: the portfolio retention floor is re-run at 80/82/85/88%
      -> fact_floor_sensitivity.csv (one row per case x floor).
 
@@ -105,10 +105,10 @@ ASSUMPTIONS = {
     "premium_change_min": None,       # 2026-12-14: price_limits (kept here: the run record is read by position)
     "premium_change_max": None,
     "min_profit_improvement": _o["min_profit_improvement"],
-    # 2026-12-14 trial: [pricing] segment_credibility = "data" blends every segment's experience by credibility
-    # measured from the data (credibility_blend), so no segment is too small to price itself
-    "segment_credibility": _p.get("segment_credibility", "policies"),
-    "min_segment_policies": 1 if _p.get("segment_credibility") == "data" else _o["min_segment_policies"],
+    # 2026-12-21: every segment's experience is blended by credibility measured from the data (credibility_blend), so
+    # no segment is too small to price itself; the old "policies" rule ([optimizer] min_segment_policies, a typed 30)
+    # is gone. Placeholder kept at 1 (no size cut) because the run record is read by position
+    "min_segment_policies": 1,
     "target_combined_ratio": S.config["business"]["target_combined_ratio"],
     # H. [pricing] selection_rule in config.toml; decided for the demo, needs manager review
     "selection_rule": _p.get("selection_rule", "max_profit"),
@@ -149,8 +149,7 @@ def apply_expected_claims(df):
             ult["ULTIMATE_CLAIMS"] = ult["ULTIMATE_CLAIMS"] - ult["RECOVERY_RECEIVED"].fillna(0.0)
     ult = ult.groupby(SEG)[["ULTIMATE_CLAIMS", "WRITTEN_PREMIUM"]].sum()
     lr = (ult["ULTIMATE_CLAIMS"] / ult["WRITTEN_PREMIUM"].replace(0, np.nan)).rename("ULTIMATE_LR").reset_index()
-    if ASSUMPTIONS["segment_credibility"] == "data":
-        lr = credibility_blend(lr, ult, ultimate, int(df["POLICY_YEAR"].max()))
+    lr = credibility_blend(lr, ult, ultimate, int(df["POLICY_YEAR"].max()))
     totals = totals.merge(lr, on=SEG, how="left")
     totals["SCALE"] = (totals["PREMIUM"] * totals["ULTIMATE_LR"] * factor_trend / totals["MODEL"].replace(0, np.nan)).fillna(1.0)
     scale = df[SEG].merge(totals[SEG + ["SCALE"]], on=SEG, how="left")["SCALE"].to_numpy()
@@ -209,7 +208,7 @@ def _hier_credibility(h):
 
 
 def credibility_blend(lr, ult, ultimate_path, yr):
-    """2026-12-15 trial ([pricing] segment_credibility = "data"): hierarchical Buhlmann-Straub credibility, every
+    """2026-12-15: hierarchical Buhlmann-Straub credibility, every
     weight from the data, replacing the 30-policy cut-off (every segment prices itself) and the 1,082-claim standard.
     - Year by year a segment is compared with its class x policy type in the same year (Y = segment loss ratio / class x
       type loss ratio), so market-wide good and bad years (2021, 2023) are not counted as segment noise.
@@ -836,59 +835,17 @@ def portfolio_repair(opt, results, a, floor=None):
     return opt
 
 
-# ------------------------------------------------------------------ CREDIBILITY FALLBACK
-def parent_levels(seg_key):
-    """E. Where a small segment borrows its decision from, most specific first."""
-    zone, cls, _ = seg_key
-    return [("zone x class", {"ZONE": zone, "CLASS_DESC": cls}),
-            ("class", {"CLASS_DESC": cls})]
-
-
-def choose_all_segments(df, case, k, a, parent_cache):
-    """Run every segment on its own policies. Credible segments choose their own price;
-    small segments take the price chosen for their nearest credible parent group and
-    keep their own premium, claims and retention at that price."""
+# ------------------------------------------------------------------ EVERY SEGMENT
+def choose_all_segments(df, case, k, a):
+    """Run every segment on its own policies and let it choose its own price. Its experience is already blended
+    by credibility (credibility_blend), so no segment borrows a parent group's price (2026-12-21)."""
     results, picks = [], []
     for key, g in df.groupby(SEG):
         res = run_segment(g, key, case, k, a)
         results.append(res)
-        if len(g) >= a["min_segment_policies"]:
-            r = pick_optimal(res)
-            r["credibility_level"] = "segment"
-            r["decision_source"] = r["segment_id"]
-            picks.append(r)
-            continue
-        r = None
-        for level, filt in parent_levels(key):
-            mask = np.logical_and.reduce([df[c] == v for c, v in filt.items()])
-            parent = df[mask]
-            if len(parent) < a["min_segment_policies"]:
-                continue
-            pkey = (case, level, tuple(filt.values()))
-            if pkey not in parent_cache:
-                pid = tuple(filt.get(c, "ALL") for c in SEG)
-                parent_cache[pkey] = pick_optimal(run_segment(parent, pid, case, k, a))
-            p = parent_cache[pkey]
-            if p["premium_change"] < -1e-9 and a["selection_rule"] == "reach_target" and not grow_ok(res, p["premium_change"], a):
-                # P1-9: a group's decrease passes on only to a small segment that would earn it on its own figures
-                r = res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0].copy()
-                r["selection_note"] = f"{level} takes a decrease this segment does not earn - holding current price"
-                r["binding_constraint"] = "under target" if r["combined_ratio"] <= a["target_combined_ratio"] else "none feasible"
-                r["credibility_level"] = level
-                r["decision_source"] = p["segment_id"]
-                break
-            r = res.loc[np.isclose(res["premium_change"], p["premium_change"])].iloc[0].copy()
-            r["selection_note"] = f"borrowed from {level} ({len(parent)} policies)"
-            r["binding_constraint"] = p["binding_constraint"]
-            r["credibility_level"] = level
-            r["decision_source"] = p["segment_id"]
-            break
-        if r is None:                       # no credible parent at all
-            r = res.loc[np.isclose(res["premium_change"], 0.0)].iloc[0].copy()
-            r["selection_note"] = "not credible - holding current price"
-            r["binding_constraint"] = "not credible"
-            r["credibility_level"] = "none"
-            r["decision_source"] = ""
+        r = pick_optimal(res)
+        r["credibility_level"] = "segment"
+        r["decision_source"] = r["segment_id"]
         picks.append(r)
     return pd.concat(results, ignore_index=True), pd.DataFrame(picks).reset_index(drop=True)
 
@@ -978,8 +935,6 @@ def decrease_check_segment(g, a, nb0, sid=""):
 def decrease_check(df, a, book):
     rows = []
     for key, g in df.groupby(SEG):
-        if len(g) < a["min_segment_policies"]:
-            continue                                  # small segments take their group's price
         rows.append({"BOOK": book, **dict(zip(SEG, key)), "segment_id": " | ".join(key), "policies": len(g),
                      **decrease_check_segment(g, a, new_business_for(g, a), " | ".join(key))})
     return rows
@@ -1072,10 +1027,7 @@ def price_limits(df, a, step):
     k_lo, k_hi = min(a["sensitivity_cases"].values()), max(a["sensitivity_cases"].values())
     rel = a["floor_basis"] == "relative"
     top = winback = pays = 0.0
-    data_cred = a.get("segment_credibility") == "data"     # by class x type: what the data can tell apart, no size cut
-    for _, g in df.groupby(CRED_COLLECTIVE if data_cred else SEG):
-        if not data_cred and len(g) < a["min_segment_policies"]:
-            continue
+    for _, g in df.groupby(CRED_COLLECTIVE):                # by class x type: what the data can tell apart, no size cut
         e, rp, p0 = g["EXPOSURE_YEARS"].values, g["risk_pct"].values, g["p0"].values
         kept0, book = (e * p0).sum(), e.sum()
 
@@ -1115,18 +1067,11 @@ def run_book(a, book, path, renewal_path, nb_path, experience):
         print(f"  case {case:5s} {k:.2f}% of renewers lost at +10% (slope {effective_k(k, p0_avg, a):.2f} at "
               f"{p0_avg:.1%} renewal): implied arc elasticity at +10% = {implied_arc_elasticity(k, a, p0_avg):.2f}")
 
-    # A. coverage of the credibility rule
-    sizes = df.groupby(SEG).size()
-    kept_keys = sizes[sizes >= a["min_segment_policies"]].index
-    covered = df.set_index(SEG).loc[kept_keys, "base_premium"].sum()
-    print(f"Segments: {len(sizes)} total, {len(kept_keys)} credible on their own "
-          f"(>= {a['min_segment_policies']} policies) covering "
-          f"{covered / df['base_premium'].sum():.0%} of premium; the rest borrow from a parent group")
+    print(f"Segments: {df.groupby(SEG).ngroups}, each priced on its own credibility-blended experience")
 
     all_res, all_opt, all_floor = [], [], []
-    parent_cache = {}
     for case, k in a["sensitivity_cases"].items():
-        case_res, picks = choose_all_segments(df, case, k, a, parent_cache)
+        case_res, picks = choose_all_segments(df, case, k, a)
         all_floor += floor_sensitivity(picks, case_res, case, a)
         opt = portfolio_repair(picks, case_res, a)
         all_res.append(case_res)
@@ -1209,7 +1154,7 @@ def main():
     left_out = ("selection_rule", "new_business", "renewal_path", "renewal_source",
                 "renewal_premium_basis", "renewal_alignment", "motor_renewal_alignment",
                 "nochange_basis", "forecast_alignment", "forecast_alignment_all",
-                "allow_decreases", "decrease_headroom", "nb_price_reaction", "segment_credibility")
+                "allow_decreases", "decrease_headroom", "nb_price_reaction")
     run = pd.DataFrame([{**{k: str(v) for k, v in a.items()
                             if k not in left_out and k not in added},
                          "policy_year": yr, "run_ts": pd.Timestamp.now(),

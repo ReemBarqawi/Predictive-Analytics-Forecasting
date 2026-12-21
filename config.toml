@@ -91,14 +91,11 @@ windows = "data"
 #                  bias-corrected trend factor from the forecast backtest
 #   "model"      = the GLM's expected claims as they are
 expected_claims = "experience"
-# 2026-12-15 [DEMO DEFAULT, manager to review]: how much a segment's own claims experience counts in its price.
-#   "data"     = hierarchical Buhlmann-Straub credibility (step 09 credibility_blend): every weight from the data
-#                (year-to-year noise against real differences, market-wide years removed, young years weighted by how
-#                developed they are); a zone factor, then the segment; every segment prices itself.
-#                Per segment in fact_segment_credibility.csv.
-#   "policies" = the old rule: under [optimizer] min_segment_policies a segment borrows its parent group's price,
-#                above it its own experience counts in full
-segment_credibility = "data"
+# How much a segment's own claims experience counts in its price: hierarchical Buhlmann-Straub credibility (step 09
+# credibility_blend), every weight from the data (year-to-year noise against real differences, market-wide years
+# removed, young years weighted by how developed they are); a zone factor, then the segment; every segment prices
+# itself. Per segment in fact_segment_credibility.csv. 2026-12-21: segment_credibility removed with its old
+# "policies" option ([optimizer] min_segment_policies = 30: smaller segments borrowed a parent group's price).
 # Rating-factor levels in the pricing GLMs (steps 02, 03, 04; pipeline/glm_encoder.py), 2026-12-17:
 #   "data"   = a level keeps its own factor when it has at least one claim, and each factor is weighed by its own noise
 #              (empirical Bayes: Z = spread / (spread + standard error^2), the rest goes to the commonest level)
@@ -200,7 +197,6 @@ floor_sensitivity = [0.89, 0.91, 0.94, 0.96]   # relative floors compared in fac
 # floor lets a price lose; the What-If range, -39%) and the cut past which no cut pays in the high case (-1% today).
 grid_step = 0.01
 min_profit_improvement = 0.0
-min_segment_policies = 30     # only with [pricing] segment_credibility = "policies": smaller segments borrow a parent price
 
 [optimizer.sensitivity_cases]
 # 2026-12-14: % of renewing customers lost when the price rises 10% (bigger = more price sensitive). Fallback when

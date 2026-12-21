@@ -39,7 +39,6 @@ ref table fact_claim
 ref table dim_zone_summary
 ref table 'measures table'
 ref table dim_metric
-ref table 'Full Cred Standard'
 ref table 'Best Scenario Toggle'
 ref table 'Toggle Repricing'
 ref table 'Toggle Bonus Malus'

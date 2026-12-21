@@ -76,8 +76,7 @@ out = pd.DataFrame([{
     "TARGET_COMBINED_RATIO": S.config["business"]["target_combined_ratio"],
     # 2026-12-15: credibility is measured from the data (pipeline/credibility.py); the report reads each book's K from
     # fact_alert_basis[CRED_K]. Two levels: High / Low at 0.5, so both bands hold the same value (no Medium).
-    # FULL_STANDARD_CLAIMS stays empty (the classical 1,082 standard is gone; the column is kept for the model).
-    "FULL_STANDARD_CLAIMS": None,
+    # FULL_STANDARD_CLAIMS removed 2026-12-21 with the model's Full Cred Standard table (the 1,082 standard is gone).
     "RELIABILITY_HIGH": cred.HIGH,
     "RELIABILITY_LOW": cred.HIGH,
     "ANNUAL_GROWTH_DEFAULT": S.config["forecast"]["annual_growth_default"],

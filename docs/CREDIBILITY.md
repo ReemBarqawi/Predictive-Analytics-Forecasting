@@ -16,8 +16,8 @@ different rules answer it:
 |---|---|---|
 | Steps 01, 05, 06: segment tables, safe zone, levers | Full ≥ 30 claims, Partial ≥ 10 | Too loose: 25 of 34 synthetic segments are "Full". |
 | Steps 03, 04: pure premium, backtest | Full ≥ 300 policies, Partial ≥ 50 | Counts policies, but reliability comes from claims and exposure. |
-| Step 09: optimizer | ≥ 30 policies, else borrow from the parent segment | A minimum size to simulate, not a credibility rule. |
-| Power BI | `Full Cred Standard` what-if = 1,082 claims | Disconnected from everything else. |
+| Step 09: optimizer | ≥ 30 policies, else borrow from the parent segment | A minimum size to simulate, not a credibility rule. **Removed 2026-12-21:** every segment prices itself on its credibility-blended experience. |
+| Power BI | `Full Cred Standard` what-if = 1,082 claims | Disconnected from everything else. **Deleted 2026-12-21.** |
 
 Pass/fail flags also cause two problems:
 - **A cliff edge:** a segment with 29 claims and one with 31 are treated completely differently.

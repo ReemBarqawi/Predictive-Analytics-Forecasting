@@ -42,10 +42,12 @@ table 'measures table'
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
+	/// How much the selection's own experience counts against its class: premium / (premium + K), K measured from the data by step 11 (Buhlmann-Straub). Two levels: High from 0.5 (dim_report_window[RELIABILITY_HIGH]).
 	measure 'Credibility Z' =
-			
-			VAR n = [Ultimate Claim Count]
-			RETURN MIN(1, SQRT(DIVIDE(n, 'Full Cred Standard'[Full Cred Standard Value])))
+			-- 2026-12-15: Buhlmann-Straub weight measured from the data: written premium / (premium + K), K = the book's from step 11 (fact_alert_basis[CRED_K], segment against its class). Was MIN(1, SQRT(claims / 1,082 slider)).
+			VAR p = [Written Premium]
+			VAR k = MAX ( fact_alert_basis[CRED_K] )
+			RETURN IF ( NOT ISBLANK ( p ) && NOT ISBLANK ( k ) && k > 0, DIVIDE ( p, p + k ) )
 		displayFolder: 02 Credibility
 		lineageTag: 55968afb-691a-4024-81c4-fc00779edb76
 
@@ -3868,11 +3870,12 @@ table 'measures table'
 		displayFolder: 13 Performance Grid
 		lineageTag: 906a2b37-7655-46f6-bc00-7eab45479a41
 
-	/// High, Medium or Low: how many current-year claims the expected result rests on (credibility against the full standard; limits from dim_report_window). Used by the matrix colour and the detail card.
+	/// High or Low (2026-12-15): High when the current year's own experience counts at least as much as its class's (premium / (premium + K), K measured from the data; 0.5 from dim_report_window). Used by the matrix colour and the detail card.
 	measure 'Exp Reliability' =
-			VAR n = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Ultimate Claim Count], dim_policy_year[POLICY_YEAR] = y ) ) )
-			VAR z = MIN ( 1, SQRT ( DIVIDE ( MAX ( n, 0 ), 'Full Cred Standard'[Full Cred Standard Value] ) ) )
-			RETURN IF ( [Exp Premium] > 0, SWITCH ( TRUE (), z >= MAX ( dim_report_window[RELIABILITY_HIGH] ), "High", z >= MAX ( dim_report_window[RELIABILITY_LOW] ), "Medium", "Low" ) )
+			VAR p = SUMX ( VALUES ( dim_business_class[CLASS_DESC] ), VAR y = [Today Year] RETURN IF ( NOT ISBLANK ( y ), CALCULATE ( [Written Premium], dim_policy_year[POLICY_YEAR] = y ) ) )
+			VAR k = MAX ( fact_alert_basis[CRED_K] )
+			VAR z = IF ( NOT ISBLANK ( k ) && k > 0, DIVIDE ( MAX ( p, 0 ), MAX ( p, 0 ) + k ) )
+			RETURN IF ( [Exp Premium] > 0, IF ( z >= MAX ( dim_report_window[RELIABILITY_HIGH] ), "High", "Low" ) )
 		displayFolder: 13 Performance Grid
 		lineageTag: 8b6fd0d6-f60b-47c0-9822-a9cf86e86d2f
 

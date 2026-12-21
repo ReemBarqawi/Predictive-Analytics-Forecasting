@@ -110,7 +110,7 @@ manager sets it (`docs/MANAGER_DECISION_PACK.md`). Later they move to APEX, set 
 |---|---|---|
 | What-If sliders (`WI *` tables) | Commission and new business −100% to +100%, admin −50% to +100%, frequency −50% to +50%, inflation −20% to +50% | Ranges are product design; check they cover the optimizer grid |
 | `Plan New Business Growth` | −30% to +30% | |
-| `Full Cred Standard` | 100 to 1500 in steps of 50 | Default 1082 from `[credibility]` |
+| `Full Cred Standard` | Deleted 2026-12-21 (nothing read it since 2026-12-15) | |
 | `SZ Price Change`, `SZ Claims Change` | Map in steps of 5% | Display grid |
 | `PTP Levers.tmdl:28` | Text "1.05x pure premium" | **Defect:** does not follow `[optimizer] target_margin`; build the text from the setting |
 | `PTP_Timeline` | Milestones at months 0 / 3 / 6 / 9 / 12 | Product design (Path to Profitability horizons) |
@@ -178,7 +178,7 @@ three groups, plus the values that never go on the settings page (§7.4).
 |---|---|
 | **Targets and costs** (per department) | `target_combined_ratio`, `premium_basis`, `include_admin`, `admin_expense_rate`, `risk_margin_rate`, `[optimizer] target_margin`, `tech_tolerance` |
 | **Pricing method** | `expected_claims`, `selection_rule`, `allow_decreases`, `decrease_headroom`, `use_gender`, `use_nationality` (2026-12-14: `decrease_check_max_k` and `premium_change_min` / `max` removed, from the data) |
-| **Customer reaction and renewals** (per department) | `sensitivity_cases` low / base / high (2026-12-14: `baseline_renewal` removed, the company's measured rate is the fallback), `risk_gamma`, `nb_price_reaction`, `floor_basis`, `retention_floor`, `portfolio_retention_floor`, `floor_sensitivity`, `renewal_premium_basis`, `nochange_basis`, `min_segment_policies` (2026-12-15: only with `[pricing] segment_credibility = "policies"`; the default "data" weighs each segment by credibility measured from the data) |
+| **Customer reaction and renewals** (per department) | `sensitivity_cases` low / base / high (2026-12-14: `baseline_renewal` removed, the company's measured rate is the fallback), `risk_gamma`, `nb_price_reaction`, `floor_basis`, `retention_floor`, `portfolio_retention_floor`, `floor_sensitivity`, `renewal_premium_basis`, `nochange_basis` |
 | **Credibility** | `[credibility]` all values |
 | **Claims** | `[claims] basis`, `[prepare] ultimate_method`, `[large_claims]` (quantiles, windows, per-line overrides), `[lines] benchmark_loss_ratio`, `high_severity_claim` per department |
 | **Report wording and thresholds** | `[report_tiers]`, `[forecast] annual_growth_default`, `holidays` on/off |
@@ -198,8 +198,7 @@ the APEX settings view.
 | Already read through `dim_report_window` | Still typed into Power BI: move to the settings view |
 |---|---|
 | `TARGET_COMBINED_RATIO`, `PREMIUM_BASIS`, `INCLUDE_ADMIN`, `CLAIMS_BASIS` | `PTP Levers.tmdl:28` "1.05x pure premium" → build from `target_margin` |
-| `FULL_STANDARD_CLAIMS` (slider default), `RELIABILITY_HIGH` / `LOW` | `measures table.tmdl:1701` PROFIT UP / DOWN at ±0.5 → new setting (e.g. `[report_tiers] profit_badge`) |
-| `REPRICE_CAP`, `UW_SEVERITY_REDUCTION`, `GLIDE_UW_SHARE_MONTH_9` | Price reaction case names and floors shown on cards, if shown as text (check when building APEX) |
+| `RELIABILITY_HIGH` / `LOW` (`FULL_STANDARD_CLAIMS` removed 2026-12-21) | `measures table.tmdl:1701` PROFIT UP / DOWN at ±0.5 → new setting (e.g. `[report_tiers] profit_badge`) |
 | `REPRICE_*`, `BM_*`, `UW_*`, `CM_*`, `HIGH_SEVERITY_CLAIM` (wording tiers) | |
 | `ANNUAL_GROWTH_DEFAULT` | |
 | `AS_OF_DATE`, `REPORT_YEARS`, `YEAR_BASIS`, `YEAR_BASIS_STATUS`, `METHOD_REVIEW_STATUS`, `EXPECTED_CLAIMS` | |
@@ -211,7 +210,7 @@ stay pipeline outputs, not settings.
 
 Product design and display, the same for every company:
 
-- What-If slider ranges (`WI *` tables, `Plan New Business Growth`, `Full Cred Standard` 100–1500).
+- What-If slider ranges (`WI *` tables, `Plan New Business Growth`).
   Its default comes from APEX (§7.2); only the range is fixed.
 - Safe Zone map step of 5% (`SZ Price Change`, `SZ Claims Change`).
 - `PTP_Timeline` milestones at months 0 / 3 / 6 / 9 / 12.
