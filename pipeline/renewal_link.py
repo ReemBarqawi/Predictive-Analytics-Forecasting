@@ -25,10 +25,14 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-# Method constants. The window: earlier starts are early renewals (3-9 points, 2026-11-10 gap check);
-# later ones are customers who came back, not renewals.
-RENEW_BEFORE_DAYS = 30
-RENEW_AFTER_DAYS = 60
+from settings import S
+
+# The window is the company's definition of a renewal ([business] renewal_early_days / renewal_late_days, APEX
+# later): the data cannot settle it (2026-12-21: the gap between a car's covers peaks at 0 days and fades smoothly
+# to about a year, with no break between a late renewal and a customer who came back).
+_BUSINESS = S.config.get("business", {})
+RENEW_BEFORE_DAYS = int(_BUSINESS.get("renewal_early_days", 30))
+RENEW_AFTER_DAYS = int(_BUSINESS.get("renewal_late_days", 60))
 # Whole-year ages taken at each cover start, about a year apart: the same person is 0, 1 or 2 years older.
 OWNER_AGE_STEP = (0, 2)
 

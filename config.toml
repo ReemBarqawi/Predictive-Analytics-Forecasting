@@ -147,6 +147,13 @@ include_admin = false
 admin_expense_rate = 0.10     # admin expense as share of premium (used only when include_admin = true)
 risk_margin_rate   = 0.05     # prudence loading on expected claims (break-even)
 target_combined_ratio = 0.95  # [decision 1] the one target: optimizer and the report's default
+# The company's renewal window (pipeline/renewal_link.py, steps 17 and 24, the Forecast page's renewals split): a cover
+# counts as a renewal when the same car and owner (other lines: the same client in the class) is insured again from
+# renewal_early_days before to renewal_late_days after the old cover ends; later = new business. A company definition,
+# not something the data can settle: measured 2026-12-21 on 972,723 same-car re-covers, the gap peaks sharply at 0 days
+# and then fades smoothly to about a year, with no break between "renewed late" and "came back". APEX later.
+renewal_early_days = 30
+renewal_late_days  = 60
 
 [credibility]
 # 2026-12-15: every credibility weight is measured from the data (pipeline/credibility.py, Buhlmann-Straub; the other

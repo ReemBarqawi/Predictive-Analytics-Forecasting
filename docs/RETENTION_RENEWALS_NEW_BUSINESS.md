@@ -57,7 +57,9 @@ Source columns: step 09 writes `book_policy_count` (distinct `POLICY_NO` per seg
 ### Renewal
 - **Manager's definition (2026-12-01):** the same policy renewed. A customer insuring a new car is new business.
 - **What the data allows today (P1-26, `pipeline/renewal_link.py`):** a **policy** renews when one of its cars
-  (chassis number) is insured again **by the same owner** from 30 days before to 60 days after its cover ends. The
+  (chassis number) is insured again **by the same owner** from 30 days before to 60 days after its cover ends (the
+  company's window, `config.toml [business] renewal_early_days / renewal_late_days`, APEX later; 2026-12-21: the data
+  cannot set it, as the gap between a car's covers fades smoothly to about a year with no break). The
   owner is matched by the customer's age, which must step by 0-2 years between the two covers (93.4% of same-car
   links do; the other 6.6% are sold cars, so new business). A fleet counts as one policy. Step 17 (rates), the
   Forecast page's split (premium_drivers) and step 09 (new-business premium per policy) all use this one rule. The policy number cannot be used: it changes at renewal (the 2023 move from
