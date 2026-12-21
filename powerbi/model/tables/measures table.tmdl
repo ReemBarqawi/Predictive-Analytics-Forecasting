@@ -3557,12 +3557,32 @@ table 'measures table'
 		displayFolder: 01 Base Measures
 		lineageTag: 8766fb79-e612-40c8-b2f6-b744aa88e2e9
 
-	/// Note under the Forecast cards: last year is shown with large claims spread; last year as it happened. Follows the window and slicers. Blank when it makes no difference.
+	/// Yellow bar of the forecast page: says last year is shown with large claims spread over several years (always, as long as there are last-year claims). Adds last year as it happened when the spread moved last year's loss ratio unusually for the selection: more than 2 SE (of a new year) from how much it moved in the earlier complete years, the product's 2 SE rule; with fewer than 3 earlier years, when the two loss ratios differ at x.xx%. 2026-12-21: replaces a fixed 50,000 SAR.
 	measure 'FC Large Claims Note' =
 			VAR L = [Claims Cost Last Year With Large]
+			VAR X = [Claims Cost Last Year]
 			VAR PL = [Premium Last Year]
-			RETURN IF ( NOT ISBLANK ( L ) && ABS ( L - [Claims Cost Last Year] ) >= 5E4,
-			    "Last year is shown with large claims spread over several years. As it happened: claims " & FORMAT ( L / 1E6, IF ( L < 1E7, "#,0.00", "#,0.00" ) ) & "M, loss ratio " & FORMAT ( DIVIDE ( L, PL ), "0.00%" ) & "." )
+			VAR cy = [Current Year]
+			-- each earlier complete year: loss ratio points the spread moved (as happened - as shown) / premium
+			VAR Segs = FILTER ( ALL ( fact_forecast_seasonal[SEGMENT_ID] ), [Forecast Segment In Scope] )
+			VAR A = SELECTCOLUMNS ( CALCULATETABLE ( fact_forecast_seasonal, fact_forecast_seasonal[PERIOD_TYPE] = "actual", REMOVEFILTERS ( fact_forecast_seasonal ), TREATAS ( Segs, fact_forecast_seasonal[SEGMENT_ID] ) ),
+			    "Y", YEAR ( fact_forecast_seasonal[MONTH_DATE] ), "M", fact_forecast_seasonal[MONTH_DATE],
+			    "W", fact_forecast_seasonal[FORECAST_CLAIMS], "X", fact_forecast_seasonal[CLAIMS_EX_LARGE], "P", fact_forecast_seasonal[FORECAST_PREMIUM] )
+			VAR ly = MAXX ( FILTER ( A, [Y] <= cy ), [Y] )
+			VAR T = ADDCOLUMNS ( DISTINCT ( SELECTCOLUMNS ( A, "Y", [Y] ) ),
+			    "W", VAR y = [Y] RETURN SUMX ( FILTER ( A, [Y] = y ), [W] ),
+			    "X", VAR y = [Y] RETURN SUMX ( FILTER ( A, [Y] = y ), [X] ),
+			    "P", VAR y = [Y] RETURN SUMX ( FILTER ( A, [Y] = y ), [P] ),
+			    "Mo", VAR y = [Y] RETURN COUNTROWS ( DISTINCT ( SELECTCOLUMNS ( FILTER ( A, [Y] = y ), "m", [M] ) ) ) )
+			VAR Prior = ADDCOLUMNS ( FILTER ( T, [Y] < ly && [Mo] = 12 && [P] > 0 ), "D", ( [W] - [X] ) / [P] )
+			VAR n = COUNTROWS ( Prior ) + 0
+			VAR Moved = DIVIDE ( L - X, PL )
+			VAR Unusual = IF ( n >= 3,
+			    ABS ( Moved - AVERAGEX ( Prior, [D] ) ) > 2 * STDEVX.S ( Prior, [D] ) * SQRT ( 1 + 1 / n ),
+			    ROUND ( DIVIDE ( L, PL ), 4 ) <> ROUND ( DIVIDE ( X, PL ), 4 ) )
+			RETURN IF ( ISBLANK ( L ), "",
+			    "Last year is shown with large claims spread over several years."
+			        & IF ( Unusual, " Its large claims were unusual: as it happened, claims " & FORMAT ( L / 1E6, "#,0.00" ) & "M, loss ratio " & FORMAT ( DIVIDE ( L, PL ), "0.00%" ) & "." ) )
 		displayFolder: 03 Forecast\Cards
 		lineageTag: 867f94dd-8839-4ad3-9f4e-b9abc53866be
 
