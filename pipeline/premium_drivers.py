@@ -26,7 +26,9 @@ from settings import S
 
 SEG = ["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"]
 # Plan B2 (method constant): a sales channel (SOURCE_DESC) is forecast on its own when it brought at
-# least this share of new business in the 12 months before the origin; smaller ones are grouped.
+# least this share of new business in the 12 months before the origin; smaller ones are grouped. A display grouping,
+# not a noise test: 2026-12-21 on Oracle the channels hold 84%, 15% and 1% of 2024 premium (Brokers, Direct, Agent),
+# so any share from 2% to 15% gives the same split.
 CHANNEL_MIN_SHARE = 0.05
 
 

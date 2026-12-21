@@ -62,7 +62,11 @@ def _blend(own: pd.Series, se: pd.Series, pooled: pd.Series) -> tuple[pd.Series,
     v = d * d + se.fillna(0.0) ** 2
     z = (d * d / v.where(v > 0)).fillna(0.0)
     return pooled + z * d, float(z.mean())
-RECONCILE_TOLERANCE = 0.10      # a class's triangle total must be within this of its claims in the extract
+# Method constant: a class's triangle total must be within this of its claims in the extract. A data check, not a
+# noise test (there are too few classes to measure a spread). 2026-12-21 on Oracle: the classes that agree are within
+# 0-9% (cost) and 0-9% (count); the two that do not are 65% and 164% out, so any tolerance from 10% to 64% gives the
+# same patterns.
+RECONCILE_TOLERANCE = 0.10
 TRIANGLES = {"COST": ("lines_claims_dev_incurred", "INCURRED_CHANGE"),
              "COUNT": ("lines_claims_dev_reported", "CLAIMS_REPORTED")}
 KEY = ["DEPARTMENT", "CLASS_DESC", "ZONE", "POLICY_TYPE_DESC", "POLICY_YEAR"]
