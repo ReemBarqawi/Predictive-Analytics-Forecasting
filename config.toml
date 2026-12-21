@@ -101,6 +101,11 @@ expected_claims = "experience"
 #              (empirical Bayes: Z = spread / (spread + standard error^2), the rest goes to the commonest level)
 #   "counts" = the old rules: fewer than 30 rows -> "Other", fewer than 30 claims -> priced as the commonest level
 glm_levels = "data"
+# Which method splits each segment's claims between its policies, per book (step 04, pipeline/book_method.py,
+# docs/PRICING_METHOD_TEST.md, 2026-12-21). Every book is tested by default ("auto"): a GLM when it splits better than
+# the flat split (motor: by car-years; other lines: by premium) by more than its standard error, else flat. Force a
+# book only to override the test: method = { Motor = "auto", FGA = "flat" }; fact_book_method.csv still shows the test.
+method = {}
 # How the optimizer picks a price.
 #   "reach_target" = smallest increase that reaches the target within the retention floor; no increase
 #                    when already under target; the highest the floor allows when it cannot be reached

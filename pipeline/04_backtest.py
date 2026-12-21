@@ -28,6 +28,9 @@ Outputs
   outputs/backtest_report.md
       Per-horizon summary of GLM vs naive at portfolio level and for
       Full-credibility segments.
+  02_facts/fact_book_method.csv
+      Which method prices each book, motor and each other-lines department: GLM or the flat split
+      (pipeline/book_method.py, docs/PRICING_METHOD_TEST.md). Motor priced flat -> strength 0 in fact_glm_strength.csv
 
 Runtime: ~5-10 minutes on the synthetic dataset (19 cutoffs × 2 GLM fits each).
 """
@@ -329,104 +332,19 @@ def predict_glm_window(
 
 
 # =========================================================================
-# Plan H2: policy-level out-of-time test
+# Plan H2: policy-level out-of-time test (pipeline/policy_test.py, shared with pipeline/book_method.py)
 # =========================================================================
-# Pricing takes each segment's level from reserving (step 09) and the GLM only decides how it is shared
-# between the segment's policies. So the test gives every model the segment's actual total and scores how
-# it shares it out, policy by policy, against a segment-only model that shares it by car-years alone.
-# Method constants: the horizon tested, the Tweedie power for the cost deviance, the number of lift bands.
-POLICY_TEST_HORIZON = "12m"
-TWEEDIE_POWER = 1.5
-LIFT_BANDS = 10
-# Plan H4: relativity strengths tested (prediction = segment level x GLM relativity ** strength)
-STRENGTHS = tuple(round(a, 2) for a in np.arange(0.0, 1.01, 0.1))
-
-
-def _poisson_dev(y: np.ndarray, mu: np.ndarray) -> float:
-    mu = np.maximum(mu, 1e-12)
-    term = np.where(y > 0, y * np.log(np.where(y > 0, y, 1.0) / mu), 0.0)
-    return float(2.0 * np.sum(term - (y - mu)))
-
-
-def _tweedie_dev(y: np.ndarray, mu: np.ndarray, p: float = TWEEDIE_POWER) -> float:
-    mu = np.maximum(mu, 1e-12)
-    return float(2.0 * np.sum(y ** (2 - p) / ((1 - p) * (2 - p)) - y * mu ** (1 - p) / (1 - p)
-                              + mu ** (2 - p) / (2 - p)))
-
-
-def _gini(rate: np.ndarray, expo: np.ndarray, actual: np.ndarray) -> float:
-    """Exposure-weighted Gini: policies from lowest to highest predicted rate, share of actual cost
-    against share of car-years. 0 = no better than random; larger = better separation."""
-    order = np.argsort(rate, kind="stable")
-    x = np.concatenate([[0.0], np.cumsum(expo[order]) / expo.sum()])
-    y = np.concatenate([[0.0], np.cumsum(actual[order]) / max(actual.sum(), 1e-12)])
-    return float(1.0 - 2.0 * np.trapezoid(y, x))
-
-
-def _lift(rate: np.ndarray, expo: np.ndarray, actual: np.ndarray) -> float:
-    """Actual cost per car-year of the highest-rated band over the lowest (bands of equal car-years)."""
-    order = np.argsort(rate, kind="stable")
-    band = np.minimum((np.cumsum(expo[order]) / expo.sum() * LIFT_BANDS).astype(int), LIFT_BANDS - 1)
-    e, a = np.bincount(band, expo[order], LIFT_BANDS), np.bincount(band, actual[order], LIFT_BANDS)
-    lo, hi = a[0] / e[0] if e[0] > 0 else np.nan, a[-1] / e[-1] if e[-1] > 0 else np.nan
-    return float(hi / lo) if lo and lo > 0 else np.nan
-
-
-def policy_test(pred: pd.DataFrame, claims: pd.DataFrame, T: pd.Timestamp, T_end: pd.Timestamp) -> dict:
-    """One cut-off of the policy-level test (see above): deviance of claim counts (Poisson) and cost
-    (Tweedie), the GLM's over the segment-only model's (below 1 = the GLM ranks better), plus Gini and
-    top-to-bottom lift of cost per car-year for both."""
-    w = claims[(claims["ACC_DATE"] > T) & (claims["ACC_DATE"] <= T_end)]
-    act = w.groupby(["POLICY_NO", "POLICY_YEAR"]).agg(N=("CLM_NO", "size"), COST=("ULTIMATE_CLAIM", "sum"))
-    m = pred.merge(act.reset_index(), on=["POLICY_NO", "POLICY_YEAR"], how="left").fillna({"N": 0, "COST": 0})
-    seg = m.groupby(["ZONE", "CLASS_DESC", "POLICY_TYPE_DESC"], dropna=False).ngroup().to_numpy()
-    e = m["CAR_YEARS_IN_WINDOW"].to_numpy(dtype=float)
-
-    def share(weights: np.ndarray, total: np.ndarray) -> np.ndarray:
-        """Each segment's actual total, shared out in proportion to `weights`."""
-        wsum, tsum = np.bincount(seg, weights), np.bincount(seg, total)
-        return weights * np.divide(tsum, wsum, out=np.zeros_like(tsum), where=wsum > 0)[seg]
-
-    out = {"cutoff_date": T, "policies": len(m), "claims": int(m["N"].sum())}
-    strength = {a: 0.0 for a in STRENGTHS}
-    for target, col, pred_col, dev in (("count", "N", "predicted_count", _poisson_dev),
-                                       ("cost", "COST", "predicted_cost", _tweedie_dev)):
-        y = m[col].to_numpy(dtype=float)
-        rate = m[pred_col].to_numpy(dtype=float) / np.maximum(e, 1e-12)
-        glm, base = share(m[pred_col].to_numpy(dtype=float), y), share(e, y)
-        base_dev = max(dev(y, base), 1e-12)
-        out[f"{target}_deviance_ratio"] = dev(y, glm) / base_dev
-        # Plan H4: the GLM's relativities raised to a strength a (0 = segment-only, 1 = as fitted)
-        for a in STRENGTHS:
-            strength[a] += dev(y, share(e * np.maximum(rate, 1e-12) ** a, y)) / base_dev / 2
-        if target == "cost":
-            rate_glm, rate_base = glm / np.maximum(e, 1e-12), base / np.maximum(e, 1e-12)
-            out.update(gini_glm=_gini(rate_glm, e, y), gini_segment=_gini(rate_base, e, y),
-                       lift_glm=_lift(rate_glm, e, y), lift_segment=_lift(rate_base, e, y))
-    out["error"] = (out["count_deviance_ratio"] + out["cost_deviance_ratio"]) / 2
-    out.update({f"error_strength_{a:.2f}": v for a, v in strength.items()})
-    return out
-
-
-def strength_columns(t: pd.DataFrame) -> dict[float, np.ndarray]:
-    return {a: t[f"error_strength_{a:.2f}"].to_numpy() for a in STRENGTHS if f"error_strength_{a:.2f}" in t}
+from policy_test import POLICY_TEST_HORIZON, STRENGTHS, policy_test, strength_columns, choose_strength
+import policy_test as ptest           # TWEEDIE_POWER: set from the data in main()
+import book_method                    # which method prices each book (docs/PRICING_METHOD_TEST.md)
 
 
 def select_strength(t: pd.DataFrame) -> tuple[float, pd.DataFrame]:
-    """Plan H4: how strongly the GLM's relativities apply. The fitted GLM (strength 1) is kept unless another
-    strength beats it, cut-off by cut-off, by more than the standard error of the difference."""
-    errs = strength_columns(t)
-    mean = {a: e.mean() for a, e in errs.items()}
-    best = min(mean, key=mean.get)
-    d = errs[1.0] - errs[best]
-    se = d.std(ddof=1) / np.sqrt(len(d)) if len(d) > 1 else np.inf
-    chosen = best if d.mean() > se else 1.0
-    table = pd.DataFrame({"STRENGTH": list(mean), "ERROR": list(mean.values()),
-                          "STD_ERROR": [e.std(ddof=1) / np.sqrt(len(e)) for e in errs.values()],
-                          "N_CUTOFFS": len(t), "CHOSEN": [a == chosen for a in mean]})
+    """Plan H4: how strongly the GLM's relativities apply (policy_test.choose_strength), logged."""
+    chosen, table, f = choose_strength(t)
     _log("relativity strength (policy-level deviance vs segment-only): "
-         + ", ".join(f"{a:.2f} {v:.4f}" for a, v in mean.items())
-         + f" -> {chosen:.2f} (best {best:.2f}; gain on 1.00 {d.mean():.4f} ±{se:.4f})")
+         + ", ".join(f"{a:.2f} {v:.4f}" for a, v in f["mean"].items())
+         + f" -> {chosen:.2f} (best {f['best']:.2f}; gain on 1.00 {f['gain']:.4f} ±{f['se']:.4f})")
     return chosen, table
 
 
@@ -934,6 +852,14 @@ def main():
     cutoffs = build_cutoffs(claims)
     _log(f"Scheduled {len(cutoffs)} cutoffs: {cutoffs[0].date()} → {cutoffs[-1].date()}")
 
+    # The cost deviance's Tweedie power, from the severity GLM on all history known at the latest cut-off
+    # (pipeline/policy_test.py holds it, so the other lines' method test uses the same rule: book_method.py)
+    _, sev = train_at_cutoff(policies, claims, cutoffs[-1])
+    ptest.TWEEDIE_POWER = ptest.tweedie_power(sev)
+    shape = 1.0 / float(sev["result"].scale) if sev else float("nan")
+    _log(f"Tweedie power of the cost deviance: {ptest.TWEEDIE_POWER:.3f} (severity Gamma shape {shape:.3f} at "
+         f"{cutoffs[-1].date()})" if sev else "Tweedie power: no severity fit, 1.5 used")
+
     window = select_window(policies, claims, cutoffs)
     main_errors = select_factors(policies, claims, cutoffs, window)
     select_form(policies, claims, cutoffs, window, main_errors)
@@ -948,6 +874,16 @@ def main():
     latest = final.sort_values("cutoff_date").tail(WINDOW_TEST_CUTOFFS)
     # Plan H4: relativity strength, chosen on the same latest cut-offs; steps 03 and 09 apply it
     strength, strength_table = select_strength(latest)
+    # Which method prices each book (pipeline/book_method.py): motor from this backtest, the other lines from their
+    # own test. Motor priced flat = strength 0 for step 03 (every policy its segment's rate per car-year).
+    end = claims["ACC_DATE"].max()
+    planned = len([T for T in cutoffs if T + pd.Timedelta(365, unit="D") <= end][-WINDOW_TEST_CUTOFFS:])
+    motor = book_method.verdict(book_method.MOTOR, latest, planned,
+                                int((claims["ACC_DATE"] > latest["cutoff_date"].min()).sum()))
+    if motor["METHOD"] == "flat" or motor["STRENGTH"] != strength:
+        strength_table["CHOSEN"] = strength_table["STRENGTH"].eq(motor["STRENGTH"])
+    motor["TWEEDIE_POWER"] = ptest.TWEEDIE_POWER
+    book_method.write([motor] + book_method.test_lines())
     strength_table.to_csv(FACT_DIR / "fact_glm_strength.csv", index=False)
     for label, part in (("latest", latest), ("all", final)):
         e = part["error"].to_numpy()

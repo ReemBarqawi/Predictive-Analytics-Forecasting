@@ -124,6 +124,10 @@ def main() -> None:
             f.write(f"**Latest change: {latest}.** Models that learn from years before it may learn a different book.\n\n")
         for _, r in chosen.iterrows():
             f.write(f"- {r['MODEL']}: trained on {r['WINDOW']} ({r['REASON']}).\n")
+        methods = S.facts_dir / "fact_book_method.csv"          # which method prices each book (step 04)
+        if methods.exists():
+            for r in pd.read_csv(methods).itertuples():
+                f.write(f"- Pricing method, {r.BOOK}: {r.METHOD} ({r.SET_BY}: {r.REASON}).\n")
         f.write("\n| Type | Period | What | Change |\n|---|---|---|---|\n")
         for r in out.itertuples():
             f.write(f"| {r.TYPE} | {r.PERIOD} | {r.MEASURE} | {r.NOTE} |\n")

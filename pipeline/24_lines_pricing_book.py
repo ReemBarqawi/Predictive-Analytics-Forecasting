@@ -18,8 +18,10 @@ How the other lines fill it:
                 capped with each class's excess loaded back, blended toward its department): the same loss
                 ratio as its price indication. No trend is measured for these lines, so none is applied
   Claim count   premium x the class's expected claims per riyal (lines_development, Cape Cod with credibility)
-  Inside a      flat: every policy of a segment carries its segment's rate (too few claims for a GLM); the
-  segment       optimizer's risk percentile is then the same for all of them
+  Inside a      the method step 04 chose for the book (fact_book_method.csv, pipeline/book_method.py): "flat" =
+  segment       every policy carries its class's loss ratio (claims in proportion to premium), the optimizer's risk
+                percentile the same for all; "glm" = the segment's claims and count shared between its policies by
+                the book's own GLM at the chosen strength (2026-12-21)
   Renewal       the same client (CLIENT_NO) insured again in the class from RENEW_BEFORE_DAYS before to
                 RENEW_AFTER_DAYS after the cover ends, per segment with credibility and the window chosen by
                 backtest (step 17's own functions). Without CLIENT_NO in the extract: no rates are written and
@@ -41,6 +43,7 @@ import importlib
 import numpy as np
 import pandas as pd
 
+import book_method       # GLM or flat split inside a segment, per book (step 04 decides)
 from lines_development import develop
 from settings import S, company_renewal_rate, current_year, premium_after_commission
 
@@ -69,6 +72,14 @@ def book(p: pd.DataFrame, pricing: pd.DataFrame, dev: pd.DataFrame) -> pd.DataFr
     # ECR is claims per riyal of FULL premium on both bases (basis_premium.py, lines_development.develop)
     full = b["TOTAL_PREMIUM"] + (b["COMMISSION"].fillna(0.0) if premium_after_commission() and "COMMISSION" in b else 0.0)
     count = (full.clip(lower=0) * b["ECR"].fillna(0.0)).clip(lower=1e-9)
+    # 2026-12-21 (docs/PRICING_METHOD_TEST.md): a book the method test priced by GLM shares each segment's claims and
+    # count between its policies by the GLM (step 04's fact_book_method.csv) instead of by premium; totals unchanged
+    b["BOOK"] = b["DEPARTMENT"]
+    for dept in b["BOOK"].unique():
+        method, strength = book_method.chosen(dept)
+        if method == "glm":
+            claims, count = book_method.glm_split(b, claims, count, dept, strength)
+    count = count.clip(lower=1e-9)
     b["expected_frequency_per_year"] = count / years
     b["expected_severity"] = claims / count
     b["pure_premium_per_year"] = claims / years

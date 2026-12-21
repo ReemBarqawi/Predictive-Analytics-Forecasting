@@ -40,7 +40,9 @@ PIPELINE = ROOT / "pipeline"
 RUN_LOG = ROOT / "data" / "run_log.csv"
 
 MODEL_STEPS = [
-    (4, "04_backtest.py"),           # first: chooses the GLMs' training window that 2 fits on
+    # other lines' quality rules first: step 4's method test reads the rows they keep (docs/PRICING_METHOD_TEST.md)
+    (20, "20_lines_quality.py"),     # other lines: quality rules (skips itself without their extract)
+    (4, "04_backtest.py"),           # chooses the GLMs' training window that 2 fits on, and each book's method
     (2, "02_glm_refit.py"),
     (3, "03_pure_premium.py"),
     (14, "14_reserving.py"),         # claims to ultimate: steps 5, 7 and 9 read it
@@ -50,7 +52,6 @@ MODEL_STEPS = [
     (7, "07_forecast_seasonal.py"),
     (8, "08_forecast_kpi_cards.py"),
     # other lines, before the optimizer: step 9 prices their pricing book (step 24) with motor's
-    (20, "20_lines_quality.py"),     # other lines: quality rules (skips itself without their extract)
     (21, "21_lines_pricing.py"),     # other lines: credibility loss-ratio price indication
     (22, "22_lines_forecast.py"),    # other lines: forecast per class for the Forecast page
     (24, "24_lines_pricing_book.py"),  # other lines: pricing book (motor's contract) for step 9
