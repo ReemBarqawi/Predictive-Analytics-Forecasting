@@ -89,13 +89,17 @@ SHAPE_YEARS = 3
 # Method constant: the training window is chosen on the latest 12 quarter-end origins (three years),
 # because the job is to forecast the next year, not 2012 (pipeline/training_window.py).
 WINDOW_TEST_ORIGINS = 12
-# Validation pass rules (method constants, shown with every result in the report and table)
-BIAS_TOLERANCE = 0.10                   # |bias| above this over all origins -> REVIEW
-COVERAGE_RANGE = (0.70, 0.90)           # share of months inside the P10-P90 band
+# Validation pass rules. [forecast] review_limits = "data" (default): bias and development are REVIEW when more than
+# 2 SE from their target, the SE measured from this company's own test points (origins 3 months apart share months,
+# so a horizon of h months counts n x 3 / h independent origins). "fixed": the constants below.
+BIAS_TOLERANCE = 0.10                   # fixed: |bias| above this over all origins -> REVIEW
+# Method constant in both modes (2026-12-20 trial: 2 SE around 80% spans about 47% to 113% on a few years of origins,
+# so it could never fail): share of months inside the P10-P90 band
+COVERAGE_RANGE = (0.70, 0.90)
 DEV_LOOKBACK_QUARTERS = 4               # development check: factors from one year ago ...
 DEV_LOOKBACK_AQS = 8                    # ... applied to the 8 accident quarters then most recent
 DEV_NEWEST_TESTS = 8                    # newest-quarter check: valuations 4 ... 11 quarters ago
-DEV_TOLERANCE = 0.05                    # |actual / expected development - 1| above this -> REVIEW
+DEV_TOLERANCE = 0.05                    # fixed: |actual / expected development - 1| above this -> REVIEW
 INPUT_TOLERANCE = 0.01                  # input reconciliations must agree within 1%
 # Method constant: the book needs one policy year after the first policy is written before
 # earned premium (and the claims on it) stop ramping up mechanically.
@@ -902,7 +906,8 @@ def score(bt: pd.DataFrame) -> pd.DataFrame:
                 err = g[f"PRED_{s}"] - g[f"ACT_{s}"]
                 rows.append({"MODEL": m, "SERIES": s, "HORIZON": h, "N_ORIGINS": len(g),
                              "WAPE": err.abs().sum() / g[f"ACT_{s}"].sum(),
-                             "BIAS": err.sum() / g[f"ACT_{s}"].sum()})
+                             "BIAS": err.sum() / g[f"ACT_{s}"].sum(),
+                             "BIAS_SE": ratio_se(err, g[f"ACT_{s}"], n_independent(len(g), h))})
     return pd.DataFrame(rows)
 
 
@@ -922,6 +927,26 @@ def band_ratios(bt: pd.DataFrame, model: str, shown: pd.DataFrame, written: bool
         "CLAIMS": actual["CLAIMS_COST"].to_numpy() / (b["PRED_COST_RATE"] * prem * claims_scale).to_numpy()})
     out["LOSS_RATIO"] = out["CLAIMS"] / out["PREMIUM"]      # actual / forecast loss ratio, same months
     return out
+
+
+def review_limits() -> str:
+    """'data' (default): REVIEW beyond 2 SE of the company's own test points; 'fixed': the method constants."""
+    return S.config.get("forecast", {}).get("review_limits", "data")
+
+
+def n_independent(n: int, months: int) -> float:
+    """Origins VALIDATION_STEP_MONTHS apart whose tests run `months` long share months: n x step / months of them."""
+    return max(1.0, n * min(1.0, VALIDATION_STEP_MONTHS / months))
+
+
+def ratio_se(num: np.ndarray, den: np.ndarray, n_eff: float) -> float:
+    """Standard error of sum(num) / sum(den) over n units, counted as n_eff independent ones."""
+    num, den = np.asarray(num, dtype=float), np.asarray(den, dtype=float)
+    n = len(num)
+    if n < 2 or den.sum() == 0:
+        return np.nan
+    v = num.sum() / den.sum()
+    return float(np.sqrt(((num - v * den) ** 2).sum() * n / (n - 1)) / abs(den.sum()) * np.sqrt(n / n_eff))
 
 
 def _coverage(r: pd.Series, origins: np.ndarray, tail: float) -> float:
@@ -1339,6 +1364,12 @@ def validation_table(scores: pd.DataFrame, model: str, bands: dict, dev: dict,
                      premium_check: float, data_end: pd.Timestamp) -> pd.DataFrame:
     """Every check with its value, pass rule and status: one table for the report and Power BI."""
     rows = []
+    data = review_limits() == "data"
+
+    def dev_rule(v, se):
+        if data:
+            return f"within ±2 SE (±{2 * se:.2%})", (None if np.isnan(se) else abs(v - 1) <= 2 * se)
+        return f"within ±{DEV_TOLERANCE:.0%}", abs(v - 1) <= DEV_TOLERANCE
 
     def add(group, check, measure, value, threshold, ok, horizon="", benchmark=np.nan):
         rows.append({"CHECK_GROUP": group, "CHECK": check, "MEASURE": measure, "HORIZON": horizon,
@@ -1351,8 +1382,13 @@ def validation_table(scores: pd.DataFrame, model: str, bands: dict, dev: dict,
         vs_naive = None if model == "seasonal_naive" else r.WAPE <= naive
         add("accuracy", f"Error (WAPE) over {r.N_ORIGINS} forecast origins, vs seasonal naive",
             NAMES[r.SERIES], r.WAPE, "at or below seasonal naive", vs_naive, f"{r.HORIZON}M", naive)
-        add("accuracy", f"Bias over {r.N_ORIGINS} forecast origins", NAMES[r.SERIES], r.BIAS,
-            f"within ±{BIAS_TOLERANCE:.0%}", abs(r.BIAS) <= BIAS_TOLERANCE, f"{r.HORIZON}M")
+        if data:
+            lim = 2 * r.BIAS_SE
+            add("accuracy", f"Bias over {r.N_ORIGINS} forecast origins", NAMES[r.SERIES], r.BIAS,
+                f"within ±2 SE (±{lim:.2%})", None if np.isnan(lim) else abs(r.BIAS) <= lim, f"{r.HORIZON}M")
+        else:
+            add("accuracy", f"Bias over {r.N_ORIGINS} forecast origins", NAMES[r.SERIES], r.BIAS,
+                f"within ±{BIAS_TOLERANCE:.0%}", abs(r.BIAS) <= BIAS_TOLERANCE, f"{r.HORIZON}M")
     for series, groups in bands.items():
         for (first, last), (_, _, coverage, tail) in groups.items():
             add("band", f"Months inside the band, {first}-{last} months ahead (each origin tested on a band from the "
@@ -1364,14 +1400,16 @@ def validation_table(scores: pd.DataFrame, model: str, bands: dict, dev: dict,
     if dev["developed"]:
         for col, lb in dev["lookback"].items():
             v = lb["ACTUAL_NOW"].sum() / lb["EXPECTED_NOW"].sum()
+            se = ratio_se(lb["ACTUAL_NOW"], lb["EXPECTED_NOW"], len(lb))     # each accident quarter one test
             add("development", f"Actual / expected development over the last {DEV_LOOKBACK_QUARTERS} "
                 f"quarters ({DEV_LOOKBACK_AQS} accident quarters, factors as at then)", NAMES[col], v,
-                f"within ±{DEV_TOLERANCE:.0%}", abs(v - 1) <= DEV_TOLERANCE)
+                *dev_rule(v, se))
         for col, nq in dev["newest"].items():
             v = nq["ACTUAL_VS_EXPECTED"].mean()
+            se = float(nq["ACTUAL_VS_EXPECTED"].std(ddof=1) / np.sqrt(len(nq))) if len(nq) > 1 else np.nan
             add("development", f"Newest accident quarter: actual / expected development, mean of "
                 f"{len(nq)} past valuations ({nq['VALUED_AT'].iloc[-1]} to {nq['VALUED_AT'].iloc[0]})",
-                NAMES[col], v, f"within ±{DEV_TOLERANCE:.0%}", abs(v - 1) <= DEV_TOLERANCE)
+                NAMES[col], v, *dev_rule(v, se))
         for col, v in dev["tri_vs_extract"].items():
             add("inputs", "Claim triangle / claims extract, last 8 accident quarters", NAMES[col], v,
                 f"within ±{INPUT_TOLERANCE:.0%}", abs(v - 1) <= INPUT_TOLERANCE)

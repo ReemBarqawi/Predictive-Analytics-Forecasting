@@ -40,7 +40,9 @@ CLASS = ["CLASS_DESC", "POLICY_TYPE_DESC"]
 WINDOW_MONTHS = 12
 
 # Method constant: a trailing month whose claim frequency (claims per SAR of earned premium) is more
-# than this far below the average of the 12 months before it is treated as not fully reported.
+# than this far below the average of the 12 months before it is treated as not fully reported. Kept fixed after a
+# 2026-12-20 trial of 2 SE of the monthly spread: a thin line (Marine) swings so much month to month that months at
+# 29-69% of normal passed as complete; late reporting is a lag, not noise, so a noise test is the wrong tool.
 LATE_REPORTING_TOLERANCE = 0.30
 
 CONFIG = {

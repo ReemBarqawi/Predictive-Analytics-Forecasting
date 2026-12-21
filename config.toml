@@ -277,6 +277,9 @@ annual_growth_default = 0.0   # default of the Forecast page's "What-if: adjust 
 # blended with its segment's by Buhlmann-Straub. A number = the old floor of renewal premium per segment-month
 # (company currency).
 nb_rel_renewal_cells = "credibility"
+# Step 07's validation table: "data" = bias and development are REVIEW when more than 2 SE from their target, the SE
+# from this company's own test points; "fixed" = +/-10% bias, +/-5% development. The band check stays 70-90% either way.
+review_limits = "data"
 
 [report_tiers]
 # Wording tiers of the lever pages' action columns
