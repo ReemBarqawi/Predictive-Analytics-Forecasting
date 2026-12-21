@@ -86,7 +86,7 @@ manager sets it (`docs/MANAGER_DECISION_PACK.md`). Later they move to APEX, set 
 | `[optimizer]` | Renewal fallback = company measured rate (2026-12-14, was 0.90), reaction cases 2.96 / 4.90 / 7.73 % of renewers lost at +10% (2026-12-14, were slopes 3/5/8 at an assumed 90% renewal; reference renewal removed), new-business reaction 1.0, floors 0.89/0.94, grid limits from the data (2026-12-14: top = retention floor in the low case, bottom = deeper of the win-back cut and the cut past which no cut pays in the high case; only the 1% step is set), decrease headroom 0.05, decrease check up to the high case (SENSITIVITY_HIGH) | Price reaction is the largest assumption (no quote data) |
 | `[levers]` | Removed 2026-12-21 with step 06 and `fact_lever_allocation` | |
 | `[report_tiers]` | Reprice, bonus-malus, UW and claims-management wording cut-offs; SAR 10,000 high-cost claim | |
-| `[large_claims]` | Quantiles 0.995 / 0.99, floor 0.90, 5 claims above the cap, 5-year window | |
+| `[large_claims]` | Quantiles 0.995 / 0.99, floor 0.90, 5 claims above the cap, 5-year window; spread = rolling 5-year rate blended by Buhlmann-Straub (K from the data) with all motor or, other lines, the class's own long run (2026-12-21) | |
 | `[data] motor_classes` | Three class names | **Still to do:** classes from the data; config only as an optional filter |
 | `[calendar]` | Ramadan and Eid rules, Covid period 2020-03-15 to 2020-06-20 | Company setting by nature |
 | `[scenarios.presets]` | "Conservative" and "Growth" | Demo defaults, decision pack D8 |

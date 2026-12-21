@@ -174,7 +174,7 @@ def large_part(full: pd.DataFrame, cur_year: int, cutoff) -> None:
     d["PRODUCT"] = d["CLASS_DESC"] + " / " + d["POLICY_TYPE_DESC"]
     y = d.groupby(["PRODUCT", "POLICY_YEAR"], as_index=False).agg(
         EXPOSED=("EXPOSED", "sum"), EXCESS=("X", "sum"), PAID=("XP", "sum"), RECORDED=("REPORTED_CLAIMS", "sum"))
-    y = spread(y, "PRODUCT", cur_year)
+    y = spread(y.assign(BOOK="Motor"), "PRODUCT", cur_year, "BOOK").drop(columns="BOOK")   # products lean on all motor
     chk = share_check(y, "PRODUCT")
     # a segment's part of its line's charge is its part of the line's premium (its own large claims when there is none)
     y = y.drop(columns=["EXCESS", "PAID", "RECORDED"]).rename(columns={"EXPOSED": "LINE_EXPOSED"}).merge(

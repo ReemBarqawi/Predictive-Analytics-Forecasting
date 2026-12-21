@@ -223,7 +223,8 @@ min_quantile = 0.90           # never lower than this when a line has few claims
 min_above = 5                 # claims needed above the cap, else a lower quantile, else the parent's cap
 motor_window_years = 5        # earlier years that set a cap; 0 = all
 lines_window_years = 0
-spread_years = 5              # large claims come back over this many years of their own line; 0 = all its years
+spread_years = 5              # rolling: a year is charged the line's large-claim rate over this many years up to it (0 = all so far),
+                              # blended by credibility from the data with all motor (motor) or the class's own long run (other lines), 2026-12-21
 spread = {}                   # e.g. { "Fire" = 10 }
 warn_share = "data"           # warn when a line's year has a large-claim share unusual for that line (2 SE); a number = one fixed share
 open_years = 3                # an open large claim older than this is flagged

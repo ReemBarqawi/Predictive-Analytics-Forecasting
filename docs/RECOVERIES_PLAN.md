@@ -57,7 +57,7 @@ What A means in the figures, so nobody is surprised:
    column for the claims page.
 5. **Recovery above the claim.** 4,359 motor claims recovered more than their amount. Until the DBA explains them, a
    claim's recovery is capped at its own amount so no claim turns negative (reported in the gate, not hidden).
-6. **Large claims.** Caps and the five-year spread stay on gross amounts (`large_claims.py`).
+6. **Large claims.** Caps and the rolling five-year spread stay on gross amounts (`large_claims.py`).
 7. **Forecast (07, 22).** Trained and backtested on gross history as today; the forecast year has no recovery received,
    so it is shown gross. The Forecast page's "last year" comparison uses net, with a note.
 8. **GLMs and pricing (02, 03, 09).** Relativities stay gross; step 09 rescales to the reserving totals, so the current

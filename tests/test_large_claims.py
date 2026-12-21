@@ -66,27 +66,76 @@ class Spread(unittest.TestCase):
                                "EXPOSED": [100.0, 200.0, 50.0, 100.0, 100.0, 80.0, 60.0, 5.0] * 2,
                                "EXCESS": [0, 7, 0, 90, 0, 0, 500, 1.0] + [0.0] * 8})
 
-    def test_every_period_of_a_line_balances(self):
+    def test_rolling_rate_is_the_lines_own_window(self):
         with setting(spread_years=5):
-            r = L.spread(self.d, "LINE", 2024)
-        new, a = r["POLICY_YEAR"] >= 2020, r["LINE"] == "A"
-        for p in (new, ~new):
-            self.assertAlmostEqual(r.loc[a & p, "SPREAD"].sum(), r.loc[a & p, "EXCESS"].sum())
-        self.assertEqual(r.loc[~a, "SPREAD"].sum(), 0.0)                   # nothing removed, nothing charged
+            r = L.spread(self.d, "LINE", 2024).set_index(["LINE", "POLICY_YEAR"])
+        # 2024's window is 2020-2024: (0 + 90 + 0 + 0 + 500) / (50 + 100 + 100 + 80 + 60)
+        self.assertAlmostEqual(r.at[("A", 2024), "RATE"], 590 / 390)
+        self.assertAlmostEqual(r.at[("A", 2021), "RATE"], 97 / 450)          # 2018-2021, no later year
+        self.assertEqual(r.loc["B", "SPREAD"].sum(), 0.0)                    # nothing removed, nothing charged
+
+    def test_a_later_claim_never_rewrites_an_earlier_year(self):
+        with setting(spread_years=5):
+            before = L.spread(self.d, "LINE", 2024)
+            d = self.d.copy()
+            d.loc[(d["LINE"] == "A") & (d["POLICY_YEAR"] == 2024), "EXCESS"] = 1e6
+            after = L.spread(d, "LINE", 2024)
+        early = before["POLICY_YEAR"] < 2024
+        self.assertTrue(np.allclose(before.loc[early, "SPREAD"], after.loc[early, "SPREAD"]))
+
+    def test_thin_line_leans_on_its_parent(self):
+        rng = np.random.default_rng(3)
+        rows = []
+        for ln, size in (("big1", 1e4), ("big2", 1e4), ("big3", 1e4), ("thin", 10.0)):
+            for y in range(2015, 2025):
+                rows.append({"LINE": ln, "P": "D", "POLICY_YEAR": y, "EXPOSED": size,
+                             "EXCESS": size * rng.gamma(1, 0.05) * (3 if ln == "big3" else 1)})
+        d = pd.DataFrame(rows)
+        d.loc[(d["LINE"] == "thin") & (d["POLICY_YEAR"] == 2024), "EXCESS"] = 50.0   # one claim: 5x its premium
+        with setting(spread_years=5):
+            r = L.spread(d, "LINE", 2024, "P").set_index(["LINE", "POLICY_YEAR"])
+        thin, big = r.loc[("thin", 2024)], r.loc[("big1", 2024)]
+        self.assertTrue(0 <= thin["SPREAD_Z"] < 0.1 < big["SPREAD_Z"] <= 1)
+        self.assertLess(abs(thin["RATE"] - thin["PARENT_RATE"]), abs(thin["RATE"] - thin["OWN_RATE"]))
+        self.assertTrue(min(thin["OWN_RATE"], thin["PARENT_RATE"]) <= thin["RATE"] <= max(thin["OWN_RATE"], thin["PARENT_RATE"]))
+
+    def test_long_run_complement_keeps_the_class_apart(self):
+        d = pd.DataFrame([{"LINE": ln, "P": "D", "POLICY_YEAR": y, "EXPOSED": 100.0,
+                           "EXCESS": (40.0 if (ln == "fire" and y % 3 == 0) else 0.0)}
+                          for ln in ("fire", "liab") for y in range(2012, 2025)])
+        with setting(spread_years=5):
+            r = L.spread(d, "LINE", 2024, "P", "long_run").set_index(["LINE", "POLICY_YEAR"])
+        self.assertEqual(r.loc["liab", "SPREAD"].sum(), 0.0)                 # never charged fire's claims
+        f = r.loc[("fire", 2024)]
+        lr = d[(d.LINE == "fire") & (d.POLICY_YEAR <= 2024)]
+        self.assertAlmostEqual(f["PARENT_RATE"], lr["EXCESS"].sum() / lr["EXPOSED"].sum())
+        self.assertIn("its own 2012-2024", f["SPREAD_SOURCE"])
+
+    def test_blend_adds_no_charge(self):
+        # Buhlmann-Straub balance: with the credibility-weighted complement, a window's premium x blended rate adds
+        # up, over the parent's lines, to their excess in that window (the blend only moves charge between lines)
+        rng = np.random.default_rng(5)
+        d = pd.DataFrame([{"LINE": ln, "P": "D", "POLICY_YEAR": y, "EXPOSED": s, "EXCESS": s * rng.gamma(0.5, m)}
+                          for ln, s, m in (("a", 1e4, 0.1), ("b", 2e3, 0.3), ("c", 50.0, 0.05)) for y in range(2015, 2025)])
+        with setting(spread_years=5):
+            r = L.spread(d, "LINE", 2024, "P")
+        win = r[r["POLICY_YEAR"].between(2020, 2024)].groupby("LINE")[["EXPOSED", "EXCESS"]].sum()
+        rate = r[r["POLICY_YEAR"] == 2024].set_index("LINE")["RATE"]
+        self.assertAlmostEqual((win["EXPOSED"] * rate).sum(), win["EXCESS"].sum(), places=6)
 
     def test_all_years_own_period_and_setting(self):
         with setting(spread_years=5, spread={"A": 0}):
             r = L.spread(self.d, "LINE", 2024)
-            self.assertEqual(r.loc[r["LINE"] == "A", "RATE"].nunique(), 1)
-            self.assertAlmostEqual(r["SPREAD"].sum(), r["EXCESS"].sum())
+            a = r[r["LINE"] == "A"].set_index("POLICY_YEAR")
+            self.assertAlmostEqual(a.at[2025, "RATE"], self.d.loc[:7, "EXCESS"].sum() / self.d.loc[:7, "EXPOSED"].sum())
         with setting(allowance={"B": 0.2}):
             r = L.spread(self.d, "LINE", 2024)
             self.assertAlmostEqual(r.loc[r["LINE"] == "B", "SPREAD"].iloc[0], 20.0)
 
-    def test_paid_part_balances_and_never_passes_the_spread(self):
+    def test_paid_part_never_passes_the_spread(self):
         with setting():
             r = L.spread(self.d.assign(PAID=self.d["EXCESS"] * ([0.5, 0.2] * 8)), "LINE", 2024)
-        self.assertAlmostEqual(r["PAID_SPREAD"].sum(), r["PAID"].sum())
+        self.assertTrue(((r["PAID_SPREAD"] >= 0) & (r["PAID_SPREAD"] < r["SPREAD"])).loc[r["SPREAD"] > 0].all())
         self.assertTrue((r["PAID_SPREAD"] <= r["SPREAD"] + 1e-9).all())
 
     def test_no_premium_stays_in_its_year(self):

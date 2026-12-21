@@ -340,11 +340,11 @@ def main() -> None:
     xc = kc.assign(LARGE_CLAIMS=above(kc["INCURRED"], caps), LARGE_PAID=above(kc["TOTAL_PAID"], caps))
     part = xc.groupby(k4)[["LARGE_CLAIMS", "LARGE_PAID"]].sum().reindex(pd.MultiIndex.from_frame(seg[k4]), fill_value=0.0)
     part.insert(1, "LARGE_REPORTED", part["LARGE_CLAIMS"])
-    # charged back per class over its spread period, by the premium already run off
+    # charged back per class: rolling rate over its spread years, by the premium already run off
     yc = (dev.groupby(k)[["PREMIUM", "RECORDED"]].sum()
           .join(dev.assign(EXPOSED=dev["PREMIUM"] * dev["SHARE_COST"]).groupby(k)["EXPOSED"].sum())
           .join(xc.groupby(k).agg(EXCESS=("LARGE_CLAIMS", "sum"), PAID=("LARGE_PAID", "sum"))).fillna(0.0).reset_index())
-    yc = spread(yc, "CLASS_DESC", cur)
+    yc = spread(yc, "CLASS_DESC", cur, "DEPARTMENT", "long_run")   # rolling; a thin window leans on the class's own long run
     chk = share_check(yc, "CLASS_DESC")
     per = yc["SPREAD"] / yc["PREMIUM"].where(yc["PREMIUM"] > 0)
     per.index = pd.MultiIndex.from_frame(yc[["CLASS_DESC", "POLICY_YEAR"]])

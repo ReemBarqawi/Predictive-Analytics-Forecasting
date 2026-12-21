@@ -9,8 +9,10 @@ The one definition of a large claim, for pages and prices, all lines ([large_cla
              still has too few takes its parent's cap (all motor / its department), and without that has no cap.
              The first years, with no history, take the first cap the data allows
   excess     the recorded part of a claim above its cap; still to come is left as reserving estimates it
-  spread     the removed part comes back: what a line removes over a period (spread_years) is charged to the same line
-             over the same period by premium, so a line's total never improves. A setting replaces the rate
+  spread     the removed part comes back as a rolling charge: each year's rate is the line's excess over its premium
+             in the spread_years up to that year, blended with its parent's rate by credibility measured from the data
+             (thin lines lean on their parent). A setting replaces the rate. Over the years a line's charge is close
+             to, not exactly, what it removes; share_check reports both
   share      a line's year whose share removed is unusual for that line = it depends on a few claims (LARGE_DEPENDENT):
              above the line's usual share (its other years, by recorded claims) by more than 2 SE of a new year,
              the product's 2 SE rule. A line with fewer than MIN_OTHER_YEARS other years is not measured (no flag).
@@ -87,33 +89,86 @@ def above(amount: pd.Series, caps: pd.Series) -> pd.Series:
     return (amount - caps).clip(lower=0.0).fillna(0.0)
 
 
-def spread(d: pd.DataFrame, line: str, cur: int) -> pd.DataFrame:
+def spread(d: pd.DataFrame, line: str, cur: int, parent: str | None = None, complement: str = "parent") -> pd.DataFrame:
     """SPREAD and RATE of every line x policy year in d (one row each: line, POLICY_YEAR, EXPOSED = premium run off,
-    EXCESS, and PAID when the paid part of EXCESS is known): what the line removes over a period is charged back to the same line over the same period, by premium, so
-    removing never makes a line better in total. Periods of spread_years end at cur (years after it join the newest).
-    PAID_SPREAD is the paid part of SPREAD, at the period's paid share."""
+    EXCESS, PAID when the paid part of EXCESS is known, and the `parent` column: all motor / the department).
+
+    Rolling: a year's rate is the line's excess over its premium in the spread_years up to and including that year
+    (0 = every year so far), so each year carries the same kind of long-run charge, no year is rewritten by a later
+    claim, and there is no jump at a period's edge. Credibility: that own rate is blended with the parent's (the
+    credibility-weighted mean of its lines' rates over the same years), Z = premium in the window / (premium + K), K measured from the data (credibility.py: how far the
+    lines' yearly excess rates differ inside their parent beyond chance). A thin line leans on its parent; K too
+    noisy to measure or no real difference: the complement alone. No parent: the own rate.
+    complement "parent" (motor: products are alike) or "long_run" (other lines, user 2026-12-21: Fire is not
+    Liabilities): the line's own rate over all its years up to that year, the rule pricing uses (21_lines_pricing.py);
+    the parent's only when the line has no premium before. Z is still measured inside the parent. A setting (allowance)
+    replaces the rate. Totals over the years no longer equal what was removed exactly: what the line charges is
+    reported next to it (share_check: SPREAD against EXCESS).
+    PAID_SPREAD is the paid part of SPREAD, at the window's paid share."""
+    import credibility as credmod
     c, out = cfg(), d.copy()
     out["RATE"] = out["SPREAD"] = out["PAID_SPREAD"] = 0.0
-    paid = out["PAID"] if "PAID" in out else out["RATE"]
+    out["OWN_RATE"] = out["PARENT_RATE"] = out["SPREAD_Z"] = np.nan
+    out["PAID"] = out["PAID"] if "PAID" in out else 0.0
     out["SPREAD_SOURCE"] = ""
-    for ln, g in out.groupby(line):
+    par = out[parent] if parent else pd.Series("", index=out.index)
+    out["_PAR"] = par.astype(str)
+    hist = out[out["POLICY_YEAR"] <= cur].assign(XR=lambda x: x["EXCESS"] / x["EXPOSED"].where(x["EXPOSED"] > 0))
+    hist = hist[hist["EXPOSED"] > 0]
+    k = (credmod.k_by_group(hist, [line], "POLICY_YEAR", "XR", "EXPOSED", "_PAR") if parent and len(hist)
+         else pd.Series(dtype=float))
+    yearly = out.groupby(["_PAR", line, "POLICY_YEAR"])[["EXPOSED", "EXCESS", "PAID"]].sum()
+    pyear = out.groupby(["_PAR", "POLICY_YEAR"])[["EXPOSED", "EXCESS", "PAID"]].sum()
+    rows = []                                                 # pass 1: each row's own window and its Z
+    for (pa, ln), g in out.groupby(["_PAR", line]):
         n = int(c["spread"].get(ln, c["spread_years"]))
-        back = (cur - g["POLICY_YEAR"]).clip(lower=0)
-        for _, b in g.groupby(back // n if n else back * 0):
-            p, x = b["EXPOSED"].clip(lower=0.0), b["EXCESS"].sum()
-            ps = paid[b.index].sum() / x if x > 0 else 0.0
-            if ln in c["allowance"]:
-                rate, src = float(c["allowance"][ln]), "setting"
-            elif p.sum() > 0:
-                rate, src = x / p.sum(), f"own {b['POLICY_YEAR'].min()}-{b['POLICY_YEAR'].max()}"
-            else:                                             # no premium to spread over: stays in its year
-                out.loc[b.index, "SPREAD"], out.loc[b.index, "PAID_SPREAD"] = b["EXCESS"], paid[b.index]
-                out.loc[b.index, "SPREAD_SOURCE"] = "no premium: own year"
-                continue
-            out.loc[b.index, "RATE"], out.loc[b.index, "SPREAD"] = rate, rate * p
-            out.loc[b.index, "PAID_SPREAD"] = rate * p * ps
-            out.loc[b.index, "SPREAD_SOURCE"] = src
-    return out
+        own_y, par_y = yearly.loc[(pa, ln)], pyear.loc[pa]
+        for i, r in g.iterrows():
+            t = r["POLICY_YEAR"]
+            lo = t - n + 1 if n else -np.inf
+            o = own_y[(own_y.index >= lo) & (own_y.index <= t)].sum()
+            q = par_y[(par_y.index >= lo) & (par_y.index <= t)].sum()
+            z = (float(credmod.weight(o["EXPOSED"], k.get(pa, np.nan))) if parent else 1.0) if o["EXPOSED"] > 0 else np.nan
+            rows.append({"i": i, "PA": pa, "T": t, "LN": ln, "SET": ln in c["allowance"], "OE": o["EXPOSED"],
+                         "OX": o["EXCESS"], "OP": o["PAID"], "QE": q["EXPOSED"], "QX": q["EXCESS"], "QP": q["PAID"],
+                         "Y0": int(max(lo, own_y.index.min())), "Z": z, "L0": int(own_y.index.min()),
+                         "LE": own_y.loc[own_y.index <= t, "EXPOSED"].sum(), "LX": own_y.loc[own_y.index <= t, "EXCESS"].sum(),
+                         "LP": own_y.loc[own_y.index <= t, "PAID"].sum(),
+                         "OWN": o["EXCESS"] / o["EXPOSED"] if o["EXPOSED"] > 0 else np.nan})
+    w = pd.DataFrame(rows)
+    # the complement: Buhlmann-Straub's credibility-weighted mean of the parent's lines in the same year, so the
+    # blend moves charge between lines without adding any (sum of premium x blended rate = sum of their excess);
+    # when no line has any weight (K inf or too noisy) the lines do not differ: the parent's pooled rate
+    ok = w[~w["SET"] & w["Z"].notna()]
+    zs = ok.assign(ZO=ok["Z"] * ok["OWN"]).groupby(["PA", "T"])[["ZO", "Z"]].sum()
+    mu = (zs["ZO"] / zs["Z"].where(zs["Z"] > 0)).rename("MU")
+    w = w.join(mu, on=["PA", "T"])
+    w["MU"] = w["MU"].fillna(w["QX"] / w["QE"].where(w["QE"] > 0))
+    for r in w.itertuples():
+        e = max(out.at[r.i, "EXPOSED"], 0.0)
+        if r.SET:
+            rate, src, ps = float(c["allowance"][r.LN]), "setting", (r.OP / r.OX if r.OX > 0 else 0.0)
+            out.loc[r.i, ["RATE", "SPREAD", "PAID_SPREAD", "SPREAD_SOURCE"]] = [rate, rate * e, rate * e * min(ps, 1.0), src]
+            continue
+        if not r.OE > 0:                                      # no premium to spread over: stays in its year
+            out.loc[r.i, ["SPREAD", "PAID_SPREAD", "SPREAD_SOURCE"]] = [out.at[r.i, "EXCESS"], out.at[r.i, "PAID"],
+                                                                         "no premium: own year"]
+            continue
+        long_run = complement == "long_run" and r.LE > 0
+        if long_run:
+            prt, cx, cp, with_ = r.LX / r.LE, r.LX, r.LP, f"its own {r.L0}-{int(r.T)}"
+        else:
+            prt = r.MU if parent and np.isfinite(r.MU) else r.OWN
+            cx, cp, with_ = r.QX, r.QP, r.PA
+        rate = r.Z * r.OWN + (1 - r.Z) * prt
+        x, xp = r.Z * r.OX + (1 - r.Z) * cx, r.Z * r.OP + (1 - r.Z) * cp
+        ps = xp / x if x > 0 else 0.0
+        src = f"own {r.Y0}-{int(r.T)}" + (f", Z {r.Z:.2f} with {with_}" if parent else "")
+        out.loc[r.i, ["RATE", "SPREAD", "PAID_SPREAD", "OWN_RATE", "PARENT_RATE", "SPREAD_Z", "SPREAD_SOURCE"]] = [
+            rate, rate * e, rate * e * min(ps, 1.0), r.OWN, prt, r.Z, src]
+    if "PAID" not in d:
+        out = out.drop(columns="PAID")
+    return out.drop(columns="_PAR")
 
 
 def claim_list(c: pd.DataFrame, amount: str, line: pd.Series, caps: pd.Series, cutoff, sum_insured=None) -> pd.DataFrame:
