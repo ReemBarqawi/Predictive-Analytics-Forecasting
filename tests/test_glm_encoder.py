@@ -22,13 +22,23 @@ def frame(n_a=40, n_b=35, n_rare=3, n_missing=31):
 
 
 class Encoder(unittest.TestCase):
-    def test_rare_and_missing_levels(self):
-        X, meta = E.fit(frame(), ["ZONE", "BAND"])
-        kept = meta["category_maps"]["ZONE"]["kept"]
-        self.assertEqual(set(kept), {"A", "B", "Unknown"})          # R (3 rows) is under the threshold
+    def test_levels_without_a_claim_and_missing_levels(self):
+        """A12: no count is typed. A level with a claim keeps its column however thin; one without a claim goes to
+        "Other"; a level, "Other" or "Unknown" without a claim prices as the reference level, like an unseen one."""
+        df = frame()
+        claims = np.r_[np.ones(40), np.ones(35), [1, 0, 0], np.zeros(31)]          # R: one claim; Unknown: none
+        X, meta = E.fit(df, ["ZONE", "BAND"], claims=claims)
+        zone = meta["category_maps"]["ZONE"]
+        self.assertEqual(set(zone["kept"]), {"A", "B", "R"})                # R (3 rows, 1 claim) keeps its level
+        self.assertEqual(zone["as_reference"], ["Unknown"])                 # missing, no claim: priced as reference
         scored = E.transform(pd.DataFrame({"ZONE": ["R", None, "new", "A"], "BAND": ["low"] * 4}), meta)
         self.assertEqual(list(scored.columns), meta["columns"])
-        self.assertEqual(scored.loc[2].tolist(), scored.loc[0].tolist())   # unseen level = rare level = Other
+        self.assertEqual(scored.loc[2].tolist(), scored.loc[1].tolist())   # unseen = no-claim level = reference
+        self.assertEqual(int(scored.loc[0, "ZONE_R"]), 1)
+
+    def test_without_claims_every_level_seen_is_kept(self):
+        X, meta = E.fit(frame(), ["ZONE", "BAND"])
+        self.assertEqual(set(meta["category_maps"]["ZONE"]["kept"]), {"A", "B", "R", "Unknown"})
 
     def test_fit_and_score_give_the_same_matrix(self):
         df = frame()
@@ -66,13 +76,14 @@ class Encoder(unittest.TestCase):
     def test_interaction_fit_and_score_agree_and_rare_pairs_go(self):
         rng = np.random.default_rng(1)
         df = pd.DataFrame({"T": rng.choice(["tp", "comp"], 600), "B": rng.choice(["low", "mid", "high"], 600)})
-        df.loc[:9, ["T", "B"]] = ["x", "low"]           # level x: 10 rows -> Other; Other x anything is rare
-        X, meta = E.fit(df, ["T", "B"], interactions=[["T", "B"]])
+        df.loc[:9, ["T", "B"]] = ["x", "low"]           # level x: 10 rows, no claim -> Other -> priced as reference
+        claims = np.r_[np.zeros(10), rng.poisson(0.5, 590)]
+        X, meta = E.fit(df, ["T", "B"], interactions=[["T", "B"]], claims=claims)
         pd.testing.assert_frame_equal(X, E.transform(df, meta))
         crosses = [c for c in X.columns if E.SEP in c]
         self.assertTrue(crosses)
-        self.assertTrue((X[crosses].sum() >= E.RARE_THRESHOLD).all())
-        self.assertFalse(any("Other" in c for c in crosses))
+        self.assertTrue((X[crosses].mul(claims, axis=0).sum() > 0).all())   # every pair kept has a claim
+        self.assertFalse(any("Other" in c or "_x" in c for c in X.columns))
 
     def test_reference_does_not_change_predictions(self):
         """An unpenalised GLM predicts the same whichever level is the reference."""

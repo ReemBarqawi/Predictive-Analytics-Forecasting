@@ -58,7 +58,7 @@ OUTPUTS_DIR = S.reports_dir
 PRICING_FEATURES = pricing_features()
 PRICING_INTERACTIONS = pricing_interactions()      # plan H4: the factor pairs step 04's test kept (often none)
 
-# Rare levels (fewer than glm_encoder.RARE_THRESHOLD rows) are grouped into 'Other' by the shared encoder
+# Rating-factor levels: a level with a claim keeps its own factor, weighed by its credibility (glm_encoder.py)
 
 # Plan H1: the GLMs learn from car-years already run, to the end of the data's valuation quarter, each
 # accident quarter weighted by the share of its claims already reported (pipeline/exposure.py)
@@ -186,7 +186,7 @@ def fit_frequency_model(freq: pd.DataFrame) -> dict:
         offset=offset,
     )
     result = model.fit()
-    if glm_encoder.shrink(result, encoder_meta, X_const, y, offset):        # [pricing] glm_levels = "data"
+    if glm_encoder.shrink(result, encoder_meta, X_const, y, offset):        # credibility of each level
         _log("  factors weighed by their own noise: " + ", ".join(f"{g} {v['mean_z']:.2f}" for g, v in encoder_meta["shrinkage"].items()))
 
     # In-sample sanity: predicted claim count should match observed at portfolio level
@@ -255,7 +255,7 @@ def fit_severity_model(sev: pd.DataFrame) -> dict:
 
     model = sm.GLM(y, X_const, family=sm.families.Gamma(link=sm.families.links.Log()))
     result = model.fit()
-    if glm_encoder.shrink(result, encoder_meta, X_const, y):                # [pricing] glm_levels = "data"
+    if glm_encoder.shrink(result, encoder_meta, X_const, y):                # credibility of each level
         _log("  factors weighed by their own noise: " + ", ".join(f"{g} {v['mean_z']:.2f}" for g, v in encoder_meta["shrinkage"].items()))
 
     y_pred = result.predict(X_const)
@@ -352,7 +352,7 @@ def model_metadata(bundle: dict) -> dict:
             "valuation_end": str((VALUATION_END - pd.Timedelta(1, unit="D")).date()),     # last day covered
             "training_window_years": training_window.chosen("glm"), "feature_cols": bundle["feature_cols"],
             "interactions": bundle["encoder_meta"].get("interactions", []),
-            "rare_threshold": glm_encoder.RARE_THRESHOLD, "n_columns": len(bundle["encoder_meta"]["columns"]),
+            "levels": "data, credibility-weighted", "n_columns": len(bundle["encoder_meta"]["columns"]),
             "training_rows": int(bundle.get("n_train", 0)), "family": bundle["family"],
             "packages": {"python": platform.python_version(), "pandas": pd.__version__, "numpy": np.__version__,
                          "statsmodels": statsmodels.__version__}}

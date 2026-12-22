@@ -6,33 +6,34 @@ use it, so a model is always scored on the columns it was trained on.
 
   Levels     every value is read as text, in fitting and in scoring alike ("1" and 1 are the same level);
              missing -> "Unknown"
-  Rare       a level with fewer than RARE_THRESHOLD rows in the training data -> "Other"
-  Thin       (2026-12-02) when the fit is given each row's claims, a level with fewer than MIN_LEVEL_CLAIMS claims
-             gets no factor of its own: it prices as the reference level. A level with few policies and no
-             claim otherwise gets a factor near zero and prices a later book at nothing (price model review:
-             brokers at the 2022 cut-offs, a coefficient of -21.7)
+  Levels kept  (2026-12-17, manager A12 2026-12-21) no count is typed: when the fit is given each row's claims, a
+             level with at least one claim keeps its own column and shrink() weighs it by how well the data
+             measures it (credibility); a level with none has nothing to estimate from, so it goes to "Other",
+             and "Other" or "Unknown" without a claim prices as the reference level (a level with policies and no
+             claim would otherwise get a factor near zero and price a later book at nothing: price model review,
+             brokers at the 2022 cut-offs, a coefficient of -21.7). Without claims (a challenger's own encoder)
+             every level seen in training keeps its column. The old typed 30-row / 30-claim rules were removed
+             2026-12-21
   Columns    one-hot; the reference (no column) is the level with the most training rows, ties to the first
              in text order (plan H4: relativities read against the commonest level, not an alphabetical
              one; an unpenalised GLM predicts the same either way). A column identical to an earlier one is
              dropped (factors that are all "Unknown" on the same policies give identical columns and a GLM
              cannot separate them: its coefficients run to +-1e11)
   Interactions  (plan H4) for a pair of factors, one column per pair of their non-reference levels (the
-             product of the two columns), kept when at least `threshold` training rows have it
+             product of the two columns), kept when it has a claim (without claims: a training row)
   Scoring    the saved levels and columns are applied as they are: an unseen level is "Other", a missing
              training column is 0, an extra one is dropped
 
-encoder_meta = {"category_maps": {factor: {"kept": [levels], "threshold": n, "reference": level,
-"as_reference": [thin levels]}},
-"interactions": [[a, b], ...], "columns": [...]}, stored with each model (02_glm_refit.save_model). Models saved
-before: their levels are read as text too, and their columns (first level dropped) are applied as saved.
+encoder_meta = {"levels": "data", "category_maps": {factor: {"kept": [levels], "reference": level,
+"as_reference": [levels without a claim]}}, "interactions": [[a, b], ...], "columns": [...]}, stored with each model
+(02_glm_refit.save_model). Models saved before: their levels are read as text too, and their columns (first level
+dropped) are applied as saved.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-RARE_THRESHOLD = 30     # method constant
-MIN_LEVEL_CLAIMS = 30   # method constant (the same count as the rare rule, in claims)
 SEP = " x "             # interaction column name: "<column a> x <column b>"
 
 
@@ -81,59 +82,43 @@ def _interact(X: pd.DataFrame, pair: list[str], columns_of: dict) -> pd.DataFram
                         index=X.index, dtype=int)
 
 
-def levels_mode() -> str:
-    """[pricing] glm_levels: "counts" (the RARE_THRESHOLD / MIN_LEVEL_CLAIMS rules) or "data" (2026-12-17 trial: a
-    level keeps its own column when it has at least one claim, and shrink() weighs each factor by its own noise)."""
-    try:
-        from settings import S
-        return str(S.config.get("pricing", {}).get("glm_levels", "counts"))
-    except Exception:
-        return "counts"
-
-
-def fit(df: pd.DataFrame, feature_cols: list[str], threshold: int = RARE_THRESHOLD,
-        interactions: list | None = None, claims=None,
-        min_claims: int = MIN_LEVEL_CLAIMS) -> tuple[pd.DataFrame, dict]:
+def fit(df: pd.DataFrame, feature_cols: list[str], interactions: list | None = None,
+        claims=None) -> tuple[pd.DataFrame, dict]:
     """Learn the levels and columns from the training rows; returns (design matrix, encoder_meta).
     interactions: pairs of factors in feature_cols (plan H4). claims: each row's claim count (frequency) or 1 per
-    row (severity); a level with fewer than min_claims of them prices as the reference level."""
-    meta = {"category_maps": {}, "interactions": [list(p) for p in (interactions or [])], "columns": []}
-    data = levels_mode() == "data"
-    if data:
-        # no row or claim count is typed: a level with a claim is estimable and keeps its column (shrink() then
-        # weighs it); a level with none has nothing to estimate from, so it goes to "Other" / the reference
-        meta["levels"] = "data"
-        threshold, min_claims = 1, 1
+    row (severity): a level needs one to keep its own column (shrink() then weighs it by its noise); a level, "Other"
+    or "Unknown" without one prices as the reference level. Without claims every level seen keeps its column."""
+    meta = {"levels": "data", "category_maps": {}, "interactions": [list(p) for p in (interactions or [])],
+            "columns": []}
     w = None if claims is None else pd.Series(pd.Series(claims).to_numpy(), index=df.index)
     coded = {}
     for col in feature_cols:
         text, missing = _text(df[col])
-        counts = (text.mask(missing, "Unknown").value_counts() if not (data and w is not None)
-                  else w.groupby(text.mask(missing, "Unknown")).sum())
-        kept = counts[counts >= threshold].index.tolist()
+        level = text.mask(missing, "Unknown")
+        counts = level.value_counts() if w is None else w.groupby(level).sum()
+        kept = counts[counts > 0].index.tolist()
         coded[col] = _levels(df[col], set(kept))
         rows = coded[col].value_counts()
         reference = sorted(rows[rows == rows.max()].index)[0]
         thin = []
-        if claims is not None:
-            n = pd.Series(pd.Series(claims).to_numpy(), index=df.index).groupby(coded[col]).sum()
-            thin = sorted(str(k) for k, v in n.items() if v < min_claims and k != reference)
+        if w is not None:
+            n = w.groupby(coded[col]).sum()
+            thin = sorted(str(k) for k, v in n.items() if not v > 0 and k != reference)
             if thin:
                 coded[col] = coded[col].where(~coded[col].isin(set(thin)), reference)
-        meta["category_maps"][col] = {"kept": kept, "threshold": threshold, "reference": reference,
-                                      "as_reference": thin}
+        meta["category_maps"][col] = {"kept": kept, "reference": reference, "as_reference": thin}
     X, columns_of = _dummies(pd.DataFrame(coded, index=df.index), feature_cols, meta)
     for pair in meta["interactions"]:
         cross = _interact(X, pair, columns_of)
-        size = cross.mul(w, axis=0).sum() if (data and w is not None) else cross.sum()
-        X = pd.concat([X, cross.loc[:, size >= threshold]], axis=1)
+        size = cross.sum() if w is None else cross.mul(w, axis=0).sum()
+        X = pd.concat([X, cross.loc[:, size > 0]], axis=1)
     X = _drop_duplicate_columns(X)
     meta["columns"] = X.columns.tolist()
     return X, meta
 
 
 def shrink(result, meta: dict, X_const: pd.DataFrame, y, offset=None) -> dict:
-    """2026-12-17 trial ([pricing] glm_levels = "data"): each fitted factor is weighed by how well the data measures
+    """Credibility inside the GLM (2026-12-17; manager A12, 2026-12-21): each fitted factor is weighed by how well the data measures
     it, the credibility rule inside the GLM (empirical Bayes). Per factor (and per interaction pair) the spread of
     its true level effects tau2 is the Paule-Mandel estimate: the value at which sum(coefficient^2 / (tau2 + SE^2))
     equals the number of levels, 0 when even tau2 = 0 gives less (2026-12-21, item 4 finding 1: was the plain

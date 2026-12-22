@@ -74,7 +74,7 @@ Settings in [config.toml](../config.toml):
 |---|---|---|
 | `[data] motor_classes` | Motor Private, Commercial, Rent a Car | the classes the motor GLM is fitted on |
 | `[pricing] expected_claims` | `"experience"` | step 09 takes the level from reserving × credibility × trend, not from the GLM |
-| `[pricing] glm_levels` | `"data"` | a level keeps its own column if it has at least 1 claim, then shrinkage (`"counts"` = old 30-row rule) |
+| (rating-factor levels) | from the data | a level keeps its own column if it has at least 1 claim, then shrinkage (the old `glm_levels = "counts"` 30-row rule was removed 2026-12-21, manager A12) |
 | `[pricing] method` | `{}` | per-book override of the method test (`"auto"`, `"glm"`, `"flat"`); empty = the test decides |
 | `[pricing] use_gender`, `use_nationality` | `false` | protected factors, off until the manager decides (task 7) |
 | `[training] window_years` | `"auto"` | the backtest chooses the window; a number overrides it |

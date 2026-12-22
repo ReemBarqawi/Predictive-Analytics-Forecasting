@@ -123,7 +123,6 @@ Not assumptions: the other decimals in `measures table.tmdl` are CSS sizes, comp
 
 | Where | Value | Note |
 |---|---|---|
-| `02_glm_refit.py`, `04_backtest.py` | `RARE_THRESHOLD = 30` | Statistical minimum for GLM levels |
 | `04_backtest.py:65–76` | Minimum days, policies and claims; seed; 5 backtest years | Statistical minimums |
 | `04_backtest.py:337` | Tweedie power 1.5 | Method |
 | `07_forecast_seasonal.py:72`, `22_lines_forecast.py:54` | Horizons 3 / 6 / 12 months | Product design; could become a setting |

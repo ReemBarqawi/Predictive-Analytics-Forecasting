@@ -96,11 +96,10 @@ expected_claims = "experience"
 # removed, young years weighted by how developed they are); a zone factor, then the segment; every segment prices
 # itself. Per segment in fact_segment_credibility.csv. 2026-12-21: segment_credibility removed with its old
 # "policies" option ([optimizer] min_segment_policies = 30: smaller segments borrowed a parent group's price).
-# Rating-factor levels in the pricing GLMs (steps 02, 03, 04; pipeline/glm_encoder.py), 2026-12-17:
-#   "data"   = a level keeps its own factor when it has at least one claim, and each factor is weighed by its own noise
-#              (empirical Bayes: Z = spread / (spread + standard error^2), the rest goes to the commonest level)
-#   "counts" = the old rules: fewer than 30 rows -> "Other", fewer than 30 claims -> priced as the commonest level
-glm_levels = "data"
+# Rating-factor levels in the pricing GLMs (pipeline/glm_encoder.py): a level keeps its own factor when it has a claim,
+# and each factor is weighed by its own noise (Z = spread / (spread + standard error^2), the rest goes to the commonest
+# level). 2026-12-21 (manager A12): the old glm_levels = "counts" option (fewer than 30 rows -> "Other", fewer than 30
+# claims -> priced as the commonest level) is removed; nothing is typed.
 # Which method splits each segment's claims between its policies, per book (step 04, pipeline/book_method.py,
 # docs/PRICING_METHOD_TEST.md, 2026-12-21). Every book is tested by default ("auto"): a GLM when it splits better than
 # the flat split (motor: by car-years; other lines: by premium) by more than its standard error, else flat. Force a
